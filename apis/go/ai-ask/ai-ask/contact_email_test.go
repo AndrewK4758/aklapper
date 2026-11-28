@@ -59,10 +59,10 @@ func (s *stubStructuredLLM) callCount() int {
 }
 
 type stubMailSender struct {
-	mu      sync.Mutex
-	sent    []mail.Message
-	sendFn  func(ctx context.Context, msg mail.Message) (mail.SendResult, error)
-	unconf  bool
+	mu     sync.Mutex
+	sent   []mail.Message
+	sendFn func(ctx context.Context, msg mail.Message) (mail.SendResult, error)
+	unconf bool
 }
 
 func (s *stubMailSender) Name() string     { return "stub-resend" }
