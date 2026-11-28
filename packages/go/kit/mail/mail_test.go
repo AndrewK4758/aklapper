@@ -14,9 +14,9 @@ import (
 
 func TestNormalizeRecipientEmail(t *testing.T) {
 	cases := map[string]string{
-		"  VICTIM+3@Example.COM ": "victim@example.com",
+		"  VICTIM+3@Example.COM ":         "victim@example.com",
 		"victim+tag+more@sub.example.com": "victim@sub.example.com",
-		"plain@example.com":       "plain@example.com",
+		"plain@example.com":               "plain@example.com",
 	}
 	for in, want := range cases {
 		if got := NormalizeRecipientEmail(in); got != want {

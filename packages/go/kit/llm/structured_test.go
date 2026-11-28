@@ -202,10 +202,10 @@ func TestChatStructuredLiveLocalOffload(t *testing.T) {
 	}
 	comp, err := ChatStructured(ctx, client, ChatStructuredRequest{
 		Messages: []ChatMessage{
-			{Role: "system", Content: "Return a concise JSON object with subject and 2 short plain-text thank-you paragraphs."},
+			{Role: "system", Content: "Respond immediately with a short JSON object containing subject and 2 brief plain-text thank-you paragraphs."},
 			{Role: "user", Content: "Visitor Ada asked about Go microservices."},
 		},
-		MaxTokens:      DefaultStructuredMaxTokens,
+		MaxTokens:      1024,
 		ResponseSchema: thankYouTestSchema(),
 	})
 	if err != nil {
