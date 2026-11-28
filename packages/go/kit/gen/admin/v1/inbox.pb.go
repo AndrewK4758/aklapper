@@ -225,26 +225,119 @@ func (x *InboxVisitorContext) GetLastSeenAt() string {
 	return ""
 }
 
+type ContactEmailDeliverySummary struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Status            string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	DeliveryMode      string                 `protobuf:"bytes,2,opt,name=delivery_mode,json=deliveryMode,proto3" json:"delivery_mode,omitempty"`
+	AttemptCount      int32                  `protobuf:"varint,3,opt,name=attempt_count,json=attemptCount,proto3" json:"attempt_count,omitempty"`
+	ProviderMessageId *string                `protobuf:"bytes,4,opt,name=provider_message_id,json=providerMessageId,proto3,oneof" json:"provider_message_id,omitempty"`
+	LastErrorCode     *string                `protobuf:"bytes,5,opt,name=last_error_code,json=lastErrorCode,proto3,oneof" json:"last_error_code,omitempty"`
+	SentAt            *string                `protobuf:"bytes,6,opt,name=sent_at,json=sentAt,proto3,oneof" json:"sent_at,omitempty"`
+	UpdatedAt         string                 `protobuf:"bytes,7,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *ContactEmailDeliverySummary) Reset() {
+	*x = ContactEmailDeliverySummary{}
+	mi := &file_admin_v1_inbox_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContactEmailDeliverySummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContactEmailDeliverySummary) ProtoMessage() {}
+
+func (x *ContactEmailDeliverySummary) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_inbox_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContactEmailDeliverySummary.ProtoReflect.Descriptor instead.
+func (*ContactEmailDeliverySummary) Descriptor() ([]byte, []int) {
+	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ContactEmailDeliverySummary) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *ContactEmailDeliverySummary) GetDeliveryMode() string {
+	if x != nil {
+		return x.DeliveryMode
+	}
+	return ""
+}
+
+func (x *ContactEmailDeliverySummary) GetAttemptCount() int32 {
+	if x != nil {
+		return x.AttemptCount
+	}
+	return 0
+}
+
+func (x *ContactEmailDeliverySummary) GetProviderMessageId() string {
+	if x != nil && x.ProviderMessageId != nil {
+		return *x.ProviderMessageId
+	}
+	return ""
+}
+
+func (x *ContactEmailDeliverySummary) GetLastErrorCode() string {
+	if x != nil && x.LastErrorCode != nil {
+		return *x.LastErrorCode
+	}
+	return ""
+}
+
+func (x *ContactEmailDeliverySummary) GetSentAt() string {
+	if x != nil && x.SentAt != nil {
+		return *x.SentAt
+	}
+	return ""
+}
+
+func (x *ContactEmailDeliverySummary) GetUpdatedAt() string {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return ""
+}
+
 type AdminInboxItem struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	Id                  string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name                string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Email               string                 `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
-	Phone               *string                `protobuf:"bytes,4,opt,name=phone,proto3,oneof" json:"phone,omitempty"`
-	Message             string                 `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`
-	AttachmentName      *string                `protobuf:"bytes,6,opt,name=attachment_name,json=attachmentName,proto3,oneof" json:"attachment_name,omitempty"`
-	AttachmentMimeType  *string                `protobuf:"bytes,7,opt,name=attachment_mime_type,json=attachmentMimeType,proto3,oneof" json:"attachment_mime_type,omitempty"`
-	AttachmentSizeBytes *int32                 `protobuf:"varint,8,opt,name=attachment_size_bytes,json=attachmentSizeBytes,proto3,oneof" json:"attachment_size_bytes,omitempty"`
-	AttachmentSha256    *string                `protobuf:"bytes,9,opt,name=attachment_sha256,json=attachmentSha256,proto3,oneof" json:"attachment_sha256,omitempty"`
-	VisitorContext      *InboxVisitorContext   `protobuf:"bytes,10,opt,name=visitor_context,json=visitorContext,proto3" json:"visitor_context,omitempty"`
-	CreatedAt           string                 `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	state               protoimpl.MessageState       `protogen:"open.v1"`
+	Id                  string                       `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name                string                       `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Email               string                       `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
+	Phone               *string                      `protobuf:"bytes,4,opt,name=phone,proto3,oneof" json:"phone,omitempty"`
+	Message             string                       `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`
+	AttachmentName      *string                      `protobuf:"bytes,6,opt,name=attachment_name,json=attachmentName,proto3,oneof" json:"attachment_name,omitempty"`
+	AttachmentMimeType  *string                      `protobuf:"bytes,7,opt,name=attachment_mime_type,json=attachmentMimeType,proto3,oneof" json:"attachment_mime_type,omitempty"`
+	AttachmentSizeBytes *int32                       `protobuf:"varint,8,opt,name=attachment_size_bytes,json=attachmentSizeBytes,proto3,oneof" json:"attachment_size_bytes,omitempty"`
+	AttachmentSha256    *string                      `protobuf:"bytes,9,opt,name=attachment_sha256,json=attachmentSha256,proto3,oneof" json:"attachment_sha256,omitempty"`
+	VisitorContext      *InboxVisitorContext         `protobuf:"bytes,10,opt,name=visitor_context,json=visitorContext,proto3" json:"visitor_context,omitempty"`
+	CreatedAt           string                       `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	EmailDelivery       *ContactEmailDeliverySummary `protobuf:"bytes,12,opt,name=email_delivery,json=emailDelivery,proto3,oneof" json:"email_delivery,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
 
 func (x *AdminInboxItem) Reset() {
 	*x = AdminInboxItem{}
-	mi := &file_admin_v1_inbox_proto_msgTypes[1]
+	mi := &file_admin_v1_inbox_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -256,7 +349,7 @@ func (x *AdminInboxItem) String() string {
 func (*AdminInboxItem) ProtoMessage() {}
 
 func (x *AdminInboxItem) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_inbox_proto_msgTypes[1]
+	mi := &file_admin_v1_inbox_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -269,7 +362,7 @@ func (x *AdminInboxItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminInboxItem.ProtoReflect.Descriptor instead.
 func (*AdminInboxItem) Descriptor() ([]byte, []int) {
-	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{1}
+	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *AdminInboxItem) GetId() string {
@@ -349,6 +442,13 @@ func (x *AdminInboxItem) GetCreatedAt() string {
 	return ""
 }
 
+func (x *AdminInboxItem) GetEmailDelivery() *ContactEmailDeliverySummary {
+	if x != nil {
+		return x.EmailDelivery
+	}
+	return nil
+}
+
 type ListContactSubmissionsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
@@ -361,7 +461,7 @@ type ListContactSubmissionsRequest struct {
 
 func (x *ListContactSubmissionsRequest) Reset() {
 	*x = ListContactSubmissionsRequest{}
-	mi := &file_admin_v1_inbox_proto_msgTypes[2]
+	mi := &file_admin_v1_inbox_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -373,7 +473,7 @@ func (x *ListContactSubmissionsRequest) String() string {
 func (*ListContactSubmissionsRequest) ProtoMessage() {}
 
 func (x *ListContactSubmissionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_inbox_proto_msgTypes[2]
+	mi := &file_admin_v1_inbox_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -386,7 +486,7 @@ func (x *ListContactSubmissionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContactSubmissionsRequest.ProtoReflect.Descriptor instead.
 func (*ListContactSubmissionsRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{2}
+	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ListContactSubmissionsRequest) GetQuery() string {
@@ -432,7 +532,7 @@ type ListContactSubmissionsResponse struct {
 
 func (x *ListContactSubmissionsResponse) Reset() {
 	*x = ListContactSubmissionsResponse{}
-	mi := &file_admin_v1_inbox_proto_msgTypes[3]
+	mi := &file_admin_v1_inbox_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -444,7 +544,7 @@ func (x *ListContactSubmissionsResponse) String() string {
 func (*ListContactSubmissionsResponse) ProtoMessage() {}
 
 func (x *ListContactSubmissionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_inbox_proto_msgTypes[3]
+	mi := &file_admin_v1_inbox_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -457,7 +557,7 @@ func (x *ListContactSubmissionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContactSubmissionsResponse.ProtoReflect.Descriptor instead.
 func (*ListContactSubmissionsResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{3}
+	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListContactSubmissionsResponse) GetItems() []*AdminInboxItem {
@@ -518,7 +618,7 @@ type DeleteContactSubmissionRequest struct {
 
 func (x *DeleteContactSubmissionRequest) Reset() {
 	*x = DeleteContactSubmissionRequest{}
-	mi := &file_admin_v1_inbox_proto_msgTypes[4]
+	mi := &file_admin_v1_inbox_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -530,7 +630,7 @@ func (x *DeleteContactSubmissionRequest) String() string {
 func (*DeleteContactSubmissionRequest) ProtoMessage() {}
 
 func (x *DeleteContactSubmissionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_inbox_proto_msgTypes[4]
+	mi := &file_admin_v1_inbox_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -543,7 +643,7 @@ func (x *DeleteContactSubmissionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteContactSubmissionRequest.ProtoReflect.Descriptor instead.
 func (*DeleteContactSubmissionRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{4}
+	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *DeleteContactSubmissionRequest) GetId() string {
@@ -562,7 +662,7 @@ type DeleteContactSubmissionResponse struct {
 
 func (x *DeleteContactSubmissionResponse) Reset() {
 	*x = DeleteContactSubmissionResponse{}
-	mi := &file_admin_v1_inbox_proto_msgTypes[5]
+	mi := &file_admin_v1_inbox_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -574,7 +674,7 @@ func (x *DeleteContactSubmissionResponse) String() string {
 func (*DeleteContactSubmissionResponse) ProtoMessage() {}
 
 func (x *DeleteContactSubmissionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_inbox_proto_msgTypes[5]
+	mi := &file_admin_v1_inbox_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -587,7 +687,7 @@ func (x *DeleteContactSubmissionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteContactSubmissionResponse.ProtoReflect.Descriptor instead.
 func (*DeleteContactSubmissionResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{5}
+	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *DeleteContactSubmissionResponse) GetDeleted() bool {
@@ -606,7 +706,7 @@ type DeleteContactSubmissionsRequest struct {
 
 func (x *DeleteContactSubmissionsRequest) Reset() {
 	*x = DeleteContactSubmissionsRequest{}
-	mi := &file_admin_v1_inbox_proto_msgTypes[6]
+	mi := &file_admin_v1_inbox_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -618,7 +718,7 @@ func (x *DeleteContactSubmissionsRequest) String() string {
 func (*DeleteContactSubmissionsRequest) ProtoMessage() {}
 
 func (x *DeleteContactSubmissionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_inbox_proto_msgTypes[6]
+	mi := &file_admin_v1_inbox_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -631,7 +731,7 @@ func (x *DeleteContactSubmissionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteContactSubmissionsRequest.ProtoReflect.Descriptor instead.
 func (*DeleteContactSubmissionsRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{6}
+	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *DeleteContactSubmissionsRequest) GetIds() []string {
@@ -650,7 +750,7 @@ type DeleteContactSubmissionsResponse struct {
 
 func (x *DeleteContactSubmissionsResponse) Reset() {
 	*x = DeleteContactSubmissionsResponse{}
-	mi := &file_admin_v1_inbox_proto_msgTypes[7]
+	mi := &file_admin_v1_inbox_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -662,7 +762,7 @@ func (x *DeleteContactSubmissionsResponse) String() string {
 func (*DeleteContactSubmissionsResponse) ProtoMessage() {}
 
 func (x *DeleteContactSubmissionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_inbox_proto_msgTypes[7]
+	mi := &file_admin_v1_inbox_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -675,7 +775,7 @@ func (x *DeleteContactSubmissionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteContactSubmissionsResponse.ProtoReflect.Descriptor instead.
 func (*DeleteContactSubmissionsResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{7}
+	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *DeleteContactSubmissionsResponse) GetDeletedCount() int32 {
@@ -694,7 +794,7 @@ type StreamContactAttachmentRequest struct {
 
 func (x *StreamContactAttachmentRequest) Reset() {
 	*x = StreamContactAttachmentRequest{}
-	mi := &file_admin_v1_inbox_proto_msgTypes[8]
+	mi := &file_admin_v1_inbox_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -706,7 +806,7 @@ func (x *StreamContactAttachmentRequest) String() string {
 func (*StreamContactAttachmentRequest) ProtoMessage() {}
 
 func (x *StreamContactAttachmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_inbox_proto_msgTypes[8]
+	mi := &file_admin_v1_inbox_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -719,7 +819,7 @@ func (x *StreamContactAttachmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamContactAttachmentRequest.ProtoReflect.Descriptor instead.
 func (*StreamContactAttachmentRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{8}
+	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *StreamContactAttachmentRequest) GetSubmissionId() string {
@@ -742,7 +842,7 @@ type ContactAttachmentMetadata struct {
 
 func (x *ContactAttachmentMetadata) Reset() {
 	*x = ContactAttachmentMetadata{}
-	mi := &file_admin_v1_inbox_proto_msgTypes[9]
+	mi := &file_admin_v1_inbox_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -754,7 +854,7 @@ func (x *ContactAttachmentMetadata) String() string {
 func (*ContactAttachmentMetadata) ProtoMessage() {}
 
 func (x *ContactAttachmentMetadata) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_inbox_proto_msgTypes[9]
+	mi := &file_admin_v1_inbox_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -767,7 +867,7 @@ func (x *ContactAttachmentMetadata) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContactAttachmentMetadata.ProtoReflect.Descriptor instead.
 func (*ContactAttachmentMetadata) Descriptor() ([]byte, []int) {
-	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{9}
+	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ContactAttachmentMetadata) GetId() string {
@@ -818,7 +918,7 @@ type StreamContactAttachmentResponse struct {
 
 func (x *StreamContactAttachmentResponse) Reset() {
 	*x = StreamContactAttachmentResponse{}
-	mi := &file_admin_v1_inbox_proto_msgTypes[10]
+	mi := &file_admin_v1_inbox_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -830,7 +930,7 @@ func (x *StreamContactAttachmentResponse) String() string {
 func (*StreamContactAttachmentResponse) ProtoMessage() {}
 
 func (x *StreamContactAttachmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_inbox_proto_msgTypes[10]
+	mi := &file_admin_v1_inbox_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -843,7 +943,7 @@ func (x *StreamContactAttachmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamContactAttachmentResponse.ProtoReflect.Descriptor instead.
 func (*StreamContactAttachmentResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{10}
+	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *StreamContactAttachmentResponse) GetChunk() isStreamContactAttachmentResponse_Chunk {
@@ -941,7 +1041,20 @@ const file_admin_v1_inbox_proto_rawDesc = "" +
 	"\r_browser_nameB\x1c\n" +
 	"\x1a_latest_ask_prompt_excerptB\r\n" +
 	"\v_started_atB\x0f\n" +
-	"\r_last_seen_at\"\x9d\x04\n" +
+	"\r_last_seen_at\"\xd6\x02\n" +
+	"\x1bContactEmailDeliverySummary\x12\x16\n" +
+	"\x06status\x18\x01 \x01(\tR\x06status\x12#\n" +
+	"\rdelivery_mode\x18\x02 \x01(\tR\fdeliveryMode\x12#\n" +
+	"\rattempt_count\x18\x03 \x01(\x05R\fattemptCount\x123\n" +
+	"\x13provider_message_id\x18\x04 \x01(\tH\x00R\x11providerMessageId\x88\x01\x01\x12+\n" +
+	"\x0flast_error_code\x18\x05 \x01(\tH\x01R\rlastErrorCode\x88\x01\x01\x12\x1c\n" +
+	"\asent_at\x18\x06 \x01(\tH\x02R\x06sentAt\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"updated_at\x18\a \x01(\tR\tupdatedAtB\x16\n" +
+	"\x14_provider_message_idB\x12\n" +
+	"\x10_last_error_codeB\n" +
+	"\n" +
+	"\b_sent_at\"\x83\x05\n" +
 	"\x0eAdminInboxItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -955,12 +1068,14 @@ const file_admin_v1_inbox_proto_rawDesc = "" +
 	"\x0fvisitor_context\x18\n" +
 	" \x01(\v2\x1d.admin.v1.InboxVisitorContextR\x0evisitorContext\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\v \x01(\tR\tcreatedAtB\b\n" +
+	"created_at\x18\v \x01(\tR\tcreatedAt\x12Q\n" +
+	"\x0eemail_delivery\x18\f \x01(\v2%.admin.v1.ContactEmailDeliverySummaryH\x05R\remailDelivery\x88\x01\x01B\b\n" +
 	"\x06_phoneB\x12\n" +
 	"\x10_attachment_nameB\x17\n" +
 	"\x15_attachment_mime_typeB\x18\n" +
 	"\x16_attachment_size_bytesB\x14\n" +
-	"\x12_attachment_sha256\"\x9c\x01\n" +
+	"\x12_attachment_sha256B\x11\n" +
+	"\x0f_email_delivery\"\x9c\x01\n" +
 	"\x1dListContactSubmissionsRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
@@ -1020,38 +1135,40 @@ func file_admin_v1_inbox_proto_rawDescGZIP() []byte {
 	return file_admin_v1_inbox_proto_rawDescData
 }
 
-var file_admin_v1_inbox_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_admin_v1_inbox_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_admin_v1_inbox_proto_goTypes = []any{
 	(*InboxVisitorContext)(nil),              // 0: admin.v1.InboxVisitorContext
-	(*AdminInboxItem)(nil),                   // 1: admin.v1.AdminInboxItem
-	(*ListContactSubmissionsRequest)(nil),    // 2: admin.v1.ListContactSubmissionsRequest
-	(*ListContactSubmissionsResponse)(nil),   // 3: admin.v1.ListContactSubmissionsResponse
-	(*DeleteContactSubmissionRequest)(nil),   // 4: admin.v1.DeleteContactSubmissionRequest
-	(*DeleteContactSubmissionResponse)(nil),  // 5: admin.v1.DeleteContactSubmissionResponse
-	(*DeleteContactSubmissionsRequest)(nil),  // 6: admin.v1.DeleteContactSubmissionsRequest
-	(*DeleteContactSubmissionsResponse)(nil), // 7: admin.v1.DeleteContactSubmissionsResponse
-	(*StreamContactAttachmentRequest)(nil),   // 8: admin.v1.StreamContactAttachmentRequest
-	(*ContactAttachmentMetadata)(nil),        // 9: admin.v1.ContactAttachmentMetadata
-	(*StreamContactAttachmentResponse)(nil),  // 10: admin.v1.StreamContactAttachmentResponse
+	(*ContactEmailDeliverySummary)(nil),      // 1: admin.v1.ContactEmailDeliverySummary
+	(*AdminInboxItem)(nil),                   // 2: admin.v1.AdminInboxItem
+	(*ListContactSubmissionsRequest)(nil),    // 3: admin.v1.ListContactSubmissionsRequest
+	(*ListContactSubmissionsResponse)(nil),   // 4: admin.v1.ListContactSubmissionsResponse
+	(*DeleteContactSubmissionRequest)(nil),   // 5: admin.v1.DeleteContactSubmissionRequest
+	(*DeleteContactSubmissionResponse)(nil),  // 6: admin.v1.DeleteContactSubmissionResponse
+	(*DeleteContactSubmissionsRequest)(nil),  // 7: admin.v1.DeleteContactSubmissionsRequest
+	(*DeleteContactSubmissionsResponse)(nil), // 8: admin.v1.DeleteContactSubmissionsResponse
+	(*StreamContactAttachmentRequest)(nil),   // 9: admin.v1.StreamContactAttachmentRequest
+	(*ContactAttachmentMetadata)(nil),        // 10: admin.v1.ContactAttachmentMetadata
+	(*StreamContactAttachmentResponse)(nil),  // 11: admin.v1.StreamContactAttachmentResponse
 }
 var file_admin_v1_inbox_proto_depIdxs = []int32{
 	0,  // 0: admin.v1.AdminInboxItem.visitor_context:type_name -> admin.v1.InboxVisitorContext
-	1,  // 1: admin.v1.ListContactSubmissionsResponse.items:type_name -> admin.v1.AdminInboxItem
-	1,  // 2: admin.v1.ListContactSubmissionsResponse.selected_item:type_name -> admin.v1.AdminInboxItem
-	9,  // 3: admin.v1.StreamContactAttachmentResponse.metadata:type_name -> admin.v1.ContactAttachmentMetadata
-	2,  // 4: admin.v1.AdminInboxService.ListContactSubmissions:input_type -> admin.v1.ListContactSubmissionsRequest
-	4,  // 5: admin.v1.AdminInboxService.DeleteContactSubmission:input_type -> admin.v1.DeleteContactSubmissionRequest
-	6,  // 6: admin.v1.AdminInboxService.DeleteContactSubmissions:input_type -> admin.v1.DeleteContactSubmissionsRequest
-	8,  // 7: admin.v1.AdminInboxService.StreamContactAttachment:input_type -> admin.v1.StreamContactAttachmentRequest
-	3,  // 8: admin.v1.AdminInboxService.ListContactSubmissions:output_type -> admin.v1.ListContactSubmissionsResponse
-	5,  // 9: admin.v1.AdminInboxService.DeleteContactSubmission:output_type -> admin.v1.DeleteContactSubmissionResponse
-	7,  // 10: admin.v1.AdminInboxService.DeleteContactSubmissions:output_type -> admin.v1.DeleteContactSubmissionsResponse
-	10, // 11: admin.v1.AdminInboxService.StreamContactAttachment:output_type -> admin.v1.StreamContactAttachmentResponse
-	8,  // [8:12] is the sub-list for method output_type
-	4,  // [4:8] is the sub-list for method input_type
-	4,  // [4:4] is the sub-list for extension type_name
-	4,  // [4:4] is the sub-list for extension extendee
-	0,  // [0:4] is the sub-list for field type_name
+	1,  // 1: admin.v1.AdminInboxItem.email_delivery:type_name -> admin.v1.ContactEmailDeliverySummary
+	2,  // 2: admin.v1.ListContactSubmissionsResponse.items:type_name -> admin.v1.AdminInboxItem
+	2,  // 3: admin.v1.ListContactSubmissionsResponse.selected_item:type_name -> admin.v1.AdminInboxItem
+	10, // 4: admin.v1.StreamContactAttachmentResponse.metadata:type_name -> admin.v1.ContactAttachmentMetadata
+	3,  // 5: admin.v1.AdminInboxService.ListContactSubmissions:input_type -> admin.v1.ListContactSubmissionsRequest
+	5,  // 6: admin.v1.AdminInboxService.DeleteContactSubmission:input_type -> admin.v1.DeleteContactSubmissionRequest
+	7,  // 7: admin.v1.AdminInboxService.DeleteContactSubmissions:input_type -> admin.v1.DeleteContactSubmissionsRequest
+	9,  // 8: admin.v1.AdminInboxService.StreamContactAttachment:input_type -> admin.v1.StreamContactAttachmentRequest
+	4,  // 9: admin.v1.AdminInboxService.ListContactSubmissions:output_type -> admin.v1.ListContactSubmissionsResponse
+	6,  // 10: admin.v1.AdminInboxService.DeleteContactSubmission:output_type -> admin.v1.DeleteContactSubmissionResponse
+	8,  // 11: admin.v1.AdminInboxService.DeleteContactSubmissions:output_type -> admin.v1.DeleteContactSubmissionsResponse
+	11, // 12: admin.v1.AdminInboxService.StreamContactAttachment:output_type -> admin.v1.StreamContactAttachmentResponse
+	9,  // [9:13] is the sub-list for method output_type
+	5,  // [5:9] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_admin_v1_inbox_proto_init() }
@@ -1063,7 +1180,8 @@ func file_admin_v1_inbox_proto_init() {
 	file_admin_v1_inbox_proto_msgTypes[1].OneofWrappers = []any{}
 	file_admin_v1_inbox_proto_msgTypes[2].OneofWrappers = []any{}
 	file_admin_v1_inbox_proto_msgTypes[3].OneofWrappers = []any{}
-	file_admin_v1_inbox_proto_msgTypes[10].OneofWrappers = []any{
+	file_admin_v1_inbox_proto_msgTypes[4].OneofWrappers = []any{}
+	file_admin_v1_inbox_proto_msgTypes[11].OneofWrappers = []any{
 		(*StreamContactAttachmentResponse_Metadata)(nil),
 		(*StreamContactAttachmentResponse_Data)(nil),
 	}
@@ -1073,7 +1191,7 @@ func file_admin_v1_inbox_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_admin_v1_inbox_proto_rawDesc), len(file_admin_v1_inbox_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
