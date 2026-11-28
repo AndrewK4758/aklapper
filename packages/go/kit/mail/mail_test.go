@@ -340,4 +340,45 @@ func TestBrandTemplateRendererParityEscapingAndFallback(t *testing.T) {
 			t.Fatal("expected error when rendering empty paragraphs")
 		}
 	})
+
+	t.Run("unsafe visitor names degrade fail-closed to generic greeting", func(t *testing.T) {
+		draft := BuildDeterministicFallbackDraft("")
+		unsafeNames := []string{
+			"www.evil-phishing.com",
+			"evil-phishing.com",
+			"phish-login.io",
+			"1-800-555-0199",
+			"555-123-4567",
+			"alice@evil.com",
+			"Dr. Ada",
+		}
+		for _, unsafe := range unsafeNames {
+			htmlBody, textBody, err := RenderThankYouEmail(unsafe, draft)
+			if err != nil {
+				t.Fatalf("RenderThankYouEmail(%q) failed: %v", unsafe, err)
+			}
+			if !strings.Contains(htmlBody, "Hi there,") || !strings.Contains(textBody, "Hi there,") {
+				t.Fatalf("expected generic greeting for unsafe name %q; text=%q", unsafe, textBody)
+			}
+			if strings.Contains(htmlBody, unsafe) || strings.Contains(textBody, unsafe) {
+				t.Fatalf("unsafe name %q leaked into rendered email", unsafe)
+			}
+		}
+
+		safeNames := map[string]string{
+			"Ada Lovelace": "Hi Ada,",
+			"Jean-Luc":     "Hi Jean-Luc,",
+			"O'Connor":     "Hi O'Connor,",
+			"José":         "Hi José,",
+		}
+		for input, want := range safeNames {
+			_, textBody, err := RenderThankYouEmail(input, draft)
+			if err != nil {
+				t.Fatalf("RenderThankYouEmail(%q) failed: %v", input, err)
+			}
+			if !strings.Contains(textBody, want) {
+				t.Fatalf("expected %q for %q; got text=%q", want, input, textBody)
+			}
+		}
+	})
 }

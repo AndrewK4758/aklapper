@@ -274,3 +274,82 @@ func TestContactEmailLivePG19ConcurrencyCascadeAndTurns(t *testing.T) {
 		t.Fatalf("expected 2 recent completed turns in chronological order, got %+v", turns)
 	}
 }
+
+func TestStaleWorkerCannotResurrectTerminalFailedDelivery(t *testing.T) {
+	cases := []struct {
+		name           string
+		maxAttempts    int
+		secondClaimOff time.Duration
+		wantOutcome    ClaimContactEmailOutcome
+		wantErrCode    string
+	}{
+		{
+			name:           "max_attempts_exceeded",
+			maxAttempts:    1,
+			secondClaimOff: 2 * time.Minute,
+			wantOutcome:    ClaimMaxAttemptsExceeded,
+			wantErrCode:    "max_attempts_exceeded",
+		},
+		{
+			name:           "retry_horizon_expired",
+			maxAttempts:    6,
+			secondClaimOff: 21 * time.Hour,
+			wantOutcome:    ClaimRetryHorizonExpired,
+			wantErrCode:    "retry_horizon_expired",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &Store{}
+			now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
+			subID := contracts.NewUUIDv4()
+			res, err := store.ReserveContactEmailSlotTx(context.Background(), ReserveContactEmailInput{
+				SubmissionID:   subID,
+				IdempotencyKey: "contact-thank-you/" + subID,
+				IPKey:          "contact_email:ip:stale-test",
+				RecipientKey:   "contact_email:rcpt:stale-test",
+				DayKey:         "contact_email:day:2026-11-28",
+				Now:            now,
+			})
+			if err != nil || !res.Allowed {
+				t.Fatalf("reserve failed: res=%+v err=%v", res, err)
+			}
+
+			// Worker 1 claims attempt 1 and stalls.
+			claim1, err := store.ClaimContactEmailDeliveryTx(context.Background(), subID, now, 60*time.Second, 20*time.Hour, tc.maxAttempts)
+			if err != nil || claim1.Outcome != ClaimClaimed || claim1.AttemptCount != 1 {
+				t.Fatalf("worker 1 claim failed: %+v err=%v", claim1, err)
+			}
+
+			// Worker 2 transitions row to terminal failed without incrementing attempt_count.
+			later := now.Add(tc.secondClaimOff)
+			claim2, err := store.ClaimContactEmailDeliveryTx(context.Background(), subID, later, 60*time.Second, 20*time.Hour, tc.maxAttempts)
+			if err != nil || claim2.Outcome != tc.wantOutcome {
+				t.Fatalf("worker 2 expected %s, got %+v err=%v", tc.wantOutcome, claim2, err)
+			}
+
+			// Worker 1 resumes with stale attempt_count=1: all fenced mutations must fail closed.
+			if ok, err := store.PersistContactEmailDraftTx(context.Background(), subID, 1, ContactEmailModeAI, "Hi", []string{"P1.", "P2."}, later.Add(60*time.Second), later); err != nil || ok {
+				t.Fatalf("PersistContactEmailDraftTx resurrected terminal failed row: ok=%v err=%v", ok, err)
+			}
+			if ok, err := store.ReleaseContactEmailLeaseTx(context.Background(), subID, 1, "transient", later); err != nil || ok {
+				t.Fatalf("ReleaseContactEmailLeaseTx mutated terminal failed row: ok=%v err=%v", ok, err)
+			}
+			if ok, err := store.CompleteContactEmailDeliveryTx(context.Background(), subID, 1, ContactEmailStatusSent, ContactEmailModeAI, "re_123", later); err != nil || ok {
+				t.Fatalf("CompleteContactEmailDeliveryTx resurrected terminal failed row: ok=%v err=%v", ok, err)
+			}
+			if ok, err := store.MarkContactEmailFailedTx(context.Background(), subID, 1, "other_err", later); err != nil || ok {
+				t.Fatalf("MarkContactEmailFailedTx overwrote terminal failed row: ok=%v err=%v", ok, err)
+			}
+			if ok, err := store.MarkContactEmailSkippedUnconfiguredTx(context.Background(), subID, 1, later); err != nil || ok {
+				t.Fatalf("MarkContactEmailSkippedUnconfiguredTx mutated terminal failed row: ok=%v err=%v", ok, err)
+			}
+
+			rec, found := store.GetContactEmailDeliveryForTest(subID)
+			if !found || rec.Status != ContactEmailStatusFailed || rec.LastErrorCode == nil || *rec.LastErrorCode != tc.wantErrCode {
+				t.Fatalf("expected terminal failed (%s) preserved, got %+v", tc.wantErrCode, rec)
+			}
+		})
+	}
+}

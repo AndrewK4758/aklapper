@@ -77,6 +77,10 @@ func (s *Store) MarkContactEmailEnqueueFailedTx(ctx context.Context, submissionI
 }
 
 // PersistContactEmailDraftTx stores finalized sanitized draft fields in 'sending' state fenced by attempt_count.
+func isActiveContactEmailStatus(status string) bool {
+	return status == ContactEmailStatusProcessing || status == ContactEmailStatusSending
+}
+
 func (s *Store) PersistContactEmailDraftTx(
 	ctx context.Context,
 	submissionID string,
@@ -96,7 +100,7 @@ func (s *Store) PersistContactEmailDraftTx(
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		rec, ok := m.deliveries[submissionID]
-		if !ok || rec.AttemptCount != expectedAttempt {
+		if !ok || rec.AttemptCount != expectedAttempt || !isActiveContactEmailStatus(rec.Status) {
 			return false, nil
 		}
 		subj := subject
@@ -117,7 +121,7 @@ func (s *Store) PersistContactEmailDraftTx(
 		 SET status = 'sending', delivery_mode = $3,
 		     draft_subject = $4, draft_paragraphs_json = $5::jsonb,
 		     lease_expires_at = $6, updated_at = $7
-		 WHERE submission_id = $1::uuid AND attempt_count = $2`,
+		 WHERE submission_id = $1::uuid AND attempt_count = $2 AND status IN ('processing', 'sending')`,
 		submissionID, expectedAttempt, mode, subject, string(paraJSON), leaseUntil, now,
 	)
 	if err != nil {
@@ -140,7 +144,7 @@ func (s *Store) ReleaseContactEmailLeaseTx(ctx context.Context, submissionID str
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		rec, ok := m.deliveries[submissionID]
-		if !ok || rec.AttemptCount != expectedAttempt {
+		if !ok || rec.AttemptCount != expectedAttempt || !isActiveContactEmailStatus(rec.Status) {
 			return false, nil
 		}
 		code := strings.TrimSpace(errorCode)
@@ -158,7 +162,7 @@ func (s *Store) ReleaseContactEmailLeaseTx(ctx context.Context, submissionID str
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE contact_email_deliveries
 		 SET lease_expires_at = NULL, last_error_code = $3, updated_at = $4
-		 WHERE submission_id = $1::uuid AND attempt_count = $2`,
+		 WHERE submission_id = $1::uuid AND attempt_count = $2 AND status IN ('processing', 'sending')`,
 		submissionID, expectedAttempt, errArg, now,
 	)
 	if err != nil {
@@ -186,7 +190,7 @@ func (s *Store) CompleteContactEmailDeliveryTx(
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		rec, ok := m.deliveries[submissionID]
-		if !ok || rec.AttemptCount != expectedAttempt {
+		if !ok || rec.AttemptCount != expectedAttempt || !isActiveContactEmailStatus(rec.Status) {
 			return false, nil
 		}
 		msgID := strings.TrimSpace(providerMsgID)
@@ -212,7 +216,7 @@ func (s *Store) CompleteContactEmailDeliveryTx(
 		 SET status = $3, delivery_mode = $4, provider_message_id = $5,
 		     last_error_code = NULL, draft_subject = NULL, draft_paragraphs_json = NULL,
 		     lease_expires_at = NULL, sent_at = $6, updated_at = $6
-		 WHERE submission_id = $1::uuid AND attempt_count = $2`,
+		 WHERE submission_id = $1::uuid AND attempt_count = $2 AND status IN ('processing', 'sending')`,
 		submissionID, expectedAttempt, finalStatus, deliveryMode, msgArg, now,
 	)
 	if err != nil {
@@ -234,7 +238,7 @@ func (s *Store) MarkContactEmailFailedTx(ctx context.Context, submissionID strin
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		rec, ok := m.deliveries[submissionID]
-		if !ok || rec.AttemptCount != expectedAttempt {
+		if !ok || rec.AttemptCount != expectedAttempt || !isActiveContactEmailStatus(rec.Status) {
 			return false, nil
 		}
 		code := strings.TrimSpace(errorCode)
@@ -257,7 +261,7 @@ func (s *Store) MarkContactEmailFailedTx(ctx context.Context, submissionID strin
 		 SET status = 'failed', last_error_code = $3,
 		     draft_subject = NULL, draft_paragraphs_json = NULL,
 		     lease_expires_at = NULL, updated_at = $4
-		 WHERE submission_id = $1::uuid AND attempt_count = $2`,
+		 WHERE submission_id = $1::uuid AND attempt_count = $2 AND status IN ('processing', 'sending')`,
 		submissionID, expectedAttempt, errArg, now,
 	)
 	if err != nil {
@@ -279,7 +283,7 @@ func (s *Store) MarkContactEmailSkippedUnconfiguredTx(ctx context.Context, submi
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		rec, ok := m.deliveries[submissionID]
-		if !ok || rec.AttemptCount != expectedAttempt {
+		if !ok || rec.AttemptCount != expectedAttempt || !isActiveContactEmailStatus(rec.Status) {
 			return false, nil
 		}
 		rec.Status = ContactEmailStatusSkippedUnconfigured
@@ -295,7 +299,7 @@ func (s *Store) MarkContactEmailSkippedUnconfiguredTx(ctx context.Context, submi
 		 SET status = 'skipped_unconfigured', delivery_mode = 'none',
 		     draft_subject = NULL, draft_paragraphs_json = NULL,
 		     lease_expires_at = NULL, updated_at = $3
-		 WHERE submission_id = $1::uuid AND attempt_count = $2`,
+		 WHERE submission_id = $1::uuid AND attempt_count = $2 AND status IN ('processing', 'sending')`,
 		submissionID, expectedAttempt, now,
 	)
 	if err != nil {

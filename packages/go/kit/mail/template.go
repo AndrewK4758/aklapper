@@ -5,9 +5,12 @@ import (
 	"errors"
 	"fmt"
 	htmltmpl "html/template"
+	"regexp"
 	"strings"
 	texttmpl "text/template"
 )
+
+var safeGreetingNameRe = regexp.MustCompile(`^[\p{L}\p{M}]+(?:['-][\p{L}\p{M}]+)*$`)
 
 // EmailBlockKind identifies a typed layout block supported by the shared brand email renderer.
 type EmailBlockKind string
@@ -147,6 +150,9 @@ func extractFirstName(visitorName string) string {
 	first := fields[0]
 	if len([]rune(first)) > 40 {
 		first = string([]rune(first)[:40])
+	}
+	if !safeGreetingNameRe.MatchString(first) || validateStructuralText(first) != nil {
+		return ""
 	}
 	return first
 }
