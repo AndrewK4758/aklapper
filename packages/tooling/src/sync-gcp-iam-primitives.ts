@@ -261,3 +261,114 @@ export function addAdminIapAccessorBinding(
     '--role=roles/iap.httpsResourceAccessor',
   ]);
 }
+
+export function removeProjectIamBinding(
+  projectId: string,
+  member: string,
+  role: string,
+  dryRun: boolean,
+  execGcloud: GcloudExecRunner,
+): void {
+  if (dryRun) {
+    console.log(`[dry-run] Would revoke ${role} on project ${projectId} from ${member}.`);
+    return;
+  }
+  try {
+    execGcloud([
+      'projects',
+      'remove-iam-policy-binding',
+      projectId,
+      `--member=${member}`,
+      `--role=${role}`,
+    ]);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (/not found|Policy binding.*not found/i.test(message)) {
+      console.log(`Project IAM binding ${role} for ${member} already absent on ${projectId}.`);
+      return;
+    }
+    throw err;
+  }
+}
+
+export function ensureCloudTasksQueue(
+  projectId: string,
+  region: string,
+  queueName: string,
+  dryRun: boolean,
+  execGcloud: GcloudExecRunner,
+): void {
+  const shortQueue = queueName.trim().split('/').pop() ?? '';
+  if (!shortQueue) {
+    throw new Error('Cloud Tasks queue name must be non-empty.');
+  }
+  if (dryRun) {
+    console.log(
+      `[dry-run] Would ensure Cloud Tasks queue ${shortQueue} (${region}/${projectId}) with bounded dispatch and retry limits.`,
+    );
+    return;
+  }
+
+  let exists = true;
+  try {
+    execGcloud([
+      'tasks',
+      'queues',
+      'describe',
+      shortQueue,
+      `--project=${projectId}`,
+      `--location=${region}`,
+      '--format=value(name)',
+    ]);
+  } catch {
+    exists = false;
+  }
+
+  const rateFlags = [
+    '--max-dispatches-per-second=1',
+    '--max-concurrent-dispatches=2',
+    '--max-attempts=6',
+    '--max-retry-duration=72000s',
+  ];
+
+  execGcloud([
+    'tasks',
+    'queues',
+    exists ? 'update' : 'create',
+    shortQueue,
+    `--project=${projectId}`,
+    `--location=${region}`,
+    ...rateFlags,
+  ]);
+}
+
+export function addCloudTasksQueueBinding(
+  projectId: string,
+  region: string,
+  queueName: string,
+  member: string,
+  role: string,
+  dryRun: boolean,
+  execGcloud: GcloudExecRunner,
+): void {
+  const shortQueue = queueName.trim().split('/').pop() ?? '';
+  if (!shortQueue) {
+    throw new Error('Cloud Tasks queue name must be non-empty.');
+  }
+  if (dryRun) {
+    console.log(
+      `[dry-run] Would grant ${role} on Cloud Tasks queue ${shortQueue} (${region}/${projectId}) to ${member}.`,
+    );
+    return;
+  }
+  execGcloud([
+    'tasks',
+    'queues',
+    'add-iam-policy-binding',
+    shortQueue,
+    `--project=${projectId}`,
+    `--location=${region}`,
+    `--member=${member}`,
+    `--role=${role}`,
+  ]);
+}

@@ -83,6 +83,7 @@ describe('@aklapper/tooling GitHub Actions and GCP Secret Manager sync', () => {
         ADMIN_HANDLE: 'admin',
         ADMIN_PASSWORD: 'admin-password-val',
         DOSSIER_PRIVACY_DENYLIST: 'WyJTeW50aGV0aWNDbGllbnRYIl0=',
+        RESEND_API_KEY: 're_test_key_value',
         MAXMIND_ACCOUNT_ID: '123456',
         MAXMIND_LICENSE_KEY: 'maxmind-license-secret-val',
         IAP_ACCESSOR_EMAIL: 'owner@example.com',
@@ -98,6 +99,7 @@ describe('@aklapper/tooling GitHub Actions and GCP Secret Manager sync', () => {
         'AGENSI_API_KEY',
         'AI_PRIVACY_DENYLIST',
         'DOSSIER_PRIVACY_DENYLIST',
+        'RESEND_API_KEY',
         'MAXMIND_ACCOUNT_ID',
         'MAXMIND_LICENSE_KEY',
       ]);
@@ -117,6 +119,7 @@ describe('@aklapper/tooling GitHub Actions and GCP Secret Manager sync', () => {
         'AGENSI_API_KEY',
         'AI_PRIVACY_DENYLIST',
         'DOSSIER_PRIVACY_DENYLIST',
+        'RESEND_API_KEY',
       ]);
       expect(plan.variables.map(v => v.key)).toEqual(
         expect.arrayContaining([
@@ -164,6 +167,7 @@ describe('@aklapper/tooling GitHub Actions and GCP Secret Manager sync', () => {
         'AGENSI_API_KEY',
         'AI_PRIVACY_DENYLIST',
         'DOSSIER_PRIVACY_DENYLIST',
+        'RESEND_API_KEY',
         'MAXMIND_ACCOUNT_ID',
         'MAXMIND_LICENSE_KEY',
       ]);
@@ -356,7 +360,15 @@ describe('@aklapper/tooling GitHub Actions and GCP Secret Manager sync', () => {
     const joined = renderedArgs.join('\n');
     expect(joined).toContain('roles/run.invoker');
     expect(joined).toContain('roles/run.developer');
-    expect(joined).toContain('roles/secretmanager.secretAccessor');
+    expect(joined).toContain(
+      'secrets add-iam-policy-binding DATABASE_URL --project=games-424800 --member=serviceAccount:aklapper-cloudrun@games-424800.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor',
+    );
+    expect(joined).toContain(
+      'projects remove-iam-policy-binding games-424800 --member=serviceAccount:aklapper-cloudrun@games-424800.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor',
+    );
+    expect(joined).not.toContain(
+      'projects add-iam-policy-binding games-424800 --member=serviceAccount:aklapper-cloudrun@games-424800.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor',
+    );
     expect(joined).toContain('roles/aiplatform.user');
     expect(joined).toContain('roles/logging.logWriter');
     expect(joined).toContain('roles/storage.objectCreator');
@@ -635,6 +647,84 @@ describe('@aklapper/tooling GitHub Actions and GCP Secret Manager sync', () => {
     );
     expect(joined).not.toContain(
       'projects add-iam-policy-binding games-424800 --member=serviceAccount:aklapper-admin-api@',
+    );
+  });
+
+  it('isolates RESEND_API_KEY to ai-ask SA, revokes legacy runtime SA project secretAccessor, and binds queue-level Cloud Tasks enqueuer', () => {
+    const calls: string[] = [];
+    const runner = (args: readonly string[]): string => {
+      calls.push(args.join(' '));
+      if (args[0] === 'tasks' && args[1] === 'queues' && args[2] === 'describe') {
+        throw new Error('NOT_FOUND');
+      }
+      return 'ok';
+    };
+
+    ensureRuntimeServiceAccountBindings({
+      projectId: 'games-424800',
+      projectNumber: '120904484903',
+      region: 'us-central1',
+      deployerSa: 'aklapper-deployer@games-424800.iam.gserviceaccount.com',
+      runtimeSa: 'aklapper-cloudrun@games-424800.iam.gserviceaccount.com',
+      portalApiSa: 'aklapper-portal-api@games-424800.iam.gserviceaccount.com',
+      aiAskSa: 'aklapper-ai-ask@games-424800.iam.gserviceaccount.com',
+      tasksInvokerSa: 'aklapper-tasks-invoker@games-424800.iam.gserviceaccount.com',
+      cloudTasksQueue: 'contact-thank-you-email',
+      dryRun: false,
+      execGcloud: runner,
+    });
+
+    const joined = calls.join('\n');
+
+    // Legacy cadence-demo runtime SA receives per-secret non-Resend bindings and revokes project-level secretAccessor.
+    const runtimeSecretLines = calls.filter(
+      line => line.includes('aklapper-cloudrun@') && line.includes('secretmanager.secretAccessor'),
+    );
+    expect(runtimeSecretLines.join('\n')).toContain('secrets add-iam-policy-binding DATABASE_URL');
+    expect(runtimeSecretLines.join('\n')).toContain(
+      'secrets add-iam-policy-binding INTERNAL_AUTH_SECRET',
+    );
+    expect(runtimeSecretLines.join('\n')).not.toContain('RESEND_API_KEY');
+    expect(joined).toContain(
+      'projects remove-iam-policy-binding games-424800 --member=serviceAccount:aklapper-cloudrun@games-424800.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor',
+    );
+    expect(joined).not.toContain(
+      'projects add-iam-policy-binding games-424800 --member=serviceAccount:aklapper-cloudrun@games-424800.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor',
+    );
+
+    // Dedicated ai-ask SA owns RESEND_API_KEY + Vertex AI user role.
+    const aiAskSecretLines = calls.filter(
+      line => line.includes('aklapper-ai-ask@') && line.includes('secretmanager.secretAccessor'),
+    );
+    expect(aiAskSecretLines.join('\n')).toContain('secrets add-iam-policy-binding DATABASE_URL');
+    expect(aiAskSecretLines.join('\n')).toContain(
+      'secrets add-iam-policy-binding INTERNAL_AUTH_SECRET',
+    );
+    expect(aiAskSecretLines.join('\n')).toContain('secrets add-iam-policy-binding RESEND_API_KEY');
+    expect(joined).toContain(
+      'projects add-iam-policy-binding games-424800 --member=serviceAccount:aklapper-ai-ask@games-424800.iam.gserviceaccount.com --role=roles/aiplatform.user',
+    );
+
+    // Tasks invoker SA receives run.invoker on ai-ask ONLY + actAs granted to portalApiSa.
+    const invokerRunLines = calls.filter(
+      line => line.includes('aklapper-tasks-invoker@') && line.includes('roles/run.invoker'),
+    );
+    expect(invokerRunLines).toEqual([
+      'run services add-iam-policy-binding ai-ask --project=games-424800 --region=us-central1 --member=serviceAccount:aklapper-tasks-invoker@games-424800.iam.gserviceaccount.com --role=roles/run.invoker',
+    ]);
+    expect(joined).toContain(
+      'iam service-accounts add-iam-policy-binding aklapper-tasks-invoker@games-424800.iam.gserviceaccount.com --project=games-424800 --role=roles/iam.serviceAccountUser --member=serviceAccount:aklapper-portal-api@games-424800.iam.gserviceaccount.com',
+    );
+
+    // Cloud Tasks queue created with bounded rates + retry horizon, and portalApiSa gets queue-level enqueuer only (zero project-level bindings).
+    expect(joined).toContain(
+      'tasks queues create contact-thank-you-email --project=games-424800 --location=us-central1 --max-dispatches-per-second=1 --max-concurrent-dispatches=2 --max-attempts=6 --max-retry-duration=72000s',
+    );
+    expect(joined).toContain(
+      'tasks queues add-iam-policy-binding contact-thank-you-email --project=games-424800 --location=us-central1 --member=serviceAccount:aklapper-portal-api@games-424800.iam.gserviceaccount.com --role=roles/cloudtasks.enqueuer',
+    );
+    expect(joined).not.toContain(
+      'projects add-iam-policy-binding games-424800 --member=serviceAccount:aklapper-portal-api@',
     );
   });
 });
