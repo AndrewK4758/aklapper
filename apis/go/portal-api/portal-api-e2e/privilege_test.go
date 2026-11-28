@@ -104,8 +104,15 @@ func TestPortalAppPostgreSQLPrivilegeAndRLSBoundaries(t *testing.T) {
 	})
 
 	// 4. rate_limit_buckets RLS enforces strict scope_key prefix isolation.
-	t.Run("rate_limit_buckets RLS permits contact:ip:* and analytics:ip:* while denying auth:*, global:*, session:*", func(t *testing.T) {
-		for _, allowedKey := range []string{"contact:ip:e2e-rls-check", "analytics:ip:e2e-rls-check"} {
+	t.Run("rate_limit_buckets RLS permits contact:ip:*, analytics:ip:*, contact_email:{ip,rcpt,day}:* while denying contact_email:ai_day:*, auth:*, global:*, session:*", func(t *testing.T) {
+		allowedKeys := []string{
+			"contact:ip:e2e-rls-check",
+			"analytics:ip:e2e-rls-check",
+			"contact_email:ip:e2e-rls-check",
+			"contact_email:rcpt:e2e-rls-check",
+			"contact_email:day:2099-01-01",
+		}
+		for _, allowedKey := range allowedKeys {
 			var turns int
 			err := conn.QueryRow(
 				ctx,
@@ -120,7 +127,13 @@ func TestPortalAppPostgreSQLPrivilegeAndRLSBoundaries(t *testing.T) {
 			}
 		}
 
-		for _, deniedKey := range []string{"auth:login:attacker", "global:ask", "session:guest:attacker"} {
+		deniedKeys := []string{
+			"contact_email:ai_day:2099-01-01",
+			"auth:login:attacker",
+			"global:ask",
+			"session:guest:attacker",
+		}
+		for _, deniedKey := range deniedKeys {
 			_, err := conn.Exec(
 				ctx,
 				`INSERT INTO rate_limit_buckets (scope_key, window_start, turns_used, tokens_used)
@@ -173,5 +186,44 @@ func TestPortalAppPostgreSQLPrivilegeAndRLSBoundaries(t *testing.T) {
 		if globalCount != 0 {
 			t.Fatalf("expected 0 global:* rows visible to portal_app, got %d", globalCount)
 		}
+	})
+
+	// 5. contact_email_deliveries column-scoped privileges exclude draft_* SELECT and DELETE.
+	t.Run("contact_email_deliveries column-scoped grants block draft_* SELECT and DELETE", func(t *testing.T) {
+		subID := contracts.NewUUIDv4()
+		if _, err := conn.Exec(
+			ctx,
+			`INSERT INTO contact_submissions (id, name, email, message) VALUES ($1::uuid, 'Grace Hopper', 'grace@navy.mil', 'Delivery privilege check submission.')`,
+			subID,
+		); err != nil {
+			t.Fatalf("seed contact_submission for delivery check: %v", err)
+		}
+		if _, err := conn.Exec(
+			ctx,
+			`INSERT INTO contact_email_deliveries (submission_id, status, delivery_mode, attempt_count, idempotency_key)
+			 VALUES ($1::uuid, 'pending', 'pending', 0, $2)`,
+			subID, "contact-thank-you/"+subID,
+		); err != nil {
+			t.Fatalf("expected portal_app INSERT on contact_email_deliveries to succeed, got: %v", err)
+		}
+
+		var status string
+		if err := conn.QueryRow(ctx, `SELECT status FROM contact_email_deliveries WHERE submission_id = $1::uuid`, subID).Scan(&status); err != nil || status != "pending" {
+			t.Fatalf("expected portal_app metadata SELECT on contact_email_deliveries to succeed, got status=%q err=%v", status, err)
+		}
+		if _, err := conn.Exec(ctx, `UPDATE contact_email_deliveries SET status = 'failed', last_error_code = 'enqueue_failed', updated_at = NOW() WHERE submission_id = $1::uuid AND status = 'pending'`, subID); err != nil {
+			t.Fatalf("expected portal_app scoped UPDATE on contact_email_deliveries to succeed, got: %v", err)
+		}
+
+		var draftSubj *string
+		err := conn.QueryRow(ctx, `SELECT draft_subject FROM contact_email_deliveries WHERE submission_id = $1::uuid`, subID).Scan(&draftSubj)
+		assertPGDenied(t, err, "SELECT draft_subject on contact_email_deliveries")
+
+		var draftBody *string
+		err = conn.QueryRow(ctx, `SELECT draft_paragraphs_json::text FROM contact_email_deliveries WHERE submission_id = $1::uuid`, subID).Scan(&draftBody)
+		assertPGDenied(t, err, "SELECT draft_paragraphs_json on contact_email_deliveries")
+
+		_, err = conn.Exec(ctx, `DELETE FROM contact_email_deliveries WHERE submission_id = $1::uuid`, subID)
+		assertPGDenied(t, err, "DELETE on contact_email_deliveries")
 	})
 }

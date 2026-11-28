@@ -33,6 +33,9 @@ type contactServiceServer struct {
 var _ portalv1connect.ContactServiceHandler = (*contactServiceServer)(nil)
 
 func newContactServiceServer(deps portalServiceDeps) *contactServiceServer {
+	if deps.contactEmail == nil && deps.store != nil {
+		deps.contactEmail = newContactEmailDispatcherFromEnv(deps.store, deps.explicitSecret)
+	}
 	return &contactServiceServer{deps: deps}
 }
 
@@ -203,6 +206,10 @@ func (s *contactServiceServer) SubmitContact(
 	}
 
 	finalizeContactAnalyticsLink(ctx, s.deps.store, summary.ID, linkResult, fkFallbackUsed, corrID, now)
+
+	if s.deps.contactEmail != nil {
+		s.deps.contactEmail.dispatchContactThankYou(ctx, summary.ID, clientIP, validated.Email, corrID, now)
+	}
 
 	return connect.NewResponse(&portalv1.SubmitContactResponse{
 		Submission: toProtoContactSummary(summary),
