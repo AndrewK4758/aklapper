@@ -239,11 +239,17 @@ func (s *adminInboxServiceServer) ListContactSubmissions(
 	if err != nil {
 		return nil, mapAdminStoreError(err, corrID)
 	}
+	deliveryMap, err := s.loadEmailDeliveryMap(ctx, idList)
+	if err != nil {
+		return nil, mapAdminStoreError(err, corrID)
+	}
 	for _, it := range items {
 		it.VisitorContext = ctxMap[it.Id]
+		it.EmailDelivery = deliveryMap[it.Id]
 	}
 	if pinned != nil {
 		pinned.VisitorContext = ctxMap[pinned.Id]
+		pinned.EmailDelivery = deliveryMap[pinned.Id]
 	}
 
 	var respSelectedID *string
