@@ -1,9 +1,11 @@
 import {
   AdminInboxItemSchema,
   AdminInboxLoaderDataSchema,
+  ContactEmailDeliverySummarySchema,
   InboxVisitorContextSchema,
   type AdminInboxItem,
   type AdminInboxLoaderData,
+  type ContactEmailDeliverySummary,
   type InboxVisitorContext,
 } from '@aklapper/core';
 import { create } from '@bufbuild/protobuf';
@@ -24,6 +26,7 @@ import {
   StreamContactAttachmentRequestSchema,
   type AdminInboxItem as ProtoInboxItem,
   type ContactAttachmentMetadata,
+  type ContactEmailDeliverySummary as ProtoEmailDeliverySummary,
   type InboxVisitorContext as ProtoVisitorContext,
 } from './gen/admin/v1/inbox_pb.ts';
 import {
@@ -69,6 +72,21 @@ function mapProtoVisitorContext(
   });
 }
 
+function mapProtoEmailDelivery(
+  proto: ProtoEmailDeliverySummary | undefined,
+): ContactEmailDeliverySummary | null {
+  if (!proto) return null;
+  return ContactEmailDeliverySummarySchema.parse({
+    status: proto.status,
+    deliveryMode: proto.deliveryMode,
+    attemptCount: proto.attemptCount,
+    providerMessageId: proto.providerMessageId ?? null,
+    lastErrorCode: proto.lastErrorCode ?? null,
+    sentAt: proto.sentAt ?? null,
+    updatedAt: proto.updatedAt,
+  });
+}
+
 function mapProtoInboxItem(proto: ProtoInboxItem): AdminInboxItem {
   return AdminInboxItemSchema.parse({
     id: proto.id,
@@ -81,6 +99,7 @@ function mapProtoInboxItem(proto: ProtoInboxItem): AdminInboxItem {
     attachmentSizeBytes: proto.attachmentSizeBytes ?? null,
     attachmentSha256: proto.attachmentSha256 ?? null,
     visitorContext: mapProtoVisitorContext(proto.visitorContext),
+    emailDelivery: mapProtoEmailDelivery(proto.emailDelivery),
     createdAt: proto.createdAt,
   });
 }
