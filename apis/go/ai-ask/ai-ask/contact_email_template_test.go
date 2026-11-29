@@ -63,7 +63,7 @@ func TestContactThankYouWorker_FreshCMSTemplatePropagationAndFallbacks(t *testin
 		if code := deps.processContactThankYou(context.Background(), subID1, "corr-ed-1"); code != http.StatusOK {
 			t.Fatalf("expected 200 for edition 1, got %d", code)
 		}
-		if sender.count() != 1 || !strings.Contains(sender.sent[0].HTMLBody, "EDITION ONE") {
+		if sender.count() != 2 || !strings.Contains(sender.sent[0].HTMLBody, "EDITION ONE") {
 			t.Fatalf("expected EDITION ONE in first email HTML")
 		}
 		if !strings.Contains(sender.sent[0].HTMLBody, `<meta name="color-scheme" content="dark">`) ||
@@ -88,7 +88,7 @@ func TestContactThankYouWorker_FreshCMSTemplatePropagationAndFallbacks(t *testin
 		if code := deps.processContactThankYou(context.Background(), subID2, "corr-ed-2"); code != http.StatusOK {
 			t.Fatalf("expected 200 for edition 2, got %d", code)
 		}
-		if sender.count() != 2 || !strings.Contains(sender.sent[1].HTMLBody, "EDITION TWO") {
+		if sender.count() != 4 || !strings.Contains(sender.sent[2].HTMLBody, "EDITION TWO") {
 			t.Fatalf("expected EDITION TWO in second email HTML with zero cache staleness")
 		}
 		if !strings.Contains(logBuf.String(), `"event":"ai_ask.contact_email.template_resolved"`) ||
@@ -154,8 +154,8 @@ func TestContactThankYouWorker_FreshCMSTemplatePropagationAndFallbacks(t *testin
 				if code := deps.processContactThankYou(context.Background(), subID, "corr-"+tc.expectedSource); code != http.StatusOK {
 					t.Fatalf("expected 200 delivery despite %s, got %d", tc.name, code)
 				}
-				if sender.count() != 1 {
-					t.Fatalf("expected 1 sent email on %s, got %d", tc.name, sender.count())
+				if sender.count() != 2 {
+					t.Fatalf("expected 2 sent emails (visitor + owner) on %s, got %d", tc.name, sender.count())
 				}
 				if !strings.Contains(sender.sent[0].HTMLBody, "ANDREW KLAPPER") {
 					t.Fatalf("expected compiled default header in fallback HTML")
@@ -216,8 +216,8 @@ func TestContactThankYouWorker_FreshCMSTemplatePropagationAndFallbacks(t *testin
 		if llmStub.callCount() != 0 {
 			t.Fatalf("expected LLM NOT to be called on confidential boundary probe, got %d calls", llmStub.callCount())
 		}
-		if sender.count() != 1 {
-			t.Fatalf("expected 1 fallback email sent, got %d", sender.count())
+		if sender.count() != 2 {
+			t.Fatalf("expected 2 emails sent (visitor fallback + owner), got %d", sender.count())
 		}
 		msg := sender.sent[0]
 		if msg.Subject != "Custom Safe Fallback Subject" {

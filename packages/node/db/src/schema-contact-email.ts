@@ -25,6 +25,14 @@ export type ContactEmailDeliveryStatus =
 
 export type ContactEmailDeliveryMode = 'pending' | 'ai' | 'fallback' | 'none';
 
+export type ContactOwnerNotifyStatus =
+  | 'pending'
+  | 'processing'
+  | 'sent'
+  | 'skipped_cap'
+  | 'skipped_unconfigured'
+  | 'failed';
+
 export const contactEmailDeliveries = pgTable(
   'contact_email_deliveries',
   {
@@ -39,6 +47,15 @@ export const contactEmailDeliveries = pgTable(
     draftParagraphsJson: jsonb('draft_paragraphs_json').$type<string[] | null>(),
     leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
     sentAt: timestamp('sent_at', { withTimezone: true }),
+    ownerNotifyStatus: text('owner_notify_status')
+      .$type<ContactOwnerNotifyStatus>()
+      .notNull()
+      .default('pending'),
+    ownerNotifyAttemptCount: integer('owner_notify_attempt_count').notNull().default(0),
+    ownerNotifyProviderMessageId: text('owner_notify_provider_message_id'),
+    ownerNotifyLastErrorCode: text('owner_notify_last_error_code'),
+    ownerNotifyLeaseExpiresAt: timestamp('owner_notify_lease_expires_at', { withTimezone: true }),
+    ownerNotifySentAt: timestamp('owner_notify_sent_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -65,6 +82,18 @@ export const contactEmailDeliveries = pgTable(
       'contact_email_deliveries_draft_paragraphs_length_check',
       sql`${table.draftParagraphsJson} IS NULL OR char_length(${table.draftParagraphsJson}::text) <= 1400`,
     ),
+    check(
+      'contact_email_deliveries_owner_notify_status_check',
+      sql`${table.ownerNotifyStatus} IN ('pending', 'processing', 'sent', 'skipped_cap', 'skipped_unconfigured', 'failed')`,
+    ),
+    check(
+      'contact_email_deliveries_owner_notify_attempt_count_check',
+      sql`${table.ownerNotifyAttemptCount} >= 0`,
+    ),
     index('contact_email_deliveries_status_lease_idx').on(table.status, table.leaseExpiresAt),
+    index('contact_email_deliveries_owner_status_lease_idx').on(
+      table.ownerNotifyStatus,
+      table.ownerNotifyLeaseExpiresAt,
+    ),
   ],
 );

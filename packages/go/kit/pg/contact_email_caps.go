@@ -13,8 +13,9 @@ const (
 	DefaultContactEmailIPWindow        = time.Hour
 	DefaultContactEmailMaxPerRecipient = 2
 	DefaultContactEmailRecipientWindow = 24 * time.Hour
-	DefaultContactEmailMaxPerDay       = 80
+	DefaultContactEmailMaxPerDay       = 45
 	DefaultContactEmailMaxAIPerDay     = 50
+	DefaultContactEmailMaxOwnerPerDay  = 50
 )
 
 // ReserveContactEmailInput defines the 3 hashed/UTC-day cap keys and limits for an atomic slot reservation.
@@ -237,14 +238,15 @@ func (s *Store) reserveContactEmailSlotMem(
 		if effective[key] >= spec.maxCount {
 			code := spec.errorCode
 			m.deliveries[in.SubmissionID] = &ContactEmailDeliveryRecord{
-				SubmissionID:   in.SubmissionID,
-				Status:         ContactEmailStatusSkippedCap,
-				DeliveryMode:   ContactEmailModeNone,
-				AttemptCount:   0,
-				IdempotencyKey: in.IdempotencyKey,
-				LastErrorCode:  &code,
-				CreatedAt:      in.Now,
-				UpdatedAt:      in.Now,
+				SubmissionID:      in.SubmissionID,
+				Status:            ContactEmailStatusSkippedCap,
+				DeliveryMode:      ContactEmailModeNone,
+				AttemptCount:      0,
+				IdempotencyKey:    in.IdempotencyKey,
+				LastErrorCode:     &code,
+				OwnerNotifyStatus: ContactEmailStatusPending,
+				CreatedAt:         in.Now,
+				UpdatedAt:         in.Now,
 			}
 			return ReserveContactEmailResult{
 				Allowed:      false,
@@ -262,13 +264,14 @@ func (s *Store) reserveContactEmailSlotMem(
 		}
 	}
 	m.deliveries[in.SubmissionID] = &ContactEmailDeliveryRecord{
-		SubmissionID:   in.SubmissionID,
-		Status:         ContactEmailStatusPending,
-		DeliveryMode:   ContactEmailModePending,
-		AttemptCount:   0,
-		IdempotencyKey: in.IdempotencyKey,
-		CreatedAt:      in.Now,
-		UpdatedAt:      in.Now,
+		SubmissionID:      in.SubmissionID,
+		Status:            ContactEmailStatusPending,
+		DeliveryMode:      ContactEmailModePending,
+		AttemptCount:      0,
+		IdempotencyKey:    in.IdempotencyKey,
+		OwnerNotifyStatus: ContactEmailStatusPending,
+		CreatedAt:         in.Now,
+		UpdatedAt:         in.Now,
 	}
 	return ReserveContactEmailResult{
 		Allowed: true,

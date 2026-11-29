@@ -21,6 +21,7 @@ export { analyticsEvents, analyticsSessions };
 export {
   type ContactEmailDeliveryMode,
   type ContactEmailDeliveryStatus,
+  type ContactOwnerNotifyStatus,
   contactEmailDeliveries,
 } from './schema-contact-email.ts';
 export { careerDossiers } from './schema-dossiers.ts';

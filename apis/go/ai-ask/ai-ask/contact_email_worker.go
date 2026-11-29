@@ -20,30 +20,21 @@ const (
 	contactEmailMaxGroundPassages    = 3
 )
 
-var contactThankYouJSONSchema = &llm.JSONSchema{
-	Name:        "contact_thank_you_email",
-	Type:        "object",
-	Description: "Concise personalized thank-you email draft for a portfolio contact submission.",
-	Properties: map[string]*llm.JSONSchema{
-		"subject": {
-			Type:        "string",
-			Description: "Concise plain-text email subject line (<= 100 characters, no URLs or HTML).",
-		},
-		"paragraphs": {
-			Type:        "array",
-			Description: "2 to 3 concise plain-text paragraphs (<= 220 words total, no URLs, HTML, prices, or phones).",
-			Items: &llm.JSONSchema{
-				Type: "string",
-			},
-		},
-	},
-	Required: []string{"subject", "paragraphs"},
-}
-
 func (d contactEmailDeps) processContactThankYou(ctx context.Context, submissionID, corrID string) int {
 	if d.store == nil {
 		return http.StatusServiceUnavailable
 	}
+	visitorHTTP, visitorStatus, visitorErrCode, deleted := d.processVisitorThankYou(ctx, submissionID, corrID)
+	if deleted {
+		return http.StatusOK
+	}
+	if visitorHTTP != http.StatusOK {
+		return visitorHTTP
+	}
+	return d.processContactOwnerNotification(ctx, submissionID, corrID, visitorStatus, visitorErrCode)
+}
+
+func (d contactEmailDeps) processVisitorThankYou(ctx context.Context, submissionID, corrID string) (int, string, string, bool) {
 	now := d.now()
 
 	claim, err := d.store.ClaimContactEmailDeliveryTx(
@@ -55,12 +46,14 @@ func (d contactEmailDeps) processContactThankYou(ctx context.Context, submission
 		d.effectiveMaxAttempts(),
 	)
 	if err != nil {
-		return http.StatusServiceUnavailable
+		return http.StatusServiceUnavailable, "", "", false
 	}
 
 	switch claim.Outcome {
-	case pg.ClaimNotFound, pg.ClaimAlreadyTerminal:
-		return http.StatusOK
+	case pg.ClaimNotFound:
+		return http.StatusOK, "", "", true
+	case pg.ClaimAlreadyTerminal:
+		return http.StatusOK, claim.VisitorStatus, claim.LastErrorCode, false
 	case pg.ClaimRetryHorizonExpired, pg.ClaimMaxAttemptsExceeded:
 		logAskEvent("ai_ask.contact_email.delivered", map[string]any{
 			"seam_type":     "DELTA_AUDIT_GAP",
@@ -70,13 +63,13 @@ func (d contactEmailDeps) processContactThankYou(ctx context.Context, submission
 			"errorCode":     string(claim.Outcome),
 			"attemptCount":  claim.AttemptCount,
 		})
-		return http.StatusOK
+		return http.StatusOK, pg.ContactEmailStatusFailed, string(claim.Outcome), false
 	case pg.ClaimLeaseActive:
-		return http.StatusConflict
+		return http.StatusConflict, claim.VisitorStatus, claim.LastErrorCode, false
 	case pg.ClaimClaimed:
 		// Proceed below.
 	default:
-		return http.StatusServiceUnavailable
+		return http.StatusServiceUnavailable, "", "", false
 	}
 
 	if d.mailSender == nil || !d.mailSender.Configured() {
@@ -98,12 +91,12 @@ func (d contactEmailDeps) processContactThankYou(ctx context.Context, submission
 			"deliveryMode":  pg.ContactEmailModeNone,
 			"attemptCount":  claim.AttemptCount,
 		})
-		return http.StatusOK
+		return http.StatusOK, pg.ContactEmailStatusSkippedUnconfigured, "", false
 	}
 
 	sub, found, err := d.store.LoadContactSubmissionForEmail(ctx, submissionID)
 	if err != nil {
-		return http.StatusServiceUnavailable
+		return http.StatusServiceUnavailable, "", "", false
 	}
 	if !found {
 		logAskEvent("ai_ask.contact_email.delivered", map[string]any{
@@ -113,7 +106,7 @@ func (d contactEmailDeps) processContactThankYou(ctx context.Context, submission
 			"status":        "submission_deleted_cascade",
 			"attemptCount":  claim.AttemptCount,
 		})
-		return http.StatusOK
+		return http.StatusOK, "", "", true
 	}
 
 	templateCfg, _ := d.loadContactEmailTemplateConfig(ctx, corrID)
@@ -159,18 +152,18 @@ func (d contactEmailDeps) processContactThankYou(ctx context.Context, submission
 			now,
 		)
 		if persistErr != nil {
-			return http.StatusServiceUnavailable
+			return http.StatusServiceUnavailable, "", "", false
 		}
 		if !persisted {
 			// Fence mismatch or concurrent admin ON DELETE CASCADE: abort without dialing Resend.
-			return http.StatusOK
+			return http.StatusOK, "", "", false
 		}
 	}
 
 	// Re-verify submission existence right before irreversible external mail send.
 	subCheck, stillExists, err := d.store.LoadContactSubmissionForEmail(ctx, submissionID)
 	if err != nil {
-		return http.StatusServiceUnavailable
+		return http.StatusServiceUnavailable, "", "", false
 	}
 	if !stillExists {
 		logAskEvent("ai_ask.contact_email.delivered", map[string]any{
@@ -180,7 +173,7 @@ func (d contactEmailDeps) processContactThankYou(ctx context.Context, submission
 			"status":        "submission_deleted_cascade",
 			"attemptCount":  claim.AttemptCount,
 		})
-		return http.StatusOK
+		return http.StatusOK, "", "", true
 	}
 
 	htmlBody, textBody, renderErr := mail.RenderThankYouEmailWithTemplate(subCheck.Name, draft, templateCfg)
@@ -188,7 +181,7 @@ func (d contactEmailDeps) processContactThankYou(ctx context.Context, submission
 		commitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), detachedEmailCommitTimeout)
 		_, _ = d.store.MarkContactEmailFailedTx(commitCtx, submissionID, claim.AttemptCount, "render_failed", now)
 		cancel()
-		return http.StatusOK
+		return http.StatusOK, pg.ContactEmailStatusFailed, "render_failed", false
 	}
 
 	fromAddr := d.fromAddress
@@ -219,7 +212,7 @@ func (d contactEmailDeps) processContactThankYou(ctx context.Context, submission
 		commitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), detachedEmailCommitTimeout)
 		_, _ = d.store.MarkContactEmailFailedTx(commitCtx, submissionID, claim.AttemptCount, "header_injection_rejected", now)
 		cancel()
-		return http.StatusOK
+		return http.StatusOK, pg.ContactEmailStatusFailed, "header_injection_rejected", false
 	}
 
 	sendRes, sendErr := d.mailSender.Send(ctx, msg)
@@ -248,13 +241,13 @@ func (d contactEmailDeps) processContactThankYou(ctx context.Context, submission
 			"deliveryMode":  deliveryMode,
 			"attemptCount":  claim.AttemptCount,
 		})
-		return http.StatusOK
+		return http.StatusOK, finalStatus, "", false
 	}
 
 	errCode := mail.ErrorCode(sendErr)
 	if mail.IsRetryable(sendErr) {
 		_, _ = d.store.ReleaseContactEmailLeaseTx(commitCtx, submissionID, claim.AttemptCount, errCode, now)
-		return http.StatusServiceUnavailable
+		return http.StatusServiceUnavailable, pg.ContactEmailStatusSending, errCode, false
 	}
 
 	_, _ = d.store.MarkContactEmailFailedTx(commitCtx, submissionID, claim.AttemptCount, errCode, now)
@@ -267,7 +260,7 @@ func (d contactEmailDeps) processContactThankYou(ctx context.Context, submission
 		"errorCode":     errCode,
 		"attemptCount":  claim.AttemptCount,
 	})
-	return http.StatusOK
+	return http.StatusOK, pg.ContactEmailStatusFailed, errCode, false
 }
 
 func (d contactEmailDeps) synthesizeThankYouDraft(

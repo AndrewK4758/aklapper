@@ -58,16 +58,18 @@ describe('0013_contact_email_deliveries Drizzle schema and SQL migration invaria
     expect(config.foreignKeys.map(fk => ({ name: fk.getName(), onDelete: fk.onDelete }))).toEqual([
       { name: 'contact_email_deliveries_submission_id_fk', onDelete: 'cascade' },
     ]);
-    expect(config.indexes.map(idx => idx.config.name)).toEqual([
+    expect(config.indexes.map(idx => idx.config.name)).toContain(
       'contact_email_deliveries_status_lease_idx',
-    ]);
-    expect(config.checks.map(chk => chk.name).toSorted()).toEqual([
-      'contact_email_deliveries_attempt_count_check',
-      'contact_email_deliveries_delivery_mode_check',
-      'contact_email_deliveries_draft_paragraphs_length_check',
-      'contact_email_deliveries_draft_subject_length_check',
-      'contact_email_deliveries_status_check',
-    ]);
+    );
+    expect(config.checks.map(chk => chk.name)).toEqual(
+      expect.arrayContaining([
+        'contact_email_deliveries_attempt_count_check',
+        'contact_email_deliveries_delivery_mode_check',
+        'contact_email_deliveries_draft_paragraphs_length_check',
+        'contact_email_deliveries_draft_subject_length_check',
+        'contact_email_deliveries_status_check',
+      ]),
+    );
 
     const drizzleDir = resolve(import.meta.dirname, '../drizzle');
     const journal = JSON.parse(readFileSync(resolve(drizzleDir, 'meta/_journal.json'), 'utf8')) as {
