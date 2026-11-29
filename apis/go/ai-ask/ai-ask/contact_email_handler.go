@@ -34,25 +34,25 @@ const (
 var uuidV4FormatRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 type contactEmailDeps struct {
-	store           *pg.Store
-	provider        llm.Provider
-	vectorStore     *qdrant.Client
-	mailSender      mail.Sender
-	oidcVerifier    *cloudtasks.OIDCVerifier
-	abortPrivacyCfg *privacy.Config
-	policyDenylist  privacy.ParsedDenylist
-	fromAddress     string
-	replyToAddress  string
-	maxDailyAI      int
-	llmMaxTokens    int
-	isProduction    bool
-	explicitSecret  string
+	store               *pg.Store
+	provider            llm.Provider
+	vectorStore         *qdrant.Client
+	mailSender          mail.Sender
+	oidcVerifier        *cloudtasks.OIDCVerifier
+	abortPrivacyCfg     *privacy.Config
+	policyDenylist      privacy.ParsedDenylist
+	fromAddress         string
+	replyToAddress      string
+	maxDailyAI          int
+	llmMaxTokens        int
+	isProduction        bool
+	explicitSecret      string
 	nowFn               func() time.Time
 	loadSiteContentJSON func(ctx context.Context, key string) (string, error)
 	leaseTTL            time.Duration
-	sendingLeaseTTL time.Duration
-	retryHorizon    time.Duration
-	maxAttempts     int
+	sendingLeaseTTL     time.Duration
+	retryHorizon        time.Duration
+	maxAttempts         int
 }
 
 func (d contactEmailDeps) now() time.Time {
