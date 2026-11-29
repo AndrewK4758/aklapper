@@ -1,17 +1,12 @@
 import type { ContactActionResult, PortalContactLoaderData } from '@aklapper/core';
-import type { RecursiveTuiFormRenderProps, TerminalPaneViewContext } from '@aklapper/ui';
+import type { RecursiveTuiFormRenderProps } from '@aklapper/ui';
 import type { JSX } from 'react';
 import { href, useNavigation } from 'react-router';
 
 import { PortalContactPage } from '#pages/contact';
 
 import type { StreamLoaderEnvelope } from '../pane-loader';
-import {
-  FeatureStreamBoundary,
-  usePaneActionSubmit,
-  usePortalPaneStream,
-  usePrimaryRouteClose,
-} from './FeatureStreamBoundary';
+import { FeatureStreamBoundary, usePrimaryRouteClose } from './FeatureStreamBoundary';
 
 export interface ContactFeatureViewProps {
   readonly mode: 'route' | 'pane';
@@ -85,42 +80,6 @@ export function ContactRouteView({
       actionData={actionData}
       isSubmitting={isSubmitting}
       onClose={onClose}
-    />
-  );
-}
-
-export function ContactPaneView({ ctx }: { readonly ctx: TerminalPaneViewContext }) {
-  const { entry, retry } = usePortalPaneStream<PortalContactLoaderData>(ctx.paneId, '/contact');
-  const paneSubmit = usePaneActionSubmit<ContactActionResult>('/contact');
-
-  return (
-    <ContactFeatureView
-      mode='pane'
-      paneId={ctx.paneId}
-      loaderData={{ correlationId: entry.correlationId, payload: entry.payload }}
-      actionData={paneSubmit.actionData}
-      isSubmitting={paneSubmit.isSubmitting}
-      retryNonce={entry.retryNonce}
-      isRetrying={entry.status === 'loading' && entry.retryNonce > 0}
-      onRetry={retry}
-      onClose={ctx.exitTui}
-      renderFormElement={({ className, onSubmit, children }) => (
-        <form
-          action={href('/contact')}
-          method='post'
-          encType='multipart/form-data'
-          noValidate
-          className={className}
-          onSubmit={event => {
-            onSubmit(event);
-            if (event.defaultPrevented) return;
-            event.preventDefault();
-            paneSubmit.submit(new FormData(event.currentTarget));
-          }}
-        >
-          {children}
-        </form>
-      )}
     />
   );
 }

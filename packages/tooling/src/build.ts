@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { nxReadySignal } from '@nx/vite/plugins/nx-ready-signal.plugin';
 import type { Config as ReactRouterConfig } from '@react-router/dev/config';
@@ -127,6 +127,7 @@ export function createSsrViteConfig(options: SsrAppViteConfigOptions): ViteUserC
       watch: false,
       globals: true,
       environment: 'jsdom',
+      setupFiles: [resolve(import.meta.dirname, 'vitest-dom-setup.ts')],
       include: ['src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
       pool: 'forks',
       sequence: { shuffle: true },
@@ -215,6 +216,7 @@ export function createUiLibViteConfig(options: UiLibViteConfigOptions): ViteUser
       watch: false,
       globals: true,
       environment: 'jsdom',
+      setupFiles: [resolve(import.meta.dirname, 'vitest-dom-setup.ts')],
       include: ['tests/**/*.{test,spec}.{ts,tsx}'],
     },
   });

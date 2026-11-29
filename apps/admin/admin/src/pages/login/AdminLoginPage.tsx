@@ -2,12 +2,7 @@ import { Button, Field, Separator, TuiWindow } from '@aklapper/ui';
 import { type SubmitEvent, useState } from 'react';
 
 import { CreatePasskeyPanel, TotpChallengePanel } from './AdminLoginStepPanels';
-import {
-  type AuthenticationOptionsJSON,
-  createPasskeyCredential,
-  getPasskeyAssertion,
-  type RegistrationOptionsJSON,
-} from './webauthnClient';
+import type { AuthenticationOptionsJSON, RegistrationOptionsJSON } from './webauthnClient';
 
 import styles from './AdminLoginPage.module.css';
 
@@ -137,6 +132,7 @@ export function AdminLoginPage({ nextTarget = '/', onAuthenticated }: AdminLogin
 
       const { challengeId, options } = (await optionsRes.json()) as LoginOptionsResponse;
       setStatusMessage('Waiting for authenticator verification...');
+      const { getPasskeyAssertion } = await import('./webauthnClient');
       const assertion = await getPasskeyAssertion(options);
 
       const verifyRes = await fetch('/api/auth/passkey/login/verify', {
@@ -231,6 +227,7 @@ export function AdminLoginPage({ nextTarget = '/', onAuthenticated }: AdminLogin
 
       const { challengeId, options } = (await optionsRes.json()) as RegisterOptionsResponse;
       setStatusMessage('Touch your authenticator to create your passkey...');
+      const { createPasskeyCredential } = await import('./webauthnClient');
       const credential = await createPasskeyCredential(options);
 
       const verifyRes = await fetch('/api/auth/passkey/register/verify', {

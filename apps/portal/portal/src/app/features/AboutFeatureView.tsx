@@ -1,14 +1,9 @@
 import type { PortalAboutLoaderData } from '@aklapper/core';
-import type { TerminalPaneViewContext } from '@aklapper/ui';
 
 import { PortalAboutPage } from '#pages/about';
 
 import type { StreamLoaderEnvelope } from '../pane-loader';
-import {
-  FeatureStreamBoundary,
-  usePortalPaneStream,
-  usePrimaryRouteClose,
-} from './FeatureStreamBoundary';
+import { FeatureStreamBoundary, usePrimaryRouteClose } from './FeatureStreamBoundary';
 
 export interface AboutFeatureViewProps {
   readonly mode: 'route' | 'pane';
@@ -62,19 +57,4 @@ export function AboutRouteView({
 }) {
   const onClose = usePrimaryRouteClose();
   return <AboutFeatureView mode='route' loaderData={loaderData} onClose={onClose} />;
-}
-
-export function AboutPaneView({ ctx }: { readonly ctx: TerminalPaneViewContext }) {
-  const { entry, retry } = usePortalPaneStream<PortalAboutLoaderData>(ctx.paneId, '/about');
-  return (
-    <AboutFeatureView
-      mode='pane'
-      paneId={ctx.paneId}
-      loaderData={{ correlationId: entry.correlationId, payload: entry.payload }}
-      retryNonce={entry.retryNonce}
-      isRetrying={entry.status === 'loading' && entry.retryNonce > 0}
-      onRetry={retry}
-      onClose={ctx.exitTui}
-    />
-  );
 }

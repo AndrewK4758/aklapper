@@ -1,14 +1,9 @@
 import type { PortalAgensiLoaderData } from '@aklapper/core';
-import type { TerminalPaneViewContext } from '@aklapper/ui';
 
 import { PortalAgensiPage } from '#pages/agensi';
 
 import type { StreamLoaderEnvelope } from '../pane-loader';
-import {
-  FeatureStreamBoundary,
-  usePortalPaneStream,
-  usePrimaryRouteClose,
-} from './FeatureStreamBoundary';
+import { FeatureStreamBoundary, usePrimaryRouteClose } from './FeatureStreamBoundary';
 
 export interface AgensiFeatureViewProps {
   readonly mode: 'route' | 'pane';
@@ -62,19 +57,4 @@ export function AgensiRouteView({
 }) {
   const onClose = usePrimaryRouteClose();
   return <AgensiFeatureView mode='route' loaderData={loaderData} onClose={onClose} />;
-}
-
-export function AgensiPaneView({ ctx }: { readonly ctx: TerminalPaneViewContext }) {
-  const { entry, retry } = usePortalPaneStream<PortalAgensiLoaderData>(ctx.paneId, '/agensi');
-  return (
-    <AgensiFeatureView
-      mode='pane'
-      paneId={ctx.paneId}
-      loaderData={{ correlationId: entry.correlationId, payload: entry.payload }}
-      retryNonce={entry.retryNonce}
-      isRetrying={entry.status === 'loading' && entry.retryNonce > 0}
-      onRetry={retry}
-      onClose={ctx.exitTui}
-    />
-  );
 }

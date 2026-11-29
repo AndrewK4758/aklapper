@@ -9,8 +9,8 @@ import { RouteErrorBoundaryView, SuspenseElement } from '@aklapper/ui';
 import { href } from 'react-router';
 
 import { AdminHomePage } from '#pages/home';
-import type { RegistrationOptionsJSON } from '#pages/login';
 
+import type { RegistrationOptionsJSON } from '../../pages/login/webauthnClient';
 import { runAdminStreamRpc } from '../admin-grpc.server';
 import { buildOverviewHealthSummary, requireAdminSession } from '../admin-ops.server';
 import { reportAdminPublicError } from '../client-telemetry';
@@ -94,7 +94,7 @@ async function registerAdditionalPasskey(): Promise<void> {
     challengeId: string;
     options: RegistrationOptionsJSON;
   };
-  const { createPasskeyCredential } = await import('#pages/login');
+  const { createPasskeyCredential } = await import('../../pages/login/webauthnClient');
   const credential = await createPasskeyCredential(options);
   const verifyRes = await fetch('/api/auth/passkey/register/verify', {
     method: 'POST',

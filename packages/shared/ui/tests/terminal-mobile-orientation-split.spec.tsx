@@ -50,8 +50,9 @@ function mockPortraitMedia(initialPortrait: boolean): MockMatchMediaController {
   const listeners = new Set<() => void>();
   const originalMatchMedia = window.matchMedia;
 
-  const mockMatchMedia = vi.fn<(query: string) => MediaQueryList>(
-    (query: string): MediaQueryList => {
+  type ModernMediaQueryList = Omit<MediaQueryList, 'addListener' | 'removeListener'>;
+  const mockMatchMedia = vi.fn<(query: string) => ModernMediaQueryList>(
+    (query: string): ModernMediaQueryList => {
       const matches = query.includes('portrait') ? portrait : !portrait;
       return {
         matches,
@@ -65,8 +66,6 @@ function mockPortraitMedia(initialPortrait: boolean): MockMatchMediaController {
         removeEventListener: () => {
           listeners.clear();
         },
-        addListener: () => {},
-        removeListener: () => {},
         dispatchEvent: () => true,
       };
     },
