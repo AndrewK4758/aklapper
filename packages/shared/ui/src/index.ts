@@ -60,6 +60,12 @@ export {
   type SandboxedArtifactFrameProps,
 } from './components/SandboxedArtifactFrame';
 export {
+  type ContactEmailPreviewBodyMode,
+  type ContactEmailPreviewFormatMode,
+  PortalContactEmailPreview,
+  type PortalContactEmailPreviewProps,
+} from './components/site-content/PortalContactEmailPreview';
+export {
   PortalHomeTerminalIntro,
   type PortalHomeTerminalIntroProps,
 } from './components/site-content/PortalHomeTerminalIntro';

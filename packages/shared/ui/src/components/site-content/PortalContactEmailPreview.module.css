@@ -1,0 +1,160 @@
+@layer component {
+  .root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sf-gap-md);
+    min-width: 0;
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sf-gap-sm);
+    flex-wrap: wrap;
+    padding: var(--sf-space-2) var(--sf-space-3);
+    border: var(--sf-border-width) solid var(--sf-border);
+    border-radius: var(--sf-radius-sm);
+    background: var(--sf-bg-panel);
+  }
+
+  .tabGroup {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sf-gap-xs);
+    flex-wrap: wrap;
+  }
+
+  .tabLabel {
+    font-family: var(--sf-font-mono);
+    font-size: var(--sf-text-xs);
+    color: var(--sf-fg-cmt);
+    margin-right: var(--sf-space-1);
+  }
+
+  .tabButton {
+    border: var(--sf-border-width) solid var(--sf-border);
+    border-radius: var(--sf-radius-sm);
+    background: var(--sf-bg-editor);
+    color: var(--sf-fg-bone);
+    padding: var(--sf-space-1) var(--sf-space-3);
+    font-family: var(--sf-font-mono);
+    font-size: var(--sf-text-xs);
+    cursor: pointer;
+  }
+
+  .tabButton[aria-pressed='true'] {
+    border-color: var(--sf-gold);
+    color: var(--sf-gold);
+    font-weight: var(--sf-weight-semibold);
+  }
+
+  .subjectRow {
+    display: flex;
+    align-items: baseline;
+    gap: var(--sf-gap-xs);
+    flex-wrap: wrap;
+    font-family: var(--sf-font-mono);
+    font-size: var(--sf-text-xs);
+    color: var(--sf-fg-prop);
+    padding: var(--sf-space-2) var(--sf-space-3);
+    border: var(--sf-border-width) solid var(--sf-border-subtle);
+    border-radius: var(--sf-radius-sm);
+    background: var(--sf-bg-panel);
+  }
+
+  .subjectLabel {
+    color: var(--sf-fg-cmt);
+    font-weight: var(--sf-weight-semibold);
+  }
+
+  .subjectValue {
+    color: var(--sf-fg-bone);
+    word-break: break-word;
+  }
+
+  .emailBackdrop {
+    background-color: oklch(0.208 0.042 265.755);
+    padding: var(--sf-space-4) var(--sf-space-3);
+    border-radius: var(--sf-radius-md);
+    border: var(--sf-border-width) solid var(--sf-border);
+  }
+
+  .emailCard {
+    max-width: calc(var(--sf-size-unit) * 37.5);
+    margin-inline: auto;
+    background-color: oklch(0.984 0.003 247.858);
+    color: oklch(0.279 0.041 260.031);
+    border-radius: var(--sf-radius-md);
+    overflow: hidden;
+    border: var(--sf-border-width) solid oklch(0.372 0.044 257.287);
+    font-family: var(--sf-font-sans);
+  }
+
+  .emailHeader {
+    background-color: oklch(0.208 0.042 265.755);
+    padding: var(--sf-space-4) var(--sf-space-5);
+    border-bottom: calc(var(--sf-border-width) * 3) solid var(--sf-gold);
+  }
+
+  .emailEyebrow {
+    font-size: var(--sf-text-md);
+    font-weight: var(--sf-weight-bold);
+    letter-spacing: 0.04em;
+    color: oklch(0.984 0.003 247.858);
+    word-break: break-word;
+  }
+
+  .emailSubtitle {
+    font-size: var(--sf-text-xs);
+    color: var(--sf-gold);
+    margin-top: var(--sf-space-1);
+    word-break: break-word;
+  }
+
+  .emailBody {
+    padding: var(--sf-space-5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--sf-space-3);
+  }
+
+  .emailParagraph {
+    margin: 0;
+    font-size: var(--sf-text-sm);
+    line-height: 1.6;
+    color: oklch(0.279 0.041 260.031);
+    white-space: pre-line;
+    word-break: break-word;
+  }
+
+  .emailFooter {
+    background-color: oklch(0.968 0.007 247.896);
+    padding: var(--sf-space-3) var(--sf-space-5);
+    border-top: var(--sf-border-width) solid oklch(0.929 0.013 255.508);
+    font-size: var(--sf-text-xs);
+    line-height: 1.5;
+    color: oklch(0.446 0.043 257.281);
+    word-break: break-word;
+  }
+
+  .emailFooterLink {
+    color: oklch(0.208 0.042 265.755);
+    text-decoration: underline;
+  }
+
+  .plainTextPre {
+    margin: 0;
+    padding: var(--sf-space-4);
+    border: var(--sf-border-width) solid var(--sf-border);
+    border-radius: var(--sf-radius-sm);
+    background: var(--sf-bg-panel);
+    color: var(--sf-fg-bone);
+    font-family: var(--sf-font-mono);
+    font-size: var(--sf-text-xs);
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-x: auto;
+  }
+}
