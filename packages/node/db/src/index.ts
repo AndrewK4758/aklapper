@@ -4,6 +4,7 @@ export * from './migrate.ts';
 export * from './provision-admin-role.ts';
 export * from './provision-portal-role.ts';
 export * from './schema-analytics.ts';
+export * from './schema-contact-email.ts';
 export * from './schema-dossiers.ts';
 export * from './schema-sandbox.ts';
 export * from './schema.ts';

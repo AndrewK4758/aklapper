@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createDbPool } from '../src/index.ts';
 import {
+  assertPortalContactEmailDeliveryBounds,
   assertPublicDdlDenied,
   assertTablesFullyDenied,
   assertTablesReadOnly,
@@ -15,7 +16,7 @@ const ownerDatabaseUrl = process.env['TEST_DATABASE_URL'] ?? process.env['DATABA
 const portalDatabaseUrl = process.env['PORTAL_DATABASE_URL'];
 
 describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl)(
-  'PostgreSQL 19 least-privilege portal_app role, 24-table privilege matrix, and rate_limit_buckets RLS',
+  'PostgreSQL 19 least-privilege portal_app role, 25-table privilege matrix, and rate_limit_buckets RLS',
   () => {
     let ownerPool: Pool;
     let portalPool: Pool;
@@ -30,7 +31,7 @@ describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl)(
       await ownerPool.end();
     });
 
-    it('enforces exact 24-table portal_app privilege matrix, analytics_events_id_seq, INSERT-only contact_submissions without RETURNING, and DDL denial', async () => {
+    it('enforces exact 25-table portal_app privilege matrix, analytics_events_id_seq, INSERT-only contact_submissions without RETURNING, scoped contact_email_deliveries, and DDL denial', async () => {
       const whoami = await portalPool.query<{ current_user: string }>('SELECT current_user');
       expect(whoami.rows[0]?.current_user).toBe('portal_app');
 
@@ -159,6 +160,20 @@ describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl)(
           '42501',
         );
 
+        // 4b. contact_email_deliveries allows INSERT, column-scoped metadata SELECT, and UPDATE(status, last_error_code, updated_at); denies draft_* and DELETE.
+        await portalPool.query(
+          `INSERT INTO contact_email_deliveries (submission_id, status, delivery_mode, idempotency_key)
+           VALUES ($1::uuid, 'pending', 'pending', $2)`,
+          [testContactId, `contact-thank-you/${testContactId}`],
+        );
+        await ownerPool.query(
+          `UPDATE contact_email_deliveries
+           SET draft_subject = 'Thank you for writing', draft_paragraphs_json = '["Appreciate your note."]'::jsonb
+           WHERE submission_id = $1::uuid`,
+          [testContactId],
+        );
+        await assertPortalContactEmailDeliveryBounds(portalPool, testContactId);
+
         // 5. All 10 restricted application tables + drizzle.__drizzle_migrations deny SELECT/INSERT/UPDATE/DELETE with 42501.
         await assertTablesFullyDenied(portalPool, [
           { schema: 'public', table: 'users', column: 'id' },
@@ -202,17 +217,25 @@ describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl)(
       const tag = `rls_probe_${Date.now()}`;
       const authKey = `auth:login:admin_${tag}`;
       const globalKey = `global:2026-11-27_${tag}`;
+      const aiDayKey = `contact_email:ai_day:2026-11-28_${tag}`;
       const sessionKey = `session:guest_${tag}`;
       const contactKey = `contact:ip:${tag}`;
       const analyticsKey = `analytics:ip:${tag}`;
+      const contactEmailIpKey = `contact_email:ip:${tag}`;
+      const contactEmailRcptKey = `contact_email:rcpt:${tag}`;
+      const contactEmailDayKey = `contact_email:day:2026-11-28_${tag}`;
       const contactFreshKey = `contact:ip:fresh_${tag}`;
       const analyticsFreshKey = `analytics:ip:fresh_${tag}`;
       const allKeys = [
         authKey,
         globalKey,
+        aiDayKey,
         sessionKey,
         contactKey,
         analyticsKey,
+        contactEmailIpKey,
+        contactEmailRcptKey,
+        contactEmailDayKey,
         contactFreshKey,
         analyticsFreshKey,
       ];
@@ -223,13 +246,27 @@ describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl)(
            VALUES
              ($1, NOW(), 3, 0),
              ($2, NOW(), 0, 500),
-             ($3, NOW(), 2, 120),
-             ($4, NOW(), 1, 0),
-             ($5, NOW(), 4, 0)`,
-          [authKey, globalKey, sessionKey, contactKey, analyticsKey],
+             ($3, NOW(), 5, 0),
+             ($4, NOW(), 2, 120),
+             ($5, NOW(), 1, 0),
+             ($6, NOW(), 4, 0),
+             ($7, NOW(), 1, 0),
+             ($8, NOW(), 1, 0),
+             ($9, NOW(), 1, 0)`,
+          [
+            authKey,
+            globalKey,
+            aiDayKey,
+            sessionKey,
+            contactKey,
+            analyticsKey,
+            contactEmailIpKey,
+            contactEmailRcptKey,
+            contactEmailDayKey,
+          ],
         );
 
-        // portal_app SELECT sees strictly session:*, contact:ip:*, analytics:ip:* (auth:* & global:* invisible).
+        // portal_app SELECT sees strictly session:*, contact:ip:*, analytics:ip:*, and contact_email:{ip,rcpt,day}:*.
         const visible = await portalPool.query<{ scope_key: string }>(
           `SELECT scope_key
            FROM rate_limit_buckets
@@ -238,13 +275,22 @@ describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl)(
           [`%${tag}`],
         );
         expect(visible.rows.map(row => row.scope_key)).toEqual(
-          [analyticsKey, contactKey, sessionKey].toSorted(),
+          [
+            analyticsKey,
+            contactEmailDayKey,
+            contactEmailIpKey,
+            contactEmailRcptKey,
+            contactKey,
+            sessionKey,
+          ].toSorted(),
         );
 
-        // portal_app INSERT & ON CONFLICT upsert on auth:*, global:*, and session:* fail with 42501.
+        // portal_app INSERT & ON CONFLICT upsert on auth:*, global:*, contact_email:ai_day:*, and session:* fail with 42501.
         for (const forbiddenKey of [
           `auth:login:new_${tag}`,
           `global:2026-11-28_${tag}`,
+          `contact_email:ai_day:new_${tag}`,
+          `contactXemail:ip:wildcard_${tag}`,
           `session:new_${tag}`,
         ]) {
           await expectSqlState(
@@ -257,7 +303,7 @@ describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl)(
           );
         }
 
-        for (const existingForbiddenKey of [authKey, globalKey, sessionKey]) {
+        for (const existingForbiddenKey of [authKey, globalKey, aiDayKey, sessionKey]) {
           await expectSqlState(
             portalPool.query(
               `INSERT INTO rate_limit_buckets (scope_key, window_start, turns_used, tokens_used)
@@ -275,20 +321,33 @@ describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl)(
         }
 
         // portal_app cannot re-key a portal row into a forbidden prefix or DELETE any row.
-        await expectSqlState(
-          portalPool.query(`UPDATE rate_limit_buckets SET scope_key = $1 WHERE scope_key = $2`, [
-            `auth:login:hijack_${tag}`,
-            contactKey,
-          ]),
-          '42501',
-        );
+        for (const hijackTarget of [
+          `auth:login:hijack_${tag}`,
+          `contact_email:ai_day:hijack_${tag}`,
+        ]) {
+          await expectSqlState(
+            portalPool.query(`UPDATE rate_limit_buckets SET scope_key = $1 WHERE scope_key = $2`, [
+              hijackTarget,
+              contactKey,
+            ]),
+            '42501',
+          );
+        }
         await expectSqlState(
           portalPool.query(`DELETE FROM rate_limit_buckets WHERE scope_key = $1`, [contactKey]),
           '42501',
         );
 
-        // portal_app atomic INSERT ... ON CONFLICT DO UPDATE ... RETURNING succeeds for contact:ip:* and analytics:ip:*.
-        for (const key of [contactKey, analyticsKey, contactFreshKey, analyticsFreshKey]) {
+        // portal_app atomic INSERT ... ON CONFLICT DO UPDATE ... RETURNING succeeds for allowed prefixes.
+        for (const key of [
+          contactKey,
+          analyticsKey,
+          contactEmailIpKey,
+          contactEmailRcptKey,
+          contactEmailDayKey,
+          contactFreshKey,
+          analyticsFreshKey,
+        ]) {
           const upsert = await portalPool.query<{ scope_key: string; turns_used: number }>(
             `INSERT INTO rate_limit_buckets (scope_key, window_start, turns_used, tokens_used)
              VALUES ($1, NOW(), 1, 0)
@@ -300,7 +359,7 @@ describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl)(
           expect(upsert.rows[0]?.scope_key).toBe(key);
         }
 
-        // Verify auth:*, global:*, and session:* remained untouched and owner bypasses non-FORCE RLS seamlessly.
+        // Verify auth:*, global:*, contact_email:ai_day:*, and session:* remained untouched and owner bypasses RLS.
         const ownerCheck = await ownerPool.query<{
           scope_key: string;
           turns_used: number;
@@ -310,10 +369,11 @@ describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl)(
            FROM rate_limit_buckets
            WHERE scope_key = ANY($1::text[])
            ORDER BY scope_key`,
-          [[authKey, globalKey, sessionKey]],
+          [[authKey, globalKey, aiDayKey, sessionKey]],
         );
         expect(ownerCheck.rows).toEqual([
           { scope_key: authKey, turns_used: 3, tokens_used: 0 },
+          { scope_key: aiDayKey, turns_used: 5, tokens_used: 0 },
           { scope_key: globalKey, turns_used: 0, tokens_used: 500 },
           { scope_key: sessionKey, turns_used: 2, tokens_used: 120 },
         ]);

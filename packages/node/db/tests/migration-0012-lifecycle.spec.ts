@@ -62,6 +62,7 @@ describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl || !adminDatabaseUrl)(
       );
 
       const tempPre0012Dir = createDrizzleSubsetDir(drizzleDir, 11, 'aklapper-pre0012-');
+      const tempThrough0012Dir = createDrizzleSubsetDir(drizzleDir, 12, 'aklapper-through0012-');
       const isolatedDbName = `migration_0012_verify_${Date.now()}`;
       let isoOwnerPool: Pool | null = null;
       let isoPortalPool: Pool | null = null;
@@ -98,7 +99,7 @@ describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl || !adminDatabaseUrl)(
         );
 
         // 2. Apply 0012 via Drizzle migrator + verify idempotent SQL re-execution.
-        await runMigrations(isoDb);
+        await runMigrations(isoDb, tempThrough0012Dir);
         await isoOwnerPool.query(up0012);
         expect(await readWebauthnFlagColumns(isoOwnerPool)).toEqual([
           { column_name: 'backup_eligible', data_type: 'boolean', is_nullable: 'YES' },
@@ -206,6 +207,7 @@ describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl || !adminDatabaseUrl)(
         }
         await ownerPool.query(`DROP DATABASE IF EXISTS "${isolatedDbName}" WITH (FORCE)`);
         rmSync(tempPre0012Dir, { recursive: true, force: true });
+        rmSync(tempThrough0012Dir, { recursive: true, force: true });
       }
     });
   },

@@ -10,7 +10,7 @@ import { fileDesc, messageDesc, serviceDesc } from '@bufbuild/protobuf/codegenv2
 export const file_admin_v1_inbox: GenFile =
   /*@__PURE__*/
   fileDesc(
-    'ChRhZG1pbi92MS9pbmJveC5wcm90bxIIYWRtaW4udjEi6AYKE0luYm94VmlzaXRvckNvbnRleHQSIQoUYW5hbHl0aWNzX3Nlc3Npb25faWQYASABKAlIAIgBARIdChBndWVzdF9zZXNzaW9uX2lkGAIgASgJSAGIAQESFAoHY291bnRyeRgDIAEoCUgCiAEBEhMKBnJlZ2lvbhgEIAEoCUgDiAEBEhEKBGNpdHkYBSABKAlIBIgBARIUCgdhc25fb3JnGAYgASgJSAWIAQESGgoNcmVmZXJyZXJfaG9zdBgHIAEoCUgGiAEBEh4KEXJlZmVycmVyX2NhdGVnb3J5GAggASgJSAeIAQESGQoMbGFuZGluZ19wYXRoGAkgASgJSAiIAQESFgoJcmVmX3BhcmFtGAogASgJSAmIAQESFwoKdXRtX3NvdXJjZRgLIAEoCUgKiAEBEhkKDHV0bV9jYW1wYWlnbhgMIAEoCUgLiAEBEhgKC2RldmljZV90eXBlGA0gASgJSAyIAQESFAoHb3NfbmFtZRgOIAEoCUgNiAEBEhkKDGJyb3dzZXJfbmFtZRgPIAEoCUgOiAEBEhQKDHZpZXdlZF9wYXRocxgQIAMoCRIXCg9wYW5lX29wZW5fY291bnQYESABKAUSFgoOYXNrX3R1cm5fY291bnQYEiABKAUSJgoZbGF0ZXN0X2Fza19wcm9tcHRfZXhjZXJwdBgTIAEoCUgPiAEBEhcKCnN0YXJ0ZWRfYXQYFCABKAlIEIgBARIZCgxsYXN0X3NlZW5fYXQYFSABKAlIEYgBAUIXChVfYW5hbHl0aWNzX3Nlc3Npb25faWRCEwoRX2d1ZXN0X3Nlc3Npb25faWRCCgoIX2NvdW50cnlCCQoHX3JlZ2lvbkIHCgVfY2l0eUIKCghfYXNuX29yZ0IQCg5fcmVmZXJyZXJfaG9zdEIUChJfcmVmZXJyZXJfY2F0ZWdvcnlCDwoNX2xhbmRpbmdfcGF0aEIMCgpfcmVmX3BhcmFtQg0KC191dG1fc291cmNlQg8KDV91dG1fY2FtcGFpZ25CDgoMX2RldmljZV90eXBlQgoKCF9vc19uYW1lQg8KDV9icm93c2VyX25hbWVCHAoaX2xhdGVzdF9hc2tfcHJvbXB0X2V4Y2VycHRCDQoLX3N0YXJ0ZWRfYXRCDwoNX2xhc3Rfc2Vlbl9hdCKWAwoOQWRtaW5JbmJveEl0ZW0SCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVlbWFpbBgDIAEoCRISCgVwaG9uZRgEIAEoCUgAiAEBEg8KB21lc3NhZ2UYBSABKAkSHAoPYXR0YWNobWVudF9uYW1lGAYgASgJSAGIAQESIQoUYXR0YWNobWVudF9taW1lX3R5cGUYByABKAlIAogBARIiChVhdHRhY2htZW50X3NpemVfYnl0ZXMYCCABKAVIA4gBARIeChFhdHRhY2htZW50X3NoYTI1NhgJIAEoCUgEiAEBEjYKD3Zpc2l0b3JfY29udGV4dBgKIAEoCzIdLmFkbWluLnYxLkluYm94VmlzaXRvckNvbnRleHQSEgoKY3JlYXRlZF9hdBgLIAEoCUIICgZfcGhvbmVCEgoQX2F0dGFjaG1lbnRfbmFtZUIXChVfYXR0YWNobWVudF9taW1lX3R5cGVCGAoWX2F0dGFjaG1lbnRfc2l6ZV9ieXRlc0IUChJfYXR0YWNobWVudF9zaGEyNTYieQodTGlzdENvbnRhY3RTdWJtaXNzaW9uc1JlcXVlc3QSDQoFcXVlcnkYASABKAkSDAoEcGFnZRgCIAEoBRIRCglwYWdlX3NpemUYAyABKAUSGAoLc2VsZWN0ZWRfaWQYBCABKAlIAIgBAUIOCgxfc2VsZWN0ZWRfaWQi6QEKHkxpc3RDb250YWN0U3VibWlzc2lvbnNSZXNwb25zZRInCgVpdGVtcxgBIAMoCzIYLmFkbWluLnYxLkFkbWluSW5ib3hJdGVtEhMKC3RvdGFsX2NvdW50GAIgASgFEgwKBHBhZ2UYAyABKAUSEQoJcGFnZV9zaXplGAQgASgFEg0KBXF1ZXJ5GAUgASgJEhgKC3NlbGVjdGVkX2lkGAYgASgJSACIAQESLwoNc2VsZWN0ZWRfaXRlbRgHIAEoCzIYLmFkbWluLnYxLkFkbWluSW5ib3hJdGVtQg4KDF9zZWxlY3RlZF9pZCIsCh5EZWxldGVDb250YWN0U3VibWlzc2lvblJlcXVlc3QSCgoCaWQYASABKAkiMgofRGVsZXRlQ29udGFjdFN1Ym1pc3Npb25SZXNwb25zZRIPCgdkZWxldGVkGAEgASgIIi4KH0RlbGV0ZUNvbnRhY3RTdWJtaXNzaW9uc1JlcXVlc3QSCwoDaWRzGAEgAygJIjkKIERlbGV0ZUNvbnRhY3RTdWJtaXNzaW9uc1Jlc3BvbnNlEhUKDWRlbGV0ZWRfY291bnQYASABKAUiNwoeU3RyZWFtQ29udGFjdEF0dGFjaG1lbnRSZXF1ZXN0EhUKDXN1Ym1pc3Npb25faWQYASABKAkicAoZQ29udGFjdEF0dGFjaG1lbnRNZXRhZGF0YRIKCgJpZBgBIAEoCRIQCghmaWxlbmFtZRgCIAEoCRIRCgltaW1lX3R5cGUYAyABKAkSEgoKc2l6ZV9ieXRlcxgEIAEoAxIOCgZzaGEyNTYYBSABKAkicwofU3RyZWFtQ29udGFjdEF0dGFjaG1lbnRSZXNwb25zZRI3CghtZXRhZGF0YRgBIAEoCzIjLmFkbWluLnYxLkNvbnRhY3RBdHRhY2htZW50TWV0YWRhdGFIABIOCgRkYXRhGAIgASgMSABCBwoFY2h1bmsy1QMKEUFkbWluSW5ib3hTZXJ2aWNlEmsKFkxpc3RDb250YWN0U3VibWlzc2lvbnMSJy5hZG1pbi52MS5MaXN0Q29udGFjdFN1Ym1pc3Npb25zUmVxdWVzdBooLmFkbWluLnYxLkxpc3RDb250YWN0U3VibWlzc2lvbnNSZXNwb25zZRJuChdEZWxldGVDb250YWN0U3VibWlzc2lvbhIoLmFkbWluLnYxLkRlbGV0ZUNvbnRhY3RTdWJtaXNzaW9uUmVxdWVzdBopLmFkbWluLnYxLkRlbGV0ZUNvbnRhY3RTdWJtaXNzaW9uUmVzcG9uc2UScQoYRGVsZXRlQ29udGFjdFN1Ym1pc3Npb25zEikuYWRtaW4udjEuRGVsZXRlQ29udGFjdFN1Ym1pc3Npb25zUmVxdWVzdBoqLmFkbWluLnYxLkRlbGV0ZUNvbnRhY3RTdWJtaXNzaW9uc1Jlc3BvbnNlEnAKF1N0cmVhbUNvbnRhY3RBdHRhY2htZW50EiguYWRtaW4udjEuU3RyZWFtQ29udGFjdEF0dGFjaG1lbnRSZXF1ZXN0GikuYWRtaW4udjEuU3RyZWFtQ29udGFjdEF0dGFjaG1lbnRSZXNwb25zZTABQqEBCgxjb20uYWRtaW4udjFCCkluYm94UHJvdG9QAVpEZ2l0aHViLmNvbS9BbmRyZXdLNDc1OC9ha2xhcHBlci9wYWNrYWdlcy9nby9raXQvZ2VuL2FkbWluL3YxO2FkbWludjGiAgNBWFiqAghBZG1pbi5WMcoCCEFkbWluXFYx4gIUQWRtaW5cVjFcR1BCTWV0YWRhdGHqAglBZG1pbjo6VjFiBnByb3RvMw',
+    'ChRhZG1pbi92MS9pbmJveC5wcm90bxIIYWRtaW4udjEi6AYKE0luYm94VmlzaXRvckNvbnRleHQSIQoUYW5hbHl0aWNzX3Nlc3Npb25faWQYASABKAlIAIgBARIdChBndWVzdF9zZXNzaW9uX2lkGAIgASgJSAGIAQESFAoHY291bnRyeRgDIAEoCUgCiAEBEhMKBnJlZ2lvbhgEIAEoCUgDiAEBEhEKBGNpdHkYBSABKAlIBIgBARIUCgdhc25fb3JnGAYgASgJSAWIAQESGgoNcmVmZXJyZXJfaG9zdBgHIAEoCUgGiAEBEh4KEXJlZmVycmVyX2NhdGVnb3J5GAggASgJSAeIAQESGQoMbGFuZGluZ19wYXRoGAkgASgJSAiIAQESFgoJcmVmX3BhcmFtGAogASgJSAmIAQESFwoKdXRtX3NvdXJjZRgLIAEoCUgKiAEBEhkKDHV0bV9jYW1wYWlnbhgMIAEoCUgLiAEBEhgKC2RldmljZV90eXBlGA0gASgJSAyIAQESFAoHb3NfbmFtZRgOIAEoCUgNiAEBEhkKDGJyb3dzZXJfbmFtZRgPIAEoCUgOiAEBEhQKDHZpZXdlZF9wYXRocxgQIAMoCRIXCg9wYW5lX29wZW5fY291bnQYESABKAUSFgoOYXNrX3R1cm5fY291bnQYEiABKAUSJgoZbGF0ZXN0X2Fza19wcm9tcHRfZXhjZXJwdBgTIAEoCUgPiAEBEhcKCnN0YXJ0ZWRfYXQYFCABKAlIEIgBARIZCgxsYXN0X3NlZW5fYXQYFSABKAlIEYgBAUIXChVfYW5hbHl0aWNzX3Nlc3Npb25faWRCEwoRX2d1ZXN0X3Nlc3Npb25faWRCCgoIX2NvdW50cnlCCQoHX3JlZ2lvbkIHCgVfY2l0eUIKCghfYXNuX29yZ0IQCg5fcmVmZXJyZXJfaG9zdEIUChJfcmVmZXJyZXJfY2F0ZWdvcnlCDwoNX2xhbmRpbmdfcGF0aEIMCgpfcmVmX3BhcmFtQg0KC191dG1fc291cmNlQg8KDV91dG1fY2FtcGFpZ25CDgoMX2RldmljZV90eXBlQgoKCF9vc19uYW1lQg8KDV9icm93c2VyX25hbWVCHAoaX2xhdGVzdF9hc2tfcHJvbXB0X2V4Y2VycHRCDQoLX3N0YXJ0ZWRfYXRCDwoNX2xhc3Rfc2Vlbl9hdCL9AQobQ29udGFjdEVtYWlsRGVsaXZlcnlTdW1tYXJ5Eg4KBnN0YXR1cxgBIAEoCRIVCg1kZWxpdmVyeV9tb2RlGAIgASgJEhUKDWF0dGVtcHRfY291bnQYAyABKAUSIAoTcHJvdmlkZXJfbWVzc2FnZV9pZBgEIAEoCUgAiAEBEhwKD2xhc3RfZXJyb3JfY29kZRgFIAEoCUgBiAEBEhQKB3NlbnRfYXQYBiABKAlIAogBARISCgp1cGRhdGVkX2F0GAcgASgJQhYKFF9wcm92aWRlcl9tZXNzYWdlX2lkQhIKEF9sYXN0X2Vycm9yX2NvZGVCCgoIX3NlbnRfYXQi7QMKDkFkbWluSW5ib3hJdGVtEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDQoFZW1haWwYAyABKAkSEgoFcGhvbmUYBCABKAlIAIgBARIPCgdtZXNzYWdlGAUgASgJEhwKD2F0dGFjaG1lbnRfbmFtZRgGIAEoCUgBiAEBEiEKFGF0dGFjaG1lbnRfbWltZV90eXBlGAcgASgJSAKIAQESIgoVYXR0YWNobWVudF9zaXplX2J5dGVzGAggASgFSAOIAQESHgoRYXR0YWNobWVudF9zaGEyNTYYCSABKAlIBIgBARI2Cg92aXNpdG9yX2NvbnRleHQYCiABKAsyHS5hZG1pbi52MS5JbmJveFZpc2l0b3JDb250ZXh0EhIKCmNyZWF0ZWRfYXQYCyABKAkSQgoOZW1haWxfZGVsaXZlcnkYDCABKAsyJS5hZG1pbi52MS5Db250YWN0RW1haWxEZWxpdmVyeVN1bW1hcnlIBYgBAUIICgZfcGhvbmVCEgoQX2F0dGFjaG1lbnRfbmFtZUIXChVfYXR0YWNobWVudF9taW1lX3R5cGVCGAoWX2F0dGFjaG1lbnRfc2l6ZV9ieXRlc0IUChJfYXR0YWNobWVudF9zaGEyNTZCEQoPX2VtYWlsX2RlbGl2ZXJ5InkKHUxpc3RDb250YWN0U3VibWlzc2lvbnNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEgwKBHBhZ2UYAiABKAUSEQoJcGFnZV9zaXplGAMgASgFEhgKC3NlbGVjdGVkX2lkGAQgASgJSACIAQFCDgoMX3NlbGVjdGVkX2lkIukBCh5MaXN0Q29udGFjdFN1Ym1pc3Npb25zUmVzcG9uc2USJwoFaXRlbXMYASADKAsyGC5hZG1pbi52MS5BZG1pbkluYm94SXRlbRITCgt0b3RhbF9jb3VudBgCIAEoBRIMCgRwYWdlGAMgASgFEhEKCXBhZ2Vfc2l6ZRgEIAEoBRINCgVxdWVyeRgFIAEoCRIYCgtzZWxlY3RlZF9pZBgGIAEoCUgAiAEBEi8KDXNlbGVjdGVkX2l0ZW0YByABKAsyGC5hZG1pbi52MS5BZG1pbkluYm94SXRlbUIOCgxfc2VsZWN0ZWRfaWQiLAoeRGVsZXRlQ29udGFjdFN1Ym1pc3Npb25SZXF1ZXN0EgoKAmlkGAEgASgJIjIKH0RlbGV0ZUNvbnRhY3RTdWJtaXNzaW9uUmVzcG9uc2USDwoHZGVsZXRlZBgBIAEoCCIuCh9EZWxldGVDb250YWN0U3VibWlzc2lvbnNSZXF1ZXN0EgsKA2lkcxgBIAMoCSI5CiBEZWxldGVDb250YWN0U3VibWlzc2lvbnNSZXNwb25zZRIVCg1kZWxldGVkX2NvdW50GAEgASgFIjcKHlN0cmVhbUNvbnRhY3RBdHRhY2htZW50UmVxdWVzdBIVCg1zdWJtaXNzaW9uX2lkGAEgASgJInAKGUNvbnRhY3RBdHRhY2htZW50TWV0YWRhdGESCgoCaWQYASABKAkSEAoIZmlsZW5hbWUYAiABKAkSEQoJbWltZV90eXBlGAMgASgJEhIKCnNpemVfYnl0ZXMYBCABKAMSDgoGc2hhMjU2GAUgASgJInMKH1N0cmVhbUNvbnRhY3RBdHRhY2htZW50UmVzcG9uc2USNwoIbWV0YWRhdGEYASABKAsyIy5hZG1pbi52MS5Db250YWN0QXR0YWNobWVudE1ldGFkYXRhSAASDgoEZGF0YRgCIAEoDEgAQgcKBWNodW5rMtUDChFBZG1pbkluYm94U2VydmljZRJrChZMaXN0Q29udGFjdFN1Ym1pc3Npb25zEicuYWRtaW4udjEuTGlzdENvbnRhY3RTdWJtaXNzaW9uc1JlcXVlc3QaKC5hZG1pbi52MS5MaXN0Q29udGFjdFN1Ym1pc3Npb25zUmVzcG9uc2USbgoXRGVsZXRlQ29udGFjdFN1Ym1pc3Npb24SKC5hZG1pbi52MS5EZWxldGVDb250YWN0U3VibWlzc2lvblJlcXVlc3QaKS5hZG1pbi52MS5EZWxldGVDb250YWN0U3VibWlzc2lvblJlc3BvbnNlEnEKGERlbGV0ZUNvbnRhY3RTdWJtaXNzaW9ucxIpLmFkbWluLnYxLkRlbGV0ZUNvbnRhY3RTdWJtaXNzaW9uc1JlcXVlc3QaKi5hZG1pbi52MS5EZWxldGVDb250YWN0U3VibWlzc2lvbnNSZXNwb25zZRJwChdTdHJlYW1Db250YWN0QXR0YWNobWVudBIoLmFkbWluLnYxLlN0cmVhbUNvbnRhY3RBdHRhY2htZW50UmVxdWVzdBopLmFkbWluLnYxLlN0cmVhbUNvbnRhY3RBdHRhY2htZW50UmVzcG9uc2UwAUKhAQoMY29tLmFkbWluLnYxQgpJbmJveFByb3RvUAFaRGdpdGh1Yi5jb20vQW5kcmV3SzQ3NTgvYWtsYXBwZXIvcGFja2FnZXMvZ28va2l0L2dlbi9hZG1pbi92MTthZG1pbnYxogIDQVhYqgIIQWRtaW4uVjHKAghBZG1pblxWMeICFEFkbWluXFYxXEdQQk1ldGFkYXRh6gIJQWRtaW46OlYxYgZwcm90bzM',
   );
 
 /** @generated from message admin.v1.InboxVisitorContext */
@@ -87,6 +87,38 @@ export const InboxVisitorContextSchema: GenMessage<InboxVisitorContext> =
   /*@__PURE__*/
   messageDesc(file_admin_v1_inbox, 0);
 
+/** @generated from message admin.v1.ContactEmailDeliverySummary */
+export type ContactEmailDeliverySummary = Message<'admin.v1.ContactEmailDeliverySummary'> & {
+  /** @generated from field: string status = 1; */
+  status: string;
+
+  /** @generated from field: string delivery_mode = 2; */
+  deliveryMode: string;
+
+  /** @generated from field: int32 attempt_count = 3; */
+  attemptCount: number;
+
+  /** @generated from field: optional string provider_message_id = 4; */
+  providerMessageId?: string | undefined;
+
+  /** @generated from field: optional string last_error_code = 5; */
+  lastErrorCode?: string | undefined;
+
+  /** @generated from field: optional string sent_at = 6; */
+  sentAt?: string | undefined;
+
+  /** @generated from field: string updated_at = 7; */
+  updatedAt: string;
+};
+
+/**
+ * Describes the message admin.v1.ContactEmailDeliverySummary. Use
+ * `create(ContactEmailDeliverySummarySchema)` to create a new message.
+ */
+export const ContactEmailDeliverySummarySchema: GenMessage<ContactEmailDeliverySummary> =
+  /*@__PURE__*/
+  messageDesc(file_admin_v1_inbox, 1);
+
 /** @generated from message admin.v1.AdminInboxItem */
 export type AdminInboxItem = Message<'admin.v1.AdminInboxItem'> & {
   /** @generated from field: string id = 1; */
@@ -121,6 +153,9 @@ export type AdminInboxItem = Message<'admin.v1.AdminInboxItem'> & {
 
   /** @generated from field: string created_at = 11; */
   createdAt: string;
+
+  /** @generated from field: optional admin.v1.ContactEmailDeliverySummary email_delivery = 12; */
+  emailDelivery?: ContactEmailDeliverySummary | undefined;
 };
 
 /**
@@ -129,7 +164,7 @@ export type AdminInboxItem = Message<'admin.v1.AdminInboxItem'> & {
  */
 export const AdminInboxItemSchema: GenMessage<AdminInboxItem> =
   /*@__PURE__*/
-  messageDesc(file_admin_v1_inbox, 1);
+  messageDesc(file_admin_v1_inbox, 2);
 
 /** @generated from message admin.v1.ListContactSubmissionsRequest */
 export type ListContactSubmissionsRequest = Message<'admin.v1.ListContactSubmissionsRequest'> & {
@@ -152,7 +187,7 @@ export type ListContactSubmissionsRequest = Message<'admin.v1.ListContactSubmiss
  */
 export const ListContactSubmissionsRequestSchema: GenMessage<ListContactSubmissionsRequest> =
   /*@__PURE__*/
-  messageDesc(file_admin_v1_inbox, 2);
+  messageDesc(file_admin_v1_inbox, 3);
 
 /** @generated from message admin.v1.ListContactSubmissionsResponse */
 export type ListContactSubmissionsResponse = Message<'admin.v1.ListContactSubmissionsResponse'> & {
@@ -184,7 +219,7 @@ export type ListContactSubmissionsResponse = Message<'admin.v1.ListContactSubmis
  */
 export const ListContactSubmissionsResponseSchema: GenMessage<ListContactSubmissionsResponse> =
   /*@__PURE__*/
-  messageDesc(file_admin_v1_inbox, 3);
+  messageDesc(file_admin_v1_inbox, 4);
 
 /** @generated from message admin.v1.DeleteContactSubmissionRequest */
 export type DeleteContactSubmissionRequest = Message<'admin.v1.DeleteContactSubmissionRequest'> & {
@@ -198,7 +233,7 @@ export type DeleteContactSubmissionRequest = Message<'admin.v1.DeleteContactSubm
  */
 export const DeleteContactSubmissionRequestSchema: GenMessage<DeleteContactSubmissionRequest> =
   /*@__PURE__*/
-  messageDesc(file_admin_v1_inbox, 4);
+  messageDesc(file_admin_v1_inbox, 5);
 
 /** @generated from message admin.v1.DeleteContactSubmissionResponse */
 export type DeleteContactSubmissionResponse =
@@ -213,7 +248,7 @@ export type DeleteContactSubmissionResponse =
  */
 export const DeleteContactSubmissionResponseSchema: GenMessage<DeleteContactSubmissionResponse> =
   /*@__PURE__*/
-  messageDesc(file_admin_v1_inbox, 5);
+  messageDesc(file_admin_v1_inbox, 6);
 
 /** @generated from message admin.v1.DeleteContactSubmissionsRequest */
 export type DeleteContactSubmissionsRequest =
@@ -228,7 +263,7 @@ export type DeleteContactSubmissionsRequest =
  */
 export const DeleteContactSubmissionsRequestSchema: GenMessage<DeleteContactSubmissionsRequest> =
   /*@__PURE__*/
-  messageDesc(file_admin_v1_inbox, 6);
+  messageDesc(file_admin_v1_inbox, 7);
 
 /** @generated from message admin.v1.DeleteContactSubmissionsResponse */
 export type DeleteContactSubmissionsResponse =
@@ -243,7 +278,7 @@ export type DeleteContactSubmissionsResponse =
  */
 export const DeleteContactSubmissionsResponseSchema: GenMessage<DeleteContactSubmissionsResponse> =
   /*@__PURE__*/
-  messageDesc(file_admin_v1_inbox, 7);
+  messageDesc(file_admin_v1_inbox, 8);
 
 /** @generated from message admin.v1.StreamContactAttachmentRequest */
 export type StreamContactAttachmentRequest = Message<'admin.v1.StreamContactAttachmentRequest'> & {
@@ -257,7 +292,7 @@ export type StreamContactAttachmentRequest = Message<'admin.v1.StreamContactAtta
  */
 export const StreamContactAttachmentRequestSchema: GenMessage<StreamContactAttachmentRequest> =
   /*@__PURE__*/
-  messageDesc(file_admin_v1_inbox, 8);
+  messageDesc(file_admin_v1_inbox, 9);
 
 /** @generated from message admin.v1.ContactAttachmentMetadata */
 export type ContactAttachmentMetadata = Message<'admin.v1.ContactAttachmentMetadata'> & {
@@ -283,7 +318,7 @@ export type ContactAttachmentMetadata = Message<'admin.v1.ContactAttachmentMetad
  */
 export const ContactAttachmentMetadataSchema: GenMessage<ContactAttachmentMetadata> =
   /*@__PURE__*/
-  messageDesc(file_admin_v1_inbox, 9);
+  messageDesc(file_admin_v1_inbox, 10);
 
 /** @generated from message admin.v1.StreamContactAttachmentResponse */
 export type StreamContactAttachmentResponse =
@@ -309,7 +344,7 @@ export type StreamContactAttachmentResponse =
  */
 export const StreamContactAttachmentResponseSchema: GenMessage<StreamContactAttachmentResponse> =
   /*@__PURE__*/
-  messageDesc(file_admin_v1_inbox, 10);
+  messageDesc(file_admin_v1_inbox, 11);
 
 /** @generated from service admin.v1.AdminInboxService */
 export const AdminInboxService: GenService<{

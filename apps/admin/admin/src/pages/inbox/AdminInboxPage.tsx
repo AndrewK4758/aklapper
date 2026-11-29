@@ -14,6 +14,7 @@ import {
 import { useState } from 'react';
 import { Form, Link } from 'react-router';
 
+import { InboxEmailDeliveryStrip } from './InboxEmailDeliveryStrip';
 import { InboxVisitorContextStrip } from './InboxVisitorContextStrip';
 
 import styles from './AdminInboxPage.module.css';
@@ -315,6 +316,7 @@ export function AdminInboxPage({ data, actionData }: AdminInboxPageProps) {
                 </div>
 
                 <InboxVisitorContextStrip context={selectedItem.visitorContext} />
+                <InboxEmailDeliveryStrip delivery={selectedItem.emailDelivery ?? null} />
 
                 <pre className={styles.messageBody}>{selectedItem.message}</pre>
 

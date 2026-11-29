@@ -35,6 +35,16 @@ message InboxVisitorContext {
   optional string last_seen_at = 21;
 }
 
+message ContactEmailDeliverySummary {
+  string status = 1;
+  string delivery_mode = 2;
+  int32 attempt_count = 3;
+  optional string provider_message_id = 4;
+  optional string last_error_code = 5;
+  optional string sent_at = 6;
+  string updated_at = 7;
+}
+
 message AdminInboxItem {
   string id = 1;
   string name = 2;
@@ -47,6 +57,7 @@ message AdminInboxItem {
   optional string attachment_sha256 = 9;
   InboxVisitorContext visitor_context = 10;
   string created_at = 11;
+  optional ContactEmailDeliverySummary email_delivery = 12;
 }
 
 message ListContactSubmissionsRequest {

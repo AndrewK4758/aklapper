@@ -585,6 +585,8 @@ jobs:
           GCP_PORTAL_API_SERVICE_ACCOUNT: ${{ vars.GCP_PORTAL_API_SERVICE_ACCOUNT }}
           GCP_ADMIN_SERVICE_ACCOUNT: ${{ vars.GCP_ADMIN_SERVICE_ACCOUNT }}
           GCP_ADMIN_API_SERVICE_ACCOUNT: ${{ vars.GCP_ADMIN_API_SERVICE_ACCOUNT }}
+          GCP_AI_ASK_SERVICE_ACCOUNT: ${{ vars.GCP_AI_ASK_SERVICE_ACCOUNT }}
+          GCP_TASKS_INVOKER_SERVICE_ACCOUNT: ${{ vars.GCP_TASKS_INVOKER_SERVICE_ACCOUNT }}
         run: |
           set -euo pipefail
           node -e '
@@ -593,6 +595,8 @@ jobs:
             const portalApiSa = (process.env.GCP_PORTAL_API_SERVICE_ACCOUNT || "").trim();
             const adminSa = (process.env.GCP_ADMIN_SERVICE_ACCOUNT || "").trim();
             const adminApiSa = (process.env.GCP_ADMIN_API_SERVICE_ACCOUNT || "").trim();
+            const aiAskSa = (process.env.GCP_AI_ASK_SERVICE_ACCOUNT || "").trim();
+            const tasksInvokerSa = (process.env.GCP_TASKS_INVOKER_SERVICE_ACCOUNT || "").trim();
             if (services.includes("portal-api") && !portalApiSa) {
               console.error("::error::Missing required GitHub variable GCP_PORTAL_API_SERVICE_ACCOUNT for portal-api deploy (fail-closed; no fallback to shared runtime or deployer SA).");
               process.exit(1);
@@ -607,6 +611,14 @@ jobs:
             }
             if ((services.includes("admin") || services.includes("admin-api")) && !adminSa) {
               console.error("::error::Missing required GitHub variable GCP_ADMIN_SERVICE_ACCOUNT for admin deploy/invoker binding (fail-closed; no fallback to shared runtime or deployer SA).");
+              process.exit(1);
+            }
+            if (services.includes("ai-ask") && !aiAskSa) {
+              console.error("::error::Missing required GitHub variable GCP_AI_ASK_SERVICE_ACCOUNT for ai-ask deploy (fail-closed; no fallback to shared runtime or deployer SA).");
+              process.exit(1);
+            }
+            if ((services.includes("ai-ask") || services.includes("portal-api")) && !tasksInvokerSa) {
+              console.error("::error::Missing required GitHub variable GCP_TASKS_INVOKER_SERVICE_ACCOUNT for contact thank-you Cloud Tasks OIDC auth (fail-closed).");
               process.exit(1);
             }
           '
@@ -639,8 +651,130 @@ jobs:
           echo "has_agensi_api_key=$(check_secret AGENSI_API_KEY)" >> "$GITHUB_OUTPUT"
           echo "has_dossier_privacy_denylist=$(check_secret DOSSIER_PRIVACY_DENYLIST)" >> "$GITHUB_OUTPUT"
           echo "has_ai_privacy_denylist=$(check_secret AI_PRIVACY_DENYLIST)" >> "$GITHUB_OUTPUT"
+          echo "has_resend_api_key=$(check_secret RESEND_API_KEY)" >> "$GITHUB_OUTPUT"
 
       # Wave 1: Private Go microservices (OIDC + X-Internal-Auth, single-port HTTP/2)
+      - name: Wave 1 — Pre-resolve existing ai-ask URL for OIDC audience
+        id: pre-resolve-ai-ask-url
+        if: contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'ai-ask')
+        shell: bash
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+          AI_ASK_VAR_URL: ${{ vars.AI_ASK_URL }}
+        run: |
+          set -euo pipefail
+          EXISTING_URL="$(gcloud run services describe "ai-ask" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)' 2>/dev/null || true)"
+          if [ -z "$EXISTING_URL" ]; then
+            EXISTING_URL="${AI_ASK_VAR_URL}"
+          fi
+          EXISTING_URL="${EXISTING_URL%/}"
+          echo "url=${EXISTING_URL}" >> "$GITHUB_OUTPUT"
+
+      - name: Wave 1 — Deploy ai-ask Go service to Cloud Run (dedicated ai-ask SA)
+        id: deploy-ai-ask
+        if: contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'ai-ask')
+        uses: google-github-actions/deploy-cloudrun@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          region: ${{ vars.GCP_REGION || 'us-central1' }}
+          service: ai-ask
+          image: ${{ vars.GCP_REGION || 'us-central1' }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.GAR_REPOSITORY || 'portfolio' }}/ai-ask:${{ github.sha }}
+          env_vars: |
+            APP_ENV=production
+            PG_MAX_CONNS=2
+            AI_PROVIDER=${{ vars.AI_PROVIDER || 'vertex' }}
+            GCP_PROJECT_ID=${{ vars.GCP_PROJECT_ID }}
+            GCP_LOCATION=${{ vars.GCP_LOCATION || 'global' }}
+            VERTEX_MODEL=${{ vars.VERTEX_MODEL || 'gemini-3.8-flash' }}
+            VERTEX_THINKING_LEVEL=${{ vars.VERTEX_THINKING_LEVEL || 'LOW' }}
+            VERTEX_EMBED_MODEL=${{ vars.VERTEX_EMBED_MODEL || 'gemini-embedding-2' }}
+            QDRANT_URL=${{ vars.QDRANT_URL || '' }}
+            AGENSI_CREATOR_HANDLE=${{ vars.AGENSI_CREATOR_HANDLE || 'aklapper' }}
+            CONTACT_EMAIL_OIDC_AUDIENCE=${{ steps.pre-resolve-ai-ask-url.outputs.url || '' }}
+            GCP_TASKS_INVOKER_SERVICE_ACCOUNT=${{ vars.GCP_TASKS_INVOKER_SERVICE_ACCOUNT }}
+            CONTACT_EMAIL_FROM=${{ vars.CONTACT_EMAIL_FROM || 'andrew@andrew-k.us' }}
+            CONTACT_EMAIL_REPLY_TO=${{ vars.CONTACT_EMAIL_REPLY_TO || 'andrew@andrew-k.us' }}
+            CONTACT_EMAIL_LLM_MAX_TOKENS=${{ vars.CONTACT_EMAIL_LLM_MAX_TOKENS || '640' }}
+            CONTACT_EMAIL_AI_DAILY_MAX=${{ vars.CONTACT_EMAIL_AI_DAILY_MAX || '50' }}
+          flags: >-
+            --no-allow-unauthenticated
+            --network=default
+            --subnet=default
+            --vpc-egress=private-ranges-only
+            --service-account=${{ vars.GCP_AI_ASK_SERVICE_ACCOUNT }}
+            --remove-env-vars=GRPC_PORT,VERTEX_THINKING_BUDGET,DATABASE_URL,INTERNAL_AUTH_SECRET,QDRANT_API_KEY,AI_PRIVACY_DENYLIST,DOSSIER_PRIVACY_DENYLIST,RESEND_API_KEY
+            --set-secrets=DATABASE_URL=DATABASE_URL:latest,INTERNAL_AUTH_SECRET=INTERNAL_AUTH_SECRET:latest${{ vars.QDRANT_URL != '' && ',QDRANT_API_KEY=QDRANT_API_KEY:latest' || '' }}${{ steps.optional-secrets.outputs.has_ai_privacy_denylist == 'true' && ',AI_PRIVACY_DENYLIST=AI_PRIVACY_DENYLIST:latest' || '' }}${{ steps.optional-secrets.outputs.has_dossier_privacy_denylist == 'true' && ',DOSSIER_PRIVACY_DENYLIST=DOSSIER_PRIVACY_DENYLIST:latest' || '' }}${{ steps.optional-secrets.outputs.has_resend_api_key == 'true' && ',RESEND_API_KEY=RESEND_API_KEY:latest' || '' }}
+            --port=8080
+            --use-http2
+            --timeout=300
+            --min-instances=0
+            --max-instances=2
+            --memory=512Mi
+            --cpu=1
+            --cpu-throttling
+
+      - name: Wave 1 — Reconcile ai-ask CONTACT_EMAIL_OIDC_AUDIENCE after first-ever deploy
+        if: >-
+          contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'ai-ask') &&
+          steps.pre-resolve-ai-ask-url.outputs.url == '' &&
+          steps.deploy-ai-ask.outputs.url != ''
+        shell: bash
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+          AI_ASK_DEPLOY_URL: ${{ steps.deploy-ai-ask.outputs.url }}
+        run: |
+          set -euo pipefail
+          CANONICAL_AUDIENCE="${AI_ASK_DEPLOY_URL%/}"
+          gcloud run services update ai-ask \
+            --quiet \
+            --project="$GCP_PROJECT_ID" \
+            --region="$GCP_REGION" \
+            --update-env-vars="CONTACT_EMAIL_OIDC_AUDIENCE=${CANONICAL_AUDIENCE}"
+
+      - name: Wave 1 — Bind Cloud Tasks invoker SA roles/run.invoker on ai-ask
+        if: >-
+          contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'ai-ask') ||
+          contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'portal-api')
+        shell: bash
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+          GCP_TASKS_INVOKER_SERVICE_ACCOUNT: ${{ vars.GCP_TASKS_INVOKER_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GCP_TASKS_INVOKER_SERVICE_ACCOUNT}" ]; then
+            echo "::error::Missing GCP_TASKS_INVOKER_SERVICE_ACCOUNT for ai-ask invoker binding."
+            exit 1
+          fi
+          gcloud run services add-iam-policy-binding ai-ask \
+            --quiet \
+            --project="$GCP_PROJECT_ID" \
+            --region="$GCP_REGION" \
+            --member="serviceAccount:${GCP_TASKS_INVOKER_SERVICE_ACCOUNT}" \
+            --role="roles/run.invoker"
+
+      - name: Wave 1 — Resolve existing ai-ask URL before deploying portal-api and admin-api
+        id: resolve-ai-ask-url
+        if: >-
+          contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'portal-api') ||
+          contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'admin-api')
+        shell: bash
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+          AI_ASK_DEPLOY_URL: ${{ steps.deploy-ai-ask.outputs.url }}
+          AI_ASK_VAR_URL: ${{ vars.AI_ASK_URL }}
+        run: |
+          set -euo pipefail
+          RESOLVED_AI_ASK_URL="${AI_ASK_DEPLOY_URL:-${AI_ASK_VAR_URL}}"
+          if [ -z "$RESOLVED_AI_ASK_URL" ]; then
+            RESOLVED_AI_ASK_URL="$(gcloud run services describe "ai-ask" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)' 2>/dev/null || true)"
+          fi
+          RESOLVED_AI_ASK_URL="${RESOLVED_AI_ASK_URL%/}"
+          echo "url=${RESOLVED_AI_ASK_URL}" >> "$GITHUB_OUTPUT"
+
       - name: Wave 1 — Deploy portal-api Go service to Cloud Run (portal_app only)
         id: deploy-portal-api
         if: contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'portal-api')
@@ -653,6 +787,15 @@ jobs:
           env_vars: |
             APP_ENV=production
             PG_MAX_CONNS=3
+            GCP_PROJECT_ID=${{ vars.GCP_PROJECT_ID }}
+            GCP_REGION=${{ vars.GCP_REGION || 'us-central1' }}
+            AI_ASK_URL=${{ steps.resolve-ai-ask-url.outputs.url || '' }}
+            CLOUD_TASKS_QUEUE=${{ vars.CLOUD_TASKS_QUEUE || 'contact-thank-you-email' }}
+            GCP_TASKS_INVOKER_SERVICE_ACCOUNT=${{ vars.GCP_TASKS_INVOKER_SERVICE_ACCOUNT }}
+            CONTACT_EMAIL_ENABLED=${{ vars.CONTACT_EMAIL_ENABLED || 'false' }}
+            CONTACT_EMAIL_IP_MAX=${{ vars.CONTACT_EMAIL_IP_MAX || '3' }}
+            CONTACT_EMAIL_RCPT_MAX=${{ vars.CONTACT_EMAIL_RCPT_MAX || '2' }}
+            CONTACT_EMAIL_DAILY_MAX=${{ vars.CONTACT_EMAIL_DAILY_MAX || '80' }}
             AGENSI_API_BASE_URL=${{ vars.AGENSI_API_BASE_URL || 'https://www.agensi.io' }}
             AGENSI_API_PATH=${{ vars.AGENSI_API_PATH || '/creators/aklapper' }}
             AGENSI_CREATOR_HANDLE=${{ vars.AGENSI_CREATOR_HANDLE || 'aklapper' }}
@@ -697,60 +840,6 @@ jobs:
             --region="$GCP_REGION" \
             --member="serviceAccount:${GCP_PORTAL_SERVICE_ACCOUNT}" \
             --role="roles/run.invoker"
-
-      - name: Wave 1 — Deploy ai-ask Go service to Cloud Run
-        id: deploy-ai-ask
-        if: contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'ai-ask')
-        uses: google-github-actions/deploy-cloudrun@v3
-        with:
-          project_id: ${{ vars.GCP_PROJECT_ID }}
-          region: ${{ vars.GCP_REGION || 'us-central1' }}
-          service: ai-ask
-          image: ${{ vars.GCP_REGION || 'us-central1' }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.GAR_REPOSITORY || 'portfolio' }}/ai-ask:${{ github.sha }}
-          env_vars: |
-            APP_ENV=production
-            PG_MAX_CONNS=2
-            AI_PROVIDER=${{ vars.AI_PROVIDER || 'vertex' }}
-            GCP_PROJECT_ID=${{ vars.GCP_PROJECT_ID }}
-            GCP_LOCATION=${{ vars.GCP_LOCATION || 'global' }}
-            VERTEX_MODEL=${{ vars.VERTEX_MODEL || 'gemini-3.8-flash' }}
-            VERTEX_THINKING_LEVEL=${{ vars.VERTEX_THINKING_LEVEL || 'LOW' }}
-            VERTEX_EMBED_MODEL=${{ vars.VERTEX_EMBED_MODEL || 'gemini-embedding-2' }}
-            QDRANT_URL=${{ vars.QDRANT_URL || '' }}
-            AGENSI_CREATOR_HANDLE=${{ vars.AGENSI_CREATOR_HANDLE || 'aklapper' }}
-          flags: >-
-            --no-allow-unauthenticated
-            --network=default
-            --subnet=default
-            --vpc-egress=private-ranges-only
-            --service-account=${{ vars.GCP_CLOUDRUN_SERVICE_ACCOUNT || secrets.GCP_WIF_SERVICE_ACCOUNT }}
-            --remove-env-vars=GRPC_PORT,VERTEX_THINKING_BUDGET,DATABASE_URL,INTERNAL_AUTH_SECRET,QDRANT_API_KEY,AI_PRIVACY_DENYLIST,DOSSIER_PRIVACY_DENYLIST
-            --set-secrets=DATABASE_URL=DATABASE_URL:latest,INTERNAL_AUTH_SECRET=INTERNAL_AUTH_SECRET:latest${{ vars.QDRANT_URL != '' && ',QDRANT_API_KEY=QDRANT_API_KEY:latest' || '' }}${{ steps.optional-secrets.outputs.has_ai_privacy_denylist == 'true' && ',AI_PRIVACY_DENYLIST=AI_PRIVACY_DENYLIST:latest' || '' }}${{ steps.optional-secrets.outputs.has_dossier_privacy_denylist == 'true' && ',DOSSIER_PRIVACY_DENYLIST=DOSSIER_PRIVACY_DENYLIST:latest' || '' }}
-            --port=8080
-            --use-http2
-            --timeout=300
-            --min-instances=0
-            --max-instances=2
-            --memory=512Mi
-            --cpu=1
-            --cpu-throttling
-
-      - name: Wave 1 — Resolve existing ai-ask URL before deploying admin-api
-        id: resolve-ai-ask-url
-        if: contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'admin-api')
-        shell: bash
-        env:
-          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-          GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
-          AI_ASK_DEPLOY_URL: ${{ steps.deploy-ai-ask.outputs.url }}
-          AI_ASK_VAR_URL: ${{ vars.AI_ASK_URL }}
-        run: |
-          set -euo pipefail
-          RESOLVED_AI_ASK_URL="${AI_ASK_DEPLOY_URL:-${AI_ASK_VAR_URL}}"
-          if [ -z "$RESOLVED_AI_ASK_URL" ]; then
-            RESOLVED_AI_ASK_URL="$(gcloud run services describe "ai-ask" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)' 2>/dev/null || true)"
-          fi
-          echo "url=${RESOLVED_AI_ASK_URL}" >> "$GITHUB_OUTPUT"
 
       - name: Wave 1 — Deploy admin-api Go service to Cloud Run (admin_app only)
         id: deploy-admin-api

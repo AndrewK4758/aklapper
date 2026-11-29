@@ -27,6 +27,7 @@ export const GCP_OPTIONAL_SECRET_MANAGER_SECRETS = [
   'AGENSI_API_KEY',
   'AI_PRIVACY_DENYLIST',
   'DOSSIER_PRIVACY_DENYLIST',
+  'RESEND_API_KEY',
 ] as const;
 
 export interface GcpSecretSyncEntry {
@@ -219,6 +220,9 @@ export function bootstrapGcpWorkloadIdentity(
     portalApiSa: values['GCP_PORTAL_API_SERVICE_ACCOUNT'],
     adminSa: values['GCP_ADMIN_SERVICE_ACCOUNT'],
     adminApiSa: values['GCP_ADMIN_API_SERVICE_ACCOUNT'],
+    aiAskSa: values['GCP_AI_ASK_SERVICE_ACCOUNT'],
+    tasksInvokerSa: values['GCP_TASKS_INVOKER_SERVICE_ACCOUNT'],
+    cloudTasksQueue: values['CLOUD_TASKS_QUEUE'] || 'contact-thank-you-email',
     migratorSa: values['GCP_MIGRATOR_SERVICE_ACCOUNT'],
     pg19VmSa: values['GCP_PG19_VM_SERVICE_ACCOUNT'],
     iapAccessorEmail: values['IAP_ACCESSOR_EMAIL'],

@@ -239,3 +239,137 @@ export async function assertPublicDdlDenied(
   );
   await expectSqlState(pool.query(`DROP TABLE "public"."${dropTargetTable}"`), '42501');
 }
+
+export const CONTACT_EMAIL_DELIVERY_META_COLUMNS =
+  'submission_id, status, delivery_mode, attempt_count, idempotency_key, provider_message_id, last_error_code, lease_expires_at, sent_at, created_at, updated_at';
+
+export async function assertContactEmailDraftColumnsDenied(
+  pool: Pool,
+  submissionId: string,
+): Promise<void> {
+  await expectSqlState(
+    pool.query(
+      `SELECT draft_subject FROM "public"."contact_email_deliveries" WHERE submission_id = $1::uuid`,
+      [submissionId],
+    ),
+    '42501',
+  );
+  await expectSqlState(
+    pool.query(
+      `SELECT draft_paragraphs_json FROM "public"."contact_email_deliveries" WHERE submission_id = $1::uuid`,
+      [submissionId],
+    ),
+    '42501',
+  );
+  await expectSqlState(
+    pool.query(`SELECT * FROM "public"."contact_email_deliveries" WHERE submission_id = $1::uuid`, [
+      submissionId,
+    ]),
+    '42501',
+  );
+}
+
+export async function assertPortalContactEmailDeliveryBounds(
+  portalPool: Pool,
+  submissionId: string,
+): Promise<void> {
+  const meta = await portalPool.query<{ submission_id: string; status: string }>(
+    `SELECT ${CONTACT_EMAIL_DELIVERY_META_COLUMNS}
+     FROM "public"."contact_email_deliveries"
+     WHERE submission_id = $1::uuid`,
+    [submissionId],
+  );
+  expect(meta.rows).toHaveLength(1);
+  expect(meta.rows[0]?.submission_id).toBe(submissionId);
+  await assertContactEmailDraftColumnsDenied(portalPool, submissionId);
+
+  const updated = await portalPool.query<{ status: string; last_error_code: string | null }>(
+    `UPDATE "public"."contact_email_deliveries"
+     SET status = 'failed', last_error_code = 'enqueue_failed', updated_at = NOW()
+     WHERE submission_id = $1::uuid AND status = 'pending'
+     RETURNING status, last_error_code`,
+    [submissionId],
+  );
+  expect(updated.rows).toEqual([{ status: 'failed', last_error_code: 'enqueue_failed' }]);
+
+  await expectSqlState(
+    portalPool.query(
+      `UPDATE "public"."contact_email_deliveries" SET draft_subject = 'tampered' WHERE submission_id = $1::uuid`,
+      [submissionId],
+    ),
+    '42501',
+  );
+  await expectSqlState(
+    portalPool.query(
+      `UPDATE "public"."contact_email_deliveries" SET draft_paragraphs_json = '["tampered"]'::jsonb WHERE submission_id = $1::uuid`,
+      [submissionId],
+    ),
+    '42501',
+  );
+  await expectSqlState(
+    portalPool.query(
+      `UPDATE "public"."contact_email_deliveries" SET delivery_mode = 'ai' WHERE submission_id = $1::uuid`,
+      [submissionId],
+    ),
+    '42501',
+  );
+  await expectSqlState(
+    portalPool.query(
+      `UPDATE "public"."contact_email_deliveries" SET attempt_count = 99 WHERE submission_id = $1::uuid`,
+      [submissionId],
+    ),
+    '42501',
+  );
+  await expectSqlState(
+    portalPool.query(
+      `DELETE FROM "public"."contact_email_deliveries" WHERE submission_id = $1::uuid`,
+      [submissionId],
+    ),
+    '42501',
+  );
+}
+
+export async function assertAdminContactEmailDeliveryReadOnly(
+  adminPool: Pool,
+  submissionId: string,
+): Promise<void> {
+  const meta = await adminPool.query<{ submission_id: string; status: string }>(
+    `SELECT ${CONTACT_EMAIL_DELIVERY_META_COLUMNS}
+     FROM "public"."contact_email_deliveries"
+     WHERE submission_id = $1::uuid`,
+    [submissionId],
+  );
+  expect(meta.rows).toHaveLength(1);
+  expect(meta.rows[0]?.submission_id).toBe(submissionId);
+  await assertContactEmailDraftColumnsDenied(adminPool, submissionId);
+
+  await expectSqlState(
+    adminPool.query(
+      `INSERT INTO "public"."contact_email_deliveries" (submission_id, status, delivery_mode, idempotency_key)
+       VALUES ($1::uuid, 'pending', 'pending', 'contact-thank-you/admin-denied')`,
+      [submissionId],
+    ),
+    '42501',
+  );
+  await expectSqlState(
+    adminPool.query(
+      `UPDATE "public"."contact_email_deliveries" SET status = 'failed' WHERE submission_id = $1::uuid`,
+      [submissionId],
+    ),
+    '42501',
+  );
+  await expectSqlState(
+    adminPool.query(
+      `UPDATE "public"."contact_email_deliveries" SET draft_subject = 'tampered' WHERE submission_id = $1::uuid`,
+      [submissionId],
+    ),
+    '42501',
+  );
+  await expectSqlState(
+    adminPool.query(
+      `DELETE FROM "public"."contact_email_deliveries" WHERE submission_id = $1::uuid`,
+      [submissionId],
+    ),
+    '42501',
+  );
+}
