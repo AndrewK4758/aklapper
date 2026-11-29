@@ -781,4 +781,255 @@ describe('@aklapper/tooling GitHub Actions and GCP Secret Manager sync', () => {
       expect(calls.indexOf(grantCmd)).toBeLessThan(revokeIndex);
     }
   });
+
+  it('skips absent optional migrator secrets cleanly and omits all migrator IAM calls when migratorSa is blank', () => {
+    const calls: string[] = [];
+    const logs: string[] = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((msg: unknown) => {
+      logs.push(String(msg));
+    });
+    try {
+      ensureRuntimeServiceAccountBindings({
+        projectId: 'games-424800',
+        region: 'us-central1',
+        deployerSa: 'aklapper-deployer@games-424800.iam.gserviceaccount.com',
+        migratorSa: 'aklapper-migrator@games-424800.iam.gserviceaccount.com',
+        dryRun: false,
+        execGcloud: args => {
+          calls.push(args.join(' '));
+          if (
+            args[0] === 'secrets' &&
+            args[1] === 'describe' &&
+            (args[2] === 'DOSSIER_PRIVACY_DENYLIST' || args[2] === 'ADMIN_PASSWORD')
+          ) {
+            throw new Error('NOT_FOUND');
+          }
+          return 'ok';
+        },
+      });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    const migratorSecretGrants = calls.filter(
+      line =>
+        line.startsWith('secrets add-iam-policy-binding ') &&
+        line.includes('aklapper-migrator@games-424800.iam.gserviceaccount.com') &&
+        line.includes('--role=roles/secretmanager.secretAccessor'),
+    );
+    expect(migratorSecretGrants).toEqual([
+      'secrets add-iam-policy-binding DATABASE_URL --project=games-424800 --member=serviceAccount:aklapper-migrator@games-424800.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor',
+    ]);
+    expect(calls.join('\n')).not.toContain(
+      'projects add-iam-policy-binding games-424800 --member=serviceAccount:aklapper-migrator@',
+    );
+    expect(logs.join('\n')).toContain(
+      'Skipping optional secret IAM binding for absent secret "DOSSIER_PRIVACY_DENYLIST" in project games-424800.',
+    );
+    expect(logs.join('\n')).toContain(
+      'Skipping optional secret IAM binding for absent secret "ADMIN_PASSWORD" in project games-424800.',
+    );
+
+    const blankMigratorCalls: string[] = [];
+    ensureRuntimeServiceAccountBindings({
+      projectId: 'games-424800',
+      region: 'us-central1',
+      deployerSa: 'aklapper-deployer@games-424800.iam.gserviceaccount.com',
+      migratorSa: '   ',
+      dryRun: false,
+      execGcloud: args => {
+        blankMigratorCalls.push(args.join(' '));
+        return 'ok';
+      },
+    });
+    expect(
+      blankMigratorCalls.filter(
+        line =>
+          line.startsWith('secrets add-iam-policy-binding ') ||
+          line.startsWith('iam service-accounts add-iam-policy-binding ') ||
+          line.startsWith('projects remove-iam-policy-binding '),
+      ),
+    ).toEqual([]);
+  });
+
+  it('handles idempotent migrator revocation, fails closed on unexpected revocation errors, and aborts before revocation on required secret failure', () => {
+    const logs: string[] = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((msg: unknown) => {
+      logs.push(String(msg));
+    });
+    try {
+      ensureRuntimeServiceAccountBindings({
+        projectId: 'games-424800',
+        region: 'us-central1',
+        deployerSa: 'aklapper-deployer@games-424800.iam.gserviceaccount.com',
+        migratorSa: 'aklapper-migrator@games-424800.iam.gserviceaccount.com',
+        dryRun: false,
+        execGcloud: args => {
+          if (args[0] === 'projects' && args[1] === 'remove-iam-policy-binding') {
+            throw new Error('Policy binding not found');
+          }
+          return 'ok';
+        },
+      });
+    } finally {
+      logSpy.mockRestore();
+    }
+    expect(logs.join('\n')).toContain(
+      'Project IAM binding roles/secretmanager.secretAccessor for serviceAccount:aklapper-migrator@games-424800.iam.gserviceaccount.com already absent on games-424800.',
+    );
+
+    expect(() =>
+      ensureRuntimeServiceAccountBindings({
+        projectId: 'games-424800',
+        region: 'us-central1',
+        deployerSa: 'aklapper-deployer@games-424800.iam.gserviceaccount.com',
+        migratorSa: 'aklapper-migrator@games-424800.iam.gserviceaccount.com',
+        dryRun: false,
+        execGcloud: args => {
+          if (args[0] === 'projects' && args[1] === 'remove-iam-policy-binding') {
+            throw new Error('PERMISSION_DENIED');
+          }
+          return 'ok';
+        },
+      }),
+    ).toThrow(/PERMISSION_DENIED/);
+
+    const partialCalls: string[] = [];
+    expect(() =>
+      ensureRuntimeServiceAccountBindings({
+        projectId: 'games-424800',
+        region: 'us-central1',
+        deployerSa: 'aklapper-deployer@games-424800.iam.gserviceaccount.com',
+        migratorSa: 'aklapper-migrator@games-424800.iam.gserviceaccount.com',
+        dryRun: false,
+        execGcloud: args => {
+          partialCalls.push(args.join(' '));
+          if (
+            args[0] === 'secrets' &&
+            args[1] === 'add-iam-policy-binding' &&
+            args[2] === 'DATABASE_URL'
+          ) {
+            throw new Error('NOT_FOUND');
+          }
+          return 'ok';
+        },
+      }),
+    ).toThrow(/NOT_FOUND/);
+    expect(
+      partialCalls.filter(
+        line =>
+          line.startsWith('projects remove-iam-policy-binding ') &&
+          line.includes('aklapper-migrator@games-424800.iam.gserviceaccount.com'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('logs dry-run per-secret grants and project revocation for migrator SA without executing gcloud', () => {
+    const runner = vi.fn<(args: readonly string[], input?: string) => string>(() => 'ok');
+    const logs: string[] = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((msg: unknown) => {
+      logs.push(String(msg));
+    });
+    try {
+      ensureRuntimeServiceAccountBindings({
+        projectId: 'games-424800',
+        region: 'us-central1',
+        deployerSa: 'aklapper-deployer@games-424800.iam.gserviceaccount.com',
+        migratorSa: 'aklapper-migrator@games-424800.iam.gserviceaccount.com',
+        dryRun: true,
+        execGcloud: runner,
+      });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    expect(runner).not.toHaveBeenCalled();
+    const dryRunOutput = logs.join('\n');
+    expect(dryRunOutput).toContain(
+      '[dry-run] Would grant roles/iam.serviceAccountUser on service account aklapper-migrator@games-424800.iam.gserviceaccount.com (games-424800) to serviceAccount:aklapper-deployer@games-424800.iam.gserviceaccount.com.',
+    );
+    expect(dryRunOutput).toContain(
+      '[dry-run] Would grant roles/secretmanager.secretAccessor on secret DATABASE_URL (games-424800) to serviceAccount:aklapper-migrator@games-424800.iam.gserviceaccount.com.',
+    );
+    expect(dryRunOutput).toContain(
+      '[dry-run] Would grant roles/secretmanager.secretAccessor on secret DOSSIER_PRIVACY_DENYLIST (games-424800) if present to serviceAccount:aklapper-migrator@games-424800.iam.gserviceaccount.com.',
+    );
+    expect(dryRunOutput).toContain(
+      '[dry-run] Would grant roles/secretmanager.secretAccessor on secret ADMIN_PASSWORD (games-424800) if present to serviceAccount:aklapper-migrator@games-424800.iam.gserviceaccount.com.',
+    );
+    expect(dryRunOutput).toContain(
+      '[dry-run] Would revoke roles/secretmanager.secretAccessor on project games-424800 from serviceAccount:aklapper-migrator@games-424800.iam.gserviceaccount.com.',
+    );
+
+    const blankLogs: string[] = [];
+    const blankLogSpy = vi.spyOn(console, 'log').mockImplementation((msg: unknown) => {
+      blankLogs.push(String(msg));
+    });
+    try {
+      ensureRuntimeServiceAccountBindings({
+        projectId: 'games-424800',
+        region: 'us-central1',
+        deployerSa: 'aklapper-deployer@games-424800.iam.gserviceaccount.com',
+        migratorSa: '   ',
+        dryRun: true,
+        execGcloud: runner,
+      });
+    } finally {
+      blankLogSpy.mockRestore();
+    }
+
+    expect(runner).not.toHaveBeenCalled();
+    expect(blankLogs.join('\n')).not.toContain('secretmanager.secretAccessor');
+    expect(blankLogs.join('\n')).not.toContain('migrator');
+  });
+
+  it('excludes unrelated runtime and role-provisioning secrets from migrator SA across a full multi-SA bootstrap', () => {
+    const calls: string[] = [];
+    ensureRuntimeServiceAccountBindings({
+      projectId: 'games-424800',
+      projectNumber: '120904484903',
+      region: 'us-central1',
+      deployerSa: 'aklapper-deployer@games-424800.iam.gserviceaccount.com',
+      runtimeSa: 'aklapper-cloudrun@games-424800.iam.gserviceaccount.com',
+      portalSa: 'aklapper-portal@games-424800.iam.gserviceaccount.com',
+      portalApiSa: 'aklapper-portal-api@games-424800.iam.gserviceaccount.com',
+      adminSa: 'aklapper-admin@games-424800.iam.gserviceaccount.com',
+      adminApiSa: 'aklapper-admin-api@games-424800.iam.gserviceaccount.com',
+      aiAskSa: 'aklapper-ai-ask@games-424800.iam.gserviceaccount.com',
+      tasksInvokerSa: 'aklapper-tasks-invoker@games-424800.iam.gserviceaccount.com',
+      migratorSa: 'aklapper-migrator@games-424800.iam.gserviceaccount.com',
+      dryRun: false,
+      execGcloud: args => {
+        calls.push(args.join(' '));
+        return 'ok';
+      },
+    });
+
+    const migratorSecretLines = calls
+      .filter(
+        line =>
+          line.startsWith('secrets add-iam-policy-binding ') &&
+          line.includes('aklapper-migrator@games-424800.iam.gserviceaccount.com'),
+      )
+      .join('\n');
+
+    const excludedSecrets = [
+      'RESEND_API_KEY',
+      'PORTAL_DATABASE_URL',
+      'ADMIN_DATABASE_URL',
+      'INTERNAL_AUTH_SECRET',
+      'ADMIN_INTERNAL_AUTH_SECRET',
+      'TOTP_ENCRYPTION_KEY',
+      'ANALYTICS_DAILY_SALT',
+      'QDRANT_API_KEY',
+      'AGENSI_API_KEY',
+      'AI_PRIVACY_DENYLIST',
+    ];
+    for (const secretId of excludedSecrets) {
+      expect(migratorSecretLines).not.toContain(`secrets add-iam-policy-binding ${secretId} `);
+    }
+    expect(calls.join('\n')).not.toContain(
+      'projects add-iam-policy-binding games-424800 --member=serviceAccount:aklapper-migrator@',
+    );
+  });
 });
