@@ -2,12 +2,11 @@
 # Run locally: qodana scan --config qodana-go.yaml
 version: '1.0'
 
-image: jetbrains/qodana-go:2026.3
+linter: qodana-go
+withinDocker: false
 
 profile:
   name: qodana.recommended
-
-bootstrap: go work sync
 
 include:
   - name: CheckDependencyLicenses

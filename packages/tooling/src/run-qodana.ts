@@ -60,12 +60,16 @@ function main(): void {
   const hasCustomPort = extraArgs.some(
     arg => arg === '--show-report-port' || arg.startsWith('--show-report-port='),
   );
+  const hasWithinDocker = extraArgs.some(
+    arg => arg === '--within-docker' || arg.startsWith('--within-docker='),
+  );
   const args = [
     'scan',
     '--config',
     target.config,
     '--results-dir',
     target.resultsDir,
+    ...(hasWithinDocker ? [] : ['--within-docker=false']),
     '--show-report',
     ...(hasCustomPort ? [] : ['--show-report-port', String(target.port)]),
     ...extraArgs,

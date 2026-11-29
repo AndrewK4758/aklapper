@@ -3,13 +3,12 @@
 # For Go services (apis/go/**, packages/go/**), run: qodana scan --config qodana-go.yaml
 version: '1.0'
 
-image: jetbrains/qodana-js:2026.3
+linter: qodana-js
+withinDocker: false
 
 # Recommended comprehensive profile + maximum Qodana security, license, and clone checks
 profile:
   name: qodana.recommended
-
-bootstrap: test -d node_modules || CI=true pnpm install --frozen-lockfile
 
 include:
   - name: CheckDependencyLicenses
