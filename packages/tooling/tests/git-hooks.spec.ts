@@ -6,6 +6,8 @@ import {
   parsePrePushRefLines,
   partitionStagedFilesForFormatting,
   runPrePushHook,
+  selectQodanaTargetsForPaths,
+  shouldRunMergeQodanaGate,
 } from '../src/git-hooks.ts';
 
 describe('git hook guards', () => {
@@ -51,5 +53,23 @@ describe('git hook guards', () => {
       runPrePushHook('refs/heads/chore/git-hooks 1111111 refs/heads/chore/git-hooks 0000000\n'),
     ).toBe(0);
     expect(runPrePushHook('')).toBe(0);
+  });
+
+  it('activates the Qodana merge gate strictly on develop and selects only affected ecosystems', () => {
+    expect(shouldRunMergeQodanaGate('develop')).toBe(true);
+    expect(shouldRunMergeQodanaGate(' develop ')).toBe(true);
+    expect(shouldRunMergeQodanaGate('main')).toBe(false);
+    expect(shouldRunMergeQodanaGate('feat/new-ui')).toBe(false);
+    expect(shouldRunMergeQodanaGate(null)).toBe(false);
+
+    expect(selectQodanaTargetsForPaths(['apps/portal/portal/src/app/root.tsx'])).toEqual(['js']);
+    expect(selectQodanaTargetsForPaths(['packages/go/kit/pg/pg.go'])).toEqual(['go']);
+    expect(
+      selectQodanaTargetsForPaths([
+        'packages/shared/core/src/errors.ts',
+        'apis/go/ai-ask/ai-ask/preamble.go',
+      ]),
+    ).toEqual(['js', 'go']);
+    expect(selectQodanaTargetsForPaths(['README.md'])).toEqual([]);
   });
 });
