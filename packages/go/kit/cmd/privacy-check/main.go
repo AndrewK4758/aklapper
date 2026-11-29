@@ -34,12 +34,12 @@ type cliResponse struct {
 func run(stdin io.Reader, stdout io.Writer) int {
 	raw, err := io.ReadAll(stdin)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "privacy-check: failed to read stdin: %v\n", err)
+		_, _ = fmt.Fprintf(os.Stderr, "privacy-check: failed to read stdin: %v\n", err)
 		return 2
 	}
 	var req cliRequest
 	if err := json.Unmarshal(raw, &req); err != nil {
-		fmt.Fprintf(os.Stderr, "privacy-check: invalid JSON request: %v\n", err)
+		_, _ = fmt.Fprintf(os.Stderr, "privacy-check: invalid JSON request: %v\n", err)
 		return 2
 	}
 
@@ -59,7 +59,7 @@ func run(stdin io.Reader, stdout io.Writer) int {
 				Findings:           pe.Findings,
 			})
 		}
-		fmt.Fprintf(os.Stderr, "privacy-check: denylist error: %v\n", parseErr)
+		_, _ = fmt.Fprintf(os.Stderr, "privacy-check: denylist error: %v\n", parseErr)
 		return 2
 	}
 
@@ -81,7 +81,7 @@ func run(stdin io.Reader, stdout io.Writer) int {
 	case "site_content":
 		key := strings.TrimPrefix(strings.TrimSpace(req.Surface), "site_content.")
 		if key == "" {
-			fmt.Fprintln(os.Stderr, "privacy-check: surface is required for site_content mode")
+			_, _ = fmt.Fprintln(os.Stderr, "privacy-check: surface is required for site_content mode")
 			return 2
 		}
 		err := privacy.ScanSiteContent(key, req.MarkdownBody, req.Metadata, denylist, opts)
@@ -89,7 +89,7 @@ func run(stdin io.Reader, stdout io.Writer) int {
 
 	case "career_dossier":
 		if req.Dossier == nil {
-			fmt.Fprintln(os.Stderr, "privacy-check: dossier payload is required for career_dossier mode")
+			_, _ = fmt.Fprintln(os.Stderr, "privacy-check: dossier payload is required for career_dossier mode")
 			return 2
 		}
 		_, err := privacy.ScanCareerDossier(*req.Dossier, denylist, opts)
@@ -129,7 +129,7 @@ func run(stdin io.Reader, stdout io.Writer) int {
 		})
 
 	default:
-		fmt.Fprintf(os.Stderr, "privacy-check: unsupported mode %q\n", req.Mode)
+		_, _ = fmt.Fprintf(os.Stderr, "privacy-check: unsupported mode %q\n", req.Mode)
 		return 2
 	}
 }
@@ -151,7 +151,7 @@ func finishScan(stdout io.Writer, denylist privacy.ParsedDenylist, err error) in
 			Findings:           pe.Findings,
 		})
 	}
-	fmt.Fprintf(os.Stderr, "privacy-check: unexpected error: %v\n", err)
+	_, _ = fmt.Fprintf(os.Stderr, "privacy-check: unexpected error: %v\n", err)
 	return 2
 }
 
@@ -162,7 +162,7 @@ func writeResponse(stdout io.Writer, resp cliResponse) int {
 	enc := json.NewEncoder(stdout)
 	enc.SetEscapeHTML(false)
 	if err := enc.Encode(resp); err != nil {
-		fmt.Fprintf(os.Stderr, "privacy-check: encode response failed: %v\n", err)
+		_, _ = fmt.Fprintf(os.Stderr, "privacy-check: encode response failed: %v\n", err)
 		return 2
 	}
 	if !resp.Passed {

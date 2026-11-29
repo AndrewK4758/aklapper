@@ -210,7 +210,7 @@ func (v *OIDCVerifier) fetchJWKS(ctx context.Context) (map[string]*rsa.PublicKey
 	if err != nil {
 		return nil, 0, fmt.Errorf("fetch jwks: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= 300 {
 		return nil, 0, fmt.Errorf("jwks endpoint returned status %d", resp.StatusCode)
 	}

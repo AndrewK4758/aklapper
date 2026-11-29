@@ -100,7 +100,7 @@ func (c *LocalClient) Chat(ctx context.Context, messages []ChatMessage, maxToken
 	if err != nil {
 		return Completion{}, err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode >= 300 {
 		return Completion{}, fmt.Errorf("local llm chat failed with status %d", res.StatusCode)
 	}
@@ -148,7 +148,7 @@ func (c *LocalClient) Embed(ctx context.Context, text string) ([]float32, error)
 	if err != nil {
 		return nil, err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode >= 300 {
 		return nil, fmt.Errorf("local llm embed failed with status %d", res.StatusCode)
 	}
@@ -227,7 +227,7 @@ func (v *VertexClient) resolveAccessToken(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("vertex ai credentials unavailable for %q/%q (metadata server unreachable): %w", v.ProjectID, v.Location, err)
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode >= 300 {
 		return "", fmt.Errorf("vertex ai metadata server returned status %d for %q/%q", res.StatusCode, v.ProjectID, v.Location)
 	}
@@ -288,7 +288,7 @@ func (v *VertexClient) Chat(ctx context.Context, messages []ChatMessage, maxToke
 	if err != nil {
 		return Completion{}, err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode >= 300 {
 		logLLMSeam("BOUNDARY_FAULT", "llm.vertex.upstream_http_error", map[string]any{
 			"action":   "generateContent",
@@ -373,7 +373,7 @@ func (v *VertexClient) Embed(ctx context.Context, text string) ([]float32, error
 	if err != nil {
 		return nil, err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode >= 300 {
 		logLLMSeam("BOUNDARY_FAULT", "llm.vertex.upstream_http_error", map[string]any{
 			"action":   action,

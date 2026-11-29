@@ -64,7 +64,7 @@ export class GrpcPayloadContractError extends Error {
 }
 
 export function isFallbackTransportError(failure: ClassifiedGrpcFailure): boolean {
-  return failure.isFallbackTransportError === true;
+  return failure.isFallbackTransportError;
 }
 
 function extractErrorDetailEnvelope(error: ConnectError): ErrorDetailEnvelope | undefined {

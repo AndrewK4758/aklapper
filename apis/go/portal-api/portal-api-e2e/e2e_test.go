@@ -135,7 +135,7 @@ func TestPortalAPIEndToEndLivePG19(t *testing.T) {
 		if err != nil {
 			t.Fatalf("grpc.NewClient: %v", err)
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		hc := healthpb.NewHealthClient(conn)
 		hcRes, err := hc.Check(context.Background(), &healthpb.HealthCheckRequest{Service: "portal.v1.PortalContentService"})
 		if err != nil || hcRes.GetStatus() != healthpb.HealthCheckResponse_SERVING {
@@ -337,7 +337,7 @@ func TestPortalAPIEndToEndLivePG19(t *testing.T) {
 		contactIP := "2001:db8:" + runID[:4] + ":" + runID[4:8] + "::88"
 
 		payload := make([]byte, 4800*1024) // 4.8 MiB (> default 4 MiB gRPC cap, <= 5 MiB file cap)
-		copy(payload, []byte("%PDF-1.7\nE2E-TEST-PAYLOAD\n"))
+		copy(payload, "%PDF-1.7\nE2E-TEST-PAYLOAD\n")
 		expectedSum := sha256.Sum256(payload)
 		expectedHex := hex.EncodeToString(expectedSum[:])
 
@@ -372,7 +372,7 @@ func TestPortalAPIEndToEndLivePG19(t *testing.T) {
 			if err != nil {
 				t.Fatalf("connect admin DB to verify contact row: %v", err)
 			}
-			defer adminConn.Close(ctx)
+			defer func() { _ = adminConn.Close(ctx) }()
 			var storedSHA string
 			var storedSize int
 			if err := adminConn.QueryRow(

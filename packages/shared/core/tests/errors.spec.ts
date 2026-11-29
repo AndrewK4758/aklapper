@@ -146,8 +146,7 @@ describe('@aklapper/core error contracts and server error classification', () =>
 
     // Cycle-safe cause unwrapping must never hang
     const cyclicA = new Error('cyclic A') as Error & { cause?: unknown };
-    const cyclicB = new Error('cyclic B', { cause: cyclicA });
-    cyclicA.cause = cyclicB;
+    cyclicA.cause = new Error('cyclic B', { cause: cyclicA });
     expect(classifyServerError(cyclicA, context).publicError.code).toBe('ERR_INTERNAL');
   });
 

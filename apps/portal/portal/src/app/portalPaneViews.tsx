@@ -23,19 +23,19 @@ import {
 export { isPortalPaneRoute, PORTAL_PANE_ROUTES, type PortalPaneRoute, type PortalPaneViewId };
 
 const LazyAboutPaneView = lazyWithRetry(() =>
-  import('./features/AboutFeatureView').then(mod => ({ default: mod.AboutPaneView })),
+  import('./features/pane-views/AboutPaneView').then(mod => ({ default: mod.AboutPaneView })),
 );
 const LazyAgensiPaneView = lazyWithRetry(() =>
-  import('./features/AgensiFeatureView').then(mod => ({ default: mod.AgensiPaneView })),
+  import('./features/pane-views/AgensiPaneView').then(mod => ({ default: mod.AgensiPaneView })),
 );
 const LazyChatPaneView = lazyWithRetry(() =>
-  import('./features/ChatFeatureView').then(mod => ({ default: mod.ChatPaneView })),
+  import('./features/pane-views/ChatPaneView').then(mod => ({ default: mod.ChatPaneView })),
 );
 const LazyCadencePaneView = lazyWithRetry(() =>
-  import('./features/CadenceFeatureView').then(mod => ({ default: mod.CadencePaneView })),
+  import('./features/pane-views/CadencePaneView').then(mod => ({ default: mod.CadencePaneView })),
 );
 const LazyContactPaneView = lazyWithRetry(() =>
-  import('./features/ContactFeatureView').then(mod => ({ default: mod.ContactPaneView })),
+  import('./features/pane-views/ContactPaneView').then(mod => ({ default: mod.ContactPaneView })),
 );
 
 function reportLazyPaneChunkError(routePath: string, error: unknown): void {

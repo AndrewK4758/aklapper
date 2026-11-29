@@ -152,7 +152,7 @@ func (v *VertexClient) ChatStructured(ctx context.Context, req ChatStructuredReq
 	if err != nil {
 		return Completion{}, err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode >= 300 {
 		logLLMSeam("BOUNDARY_FAULT", "llm.vertex.upstream_http_error", map[string]any{
 			"action":   "generateContentStructured",
@@ -241,7 +241,7 @@ func (c *LocalClient) ChatStructured(ctx context.Context, req ChatStructuredRequ
 	if err != nil {
 		return Completion{}, err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode >= 300 {
 		return Completion{}, fmt.Errorf("local llm structured chat failed with status %d", res.StatusCode)
 	}

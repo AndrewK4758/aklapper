@@ -224,7 +224,7 @@ func executeChordSpecPhase(ctx context.Context, in chordExecInput) (specPhaseOut
 	if err := emitUpdate("spec", "chord-spec", "running", "Authoring CHORD specification and running vector recall...", 0, 35, nil, nil); err != nil {
 		return specPhaseOutput{}, err
 	}
-	recalledPatterns := []string{}
+	var recalledPatterns []string
 	if in.Provider != nil && in.VectorStore != nil {
 		recallBudget := 250 * time.Millisecond
 		if mode == contracts.CadenceModeLLM {

@@ -248,13 +248,13 @@ func buildStreamingPromptContext(
 			Category:       profileCore.Category,
 		}}
 		var b strings.Builder
-		fmt.Fprintf(&b, "[1] %s (%s): %s\n", profileCore.Title, profileCore.Category, profileCore.Snippet)
+		_, _ = fmt.Fprintf(&b, "[1] %s (%s): %s\n", profileCore.Title, profileCore.Category, profileCore.Snippet)
 		for _, cand := range candidatesToAskSources(hybrid.Candidates) {
 			if cand.DocKey == profileCore.ID || len(sources) >= 4 {
 				continue
 			}
 			sources = append(sources, cand)
-			fmt.Fprintf(&b, "[%d] %s (%s, score=%.2f): %s\n", len(sources), cand.Title, cand.Category, cand.Score, cand.Snippet)
+			_, _ = fmt.Fprintf(&b, "[%d] %s (%s, score=%.2f): %s\n", len(sources), cand.Title, cand.Category, cand.Score, cand.Snippet)
 		}
 		return sources, b.String()
 	}
@@ -262,7 +262,7 @@ func buildStreamingPromptContext(
 	sources := candidatesToAskSources(hybrid.Candidates)
 	var b strings.Builder
 	for i, src := range sources {
-		fmt.Fprintf(&b, "[%d] %s (%s, score=%.2f): %s\n", i+1, src.Title, src.Category, src.Score, src.Snippet)
+		_, _ = fmt.Fprintf(&b, "[%d] %s (%s, score=%.2f): %s\n", i+1, src.Title, src.Category, src.Score, src.Snippet)
 	}
 	return sources, b.String()
 }

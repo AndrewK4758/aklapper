@@ -130,7 +130,7 @@ func (c *Client) resolveAccessToken(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("fetch metadata oauth token: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= 300 {
 		return "", fmt.Errorf("metadata server returned status %d", resp.StatusCode)
 	}
@@ -225,7 +225,7 @@ func (c *Client) EnqueueContactThankYou(ctx context.Context, payload TaskPayload
 	if err != nil {
 		return fmt.Errorf("cloud tasks create task failed: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {

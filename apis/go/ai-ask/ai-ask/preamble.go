@@ -194,7 +194,7 @@ func runPreambleStream(
 	}
 
 	if streamErr != nil {
-		if errors.Is(streamErr, context.Canceled) && preambleCtx.Err() == context.Canceled {
+		if errors.Is(streamErr, context.Canceled) && errors.Is(preambleCtx.Err(), context.Canceled) {
 			return preambleOutcome{
 				tokensUsed:    tokensUsed,
 				streamedRunes: streamedRunes,

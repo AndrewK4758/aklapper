@@ -109,9 +109,10 @@ func TestStreamGuardAnchorBoundaryDenylistAndSplitPrefixSecrets(t *testing.T) {
 					tail, flushErr := guard.Flush()
 					if errors.Is(flushErr, ErrPrivacyAborted) {
 						aborted = true
-					} else if flushErr != nil {
-						t.Fatalf("unexpected Flush error: %v", flushErr)
 					} else {
+						if flushErr != nil {
+							t.Fatalf("unexpected Flush error: %v", flushErr)
+						}
 						emitted.WriteString(tail)
 					}
 				}

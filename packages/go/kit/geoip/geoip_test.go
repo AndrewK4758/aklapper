@@ -136,7 +136,7 @@ func TestGeoIPReaderLookupPrivateAbsentCorruptAndClose(t *testing.T) {
 	}
 
 	emptyReader := NewReader(t.TempDir(), logger)
-	defer emptyReader.Close()
+	defer func() { _ = emptyReader.Close() }()
 	absent := emptyReader.Lookup("198.51.100.42")
 	if absent.Branch != BranchAbsentFallback || absent.Country != nil {
 		t.Fatalf("expected absent fallback, got %+v", absent)
@@ -147,7 +147,7 @@ func TestGeoIPReaderLookupPrivateAbsentCorruptAndClose(t *testing.T) {
 		t.Fatalf("write corrupt mmdb: %v", err)
 	}
 	corruptReader := NewReader(corruptDir, logger)
-	defer corruptReader.Close()
+	defer func() { _ = corruptReader.Close() }()
 	corrupt := corruptReader.Lookup("198.51.100.42")
 	if corrupt.Branch != BranchCorruptDegraded || corrupt.Country != nil {
 		t.Fatalf("expected corrupt degraded, got %+v", corrupt)
@@ -193,7 +193,7 @@ func TestGeoIPReaderMidLookupReadErrorEmitsLookupBranchSeam(t *testing.T) {
 	}
 
 	reader := NewReader(dir, logger)
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 	res := reader.Lookup("198.51.100.42")
 	if res.Branch != BranchCorruptDegraded {
 		t.Fatalf("expected BranchCorruptDegraded on mid-lookup error, got %+v", res)

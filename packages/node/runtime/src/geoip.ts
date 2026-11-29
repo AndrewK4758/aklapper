@@ -66,8 +66,7 @@ function isPrivateIpv4(ip: string): boolean {
   if (a === 169 && b === 254) return true;
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
-  if (a >= 224) return true;
-  return false;
+  return a >= 224;
 }
 
 export function isPrivateOrNonRoutableIp(ip: string): boolean {
@@ -91,8 +90,7 @@ export function isPrivateOrNonRoutableIp(ip: string): boolean {
   ) {
     return true;
   }
-  if (lower.startsWith('ff')) return true;
-  return false;
+  return lower.startsWith('ff');
 }
 
 function resolveDbDir(explicitDir?: string): string {

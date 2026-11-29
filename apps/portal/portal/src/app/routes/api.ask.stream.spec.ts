@@ -22,7 +22,8 @@ vi.mock('@aklapper/node-runtime/grpc', async importOriginal => {
   };
 });
 
-import { action, resolveAskStreamHeaderTimeoutMs } from './api.ask.stream';
+import { resolveAskStreamHeaderTimeoutMs } from '../ask-stream.server';
+import { action } from './api.ask.stream';
 
 function makeStreamArgs(payload: Record<string, unknown>, correlationId: string) {
   const context = new RouterContextProvider();

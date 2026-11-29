@@ -137,10 +137,7 @@ export function isGfeIamAuthRejection(error: ConnectError): boolean {
     return true;
   }
   const contentType = (error.metadata.get('content-type') ?? '').trim().toLowerCase();
-  if (contentType && !contentType.startsWith('application/grpc')) {
-    return true;
-  }
-  return false;
+  return contentType.length > 0 && !contentType.startsWith('application/grpc');
 }
 
 async function prepareGrpcCallHeaders(

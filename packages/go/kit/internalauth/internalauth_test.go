@@ -45,10 +45,10 @@ func TestVerifyRejectsExpiredTamperedAndWrongSecret(t *testing.T) {
 		t.Fatalf("SignWithClock failed: %v", err)
 	}
 
-	if _, err := VerifyAt(tok, "s3cr3t", now.Add(60*time.Second)); err != ErrExpiredToken {
+	if _, err := VerifyAt(tok, "s3cr3t", now.Add(60*time.Second)); !errors.Is(err, ErrExpiredToken) {
 		t.Fatalf("expected ErrExpiredToken, got %v", err)
 	}
-	if _, err := VerifyAt(tok, "wrong-secret", now.Add(10*time.Second)); err != ErrInvalidSignature {
+	if _, err := VerifyAt(tok, "wrong-secret", now.Add(10*time.Second)); !errors.Is(err, ErrInvalidSignature) {
 		t.Fatalf("expected ErrInvalidSignature, got %v", err)
 	}
 	tampered := tok[:len(tok)-2] + "AA"
@@ -81,7 +81,7 @@ func TestFailsClosedInProductionWhenSecretMissing(t *testing.T) {
 		t.Setenv("INTERNAL_AUTH_SECRET", "")
 
 		out := captureMissingSecretStderr(t, func() {
-			if _, err := Sign(RoleAdmin, "admin", time.Minute, ""); err != ErrMissingSecret {
+			if _, err := Sign(RoleAdmin, "admin", time.Minute, ""); !errors.Is(err, ErrMissingSecret) {
 				t.Fatalf("expected ErrMissingSecret in production, got %v", err)
 			}
 			req := httptest.NewRequest(http.MethodGet, "/v1/admin/status", nil)
@@ -101,7 +101,7 @@ func TestFailsClosedInProductionWhenSecretMissing(t *testing.T) {
 		t.Setenv("INTERNAL_AUTH_SECRET", "")
 
 		out := captureMissingSecretStderr(t, func() {
-			if _, err := ResolveSecret(""); err != ErrMissingSecret {
+			if _, err := ResolveSecret(""); !errors.Is(err, ErrMissingSecret) {
 				t.Fatalf("expected ErrMissingSecret under APP_ENV=production, got %v", err)
 			}
 			req := httptest.NewRequest(http.MethodGet, "/v1/admin/status", nil)

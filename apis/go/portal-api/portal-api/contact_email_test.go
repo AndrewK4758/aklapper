@@ -128,8 +128,11 @@ func TestContactEmailEnqueueFailureAndNonPendingGuard(t *testing.T) {
 	dispatcher.dispatchContactThankYou(context.Background(), subID2, "198.51.100.12", "ada@example.com", "corr-3", fixedNow)
 
 	claimRes, err := store.ClaimContactEmailDeliveryTx(context.Background(), subID2, fixedNow, 90*time.Second, 20*time.Hour, 6)
-	if err != nil || claimRes.Outcome != pg.ClaimClaimed {
-		t.Fatalf("claim failed: outcome=%q err=%v", claimRes.Outcome, err)
+	if err != nil {
+		t.Fatalf("claim failed: err=%v", err)
+	}
+	if claimRes.Outcome != pg.ClaimClaimed {
+		t.Fatalf("claim failed: outcome=%q", claimRes.Outcome)
 	}
 	updated, err := store.MarkContactEmailEnqueueFailedTx(context.Background(), subID2, fixedNow)
 	if err != nil {

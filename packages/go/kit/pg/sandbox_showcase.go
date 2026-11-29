@@ -100,7 +100,7 @@ func (s *Store) ListGoldenSandboxRuns(ctx context.Context) ([]SandboxRun, error)
 	}
 	defer rows.Close()
 
-	runs := []SandboxRun{}
+	var runs []SandboxRun
 	for rows.Next() {
 		r, scanErr := scanSandboxRunFields(rows)
 		if scanErr != nil {

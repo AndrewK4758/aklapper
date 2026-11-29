@@ -483,19 +483,20 @@ describe('AdminRoot', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response(JSON.stringify({ loggedOut: true }), { status: 200 }));
 
+    type ModernMediaQueryList = Omit<MediaQueryList, 'addListener' | 'removeListener'>;
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
       writable: true,
-      value: vi.fn<(query: string) => MediaQueryList>((query: string): MediaQueryList => ({
-        matches: query === MOBILE_PORTRAIT_MEDIA_QUERY,
-        media: query,
-        onchange: null,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        addListener: () => {},
-        removeListener: () => {},
-        dispatchEvent: () => true,
-      })),
+      value: vi.fn<(query: string) => ModernMediaQueryList>(
+        (query: string): ModernMediaQueryList => ({
+          matches: query === MOBILE_PORTRAIT_MEDIA_QUERY,
+          media: query,
+          onchange: null,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          dispatchEvent: () => true,
+        }),
+      ),
     });
 
     try {

@@ -25,7 +25,7 @@ async function indexExists(pool: Pool, indexName: string): Promise<boolean> {
      ) AS exists`,
     [indexName],
   );
-  return res.rows[0]?.exists === true;
+  return Boolean(res.rows[0]?.exists);
 }
 
 describe('0015_inbox_sse_cursor_indexes schema and migration invariants', () => {

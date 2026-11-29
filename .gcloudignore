@@ -39,9 +39,7 @@ LICENSE
 README.md
 .poetry
 .pytest_cache
-.venv
 .cache
-.vscode
 .github
 chroma_db_ollama
 .python

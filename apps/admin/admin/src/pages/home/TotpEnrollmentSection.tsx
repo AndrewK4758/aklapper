@@ -1,5 +1,5 @@
 import { Button, Field, LazyChunkBoundary, lazyWithRetry, OscStatusBadge } from '@aklapper/ui';
-import { type FormEvent } from 'react';
+import { type SubmitEvent } from 'react';
 
 import { reportAdminLazyChunkError } from '../client-telemetry';
 
@@ -23,7 +23,7 @@ export interface TotpEnrollmentSectionProps {
   readonly onVerifyCodeChange: (value: string) => void;
   readonly onStartEnroll: () => void;
   readonly onDisableTotp: () => void;
-  readonly onVerifyTotp: (event: FormEvent<HTMLFormElement>) => void;
+  readonly onVerifyTotp: (event: SubmitEvent<HTMLFormElement>) => void;
 }
 
 export function TotpEnrollmentSection({

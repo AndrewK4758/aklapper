@@ -81,11 +81,11 @@ export interface PortalPaneStreamStore {
 interface PaneStreamRecord {
   readonly controller: AbortController;
   renderAccessed: boolean;
-  entry: PaneStreamEntry<unknown>;
+  entry: PaneStreamEntry;
 }
 
 const NEVER_SETTLED_PAYLOAD: Promise<StreamResult<never>> = new Promise(() => undefined);
-const SERVER_PLACEHOLDER_CACHE = new Map<string, PaneStreamEntry<unknown>>();
+const SERVER_PLACEHOLDER_CACHE = new Map<string, PaneStreamEntry>();
 
 function buildKey(paneId: string, routePath: PortalPaneRoute): string {
   return `${paneId}:${routePath}`;
@@ -100,7 +100,7 @@ function getImmutableServerEntry<T>(
   if (cached) {
     return cached as PaneStreamEntry<T>;
   }
-  const entry: PaneStreamEntry<unknown> = Object.freeze({
+  const entry: PaneStreamEntry = Object.freeze({
     key,
     paneId,
     routePath,

@@ -189,7 +189,7 @@ func buildBoundedJDEvidence(profileCore pg.CorpusDocument, candidates []hybridCa
 		candidates = candidates[:jdMaxEvidenceChunks]
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "[Profile Core] %s: %s\n", profileCore.Title, profileCore.Snippet)
+	_, _ = fmt.Fprintf(&b, "[Profile Core] %s: %s\n", profileCore.Title, profileCore.Snippet)
 
 	included := make([]hybridCandidate, 0, len(candidates))
 	for i, c := range candidates {

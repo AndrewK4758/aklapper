@@ -6,11 +6,12 @@
     --sf-mobile-touch-min: 2.75rem;
     --sf-mobile-input-font-size: 1rem;
 
-    /* Safe-area insets */
+    /* Safe-area insets & virtual keyboard offset */
     --sf-safe-top: env(safe-area-inset-top, 0);
     --sf-safe-right: env(safe-area-inset-right, 0);
     --sf-safe-bottom: env(safe-area-inset-bottom, 0);
     --sf-safe-left: env(safe-area-inset-left, 0);
+    --sf-keyboard-offset: 0rem;
 
     /* Mobile workspace chrome dimensions */
     --sf-mobile-header-h: calc(var(--sf-space-unit) * 12);

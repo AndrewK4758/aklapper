@@ -1,6 +1,6 @@
 import type { CadencePreset, PortalCadenceContent } from '@aklapper/core';
 import { Button, Select, Switch } from '@aklapper/ui';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 
 import pageStyles from '../shared/portalPagePrimitives.module.css';
 import styles from './PortalCadencePage.module.css';
@@ -19,7 +19,7 @@ export interface CadenceComposerSectionProps {
   readonly onPresetChange: (slug: string) => void;
   readonly onPromptChange: (value: string) => void;
   readonly onFastModeChange: (checked: boolean) => void;
-  readonly onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  readonly onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
   readonly onReset?: () => void;
 }
 

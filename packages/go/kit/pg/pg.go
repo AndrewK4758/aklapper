@@ -492,14 +492,15 @@ func (s *Store) CheckAndConsumeQuota(
 	globalKey := "global:" + today
 
 	if s == nil || s.pool == nil {
-		if s == nil {
-			s = NewMemoryStore()
+		store := s
+		if store == nil {
+			store = NewMemoryStore()
 		}
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		policy, sb, gb := s.ensureMemStateLocked(role, sessionID, today)
+		store.mu.Lock()
+		defer store.mu.Unlock()
+		policy, sb, gb := store.ensureMemStateLocked(role, sessionID, today)
 		if isMemQuotaExceeded(policy, sb, gb, turnsDelta, tokensDelta) {
-			if !s.isDevUnlimitedEnabled() {
+			if !store.isDevUnlimitedEnabled() {
 				return formatQuotaStatus(role, policy, sb.turnsUsed, sb.tokensUsed), false, nil
 			}
 			logDevUnlimitedBypass(role, sessionID, "", "")
@@ -853,7 +854,7 @@ func (s *Store) loadTurnsForRun(ctx context.Context, runID string) ([]contracts.
 	}
 	defer rows.Close()
 
-	out := []contracts.CadenceTurn{}
+	var out []contracts.CadenceTurn
 	for rows.Next() {
 		var t contracts.CadenceTurn
 		var payloadText string

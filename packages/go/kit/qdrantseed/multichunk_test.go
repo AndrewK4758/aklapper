@@ -54,7 +54,7 @@ func TestMultiChunkPointIDDedupAndSectionHeadingSanitization(t *testing.T) {
 			Source:         "postgres",
 		},
 	})
-	if !errors.Is(err, ErrOriginConfidentiality) {
+	if err == nil || !errors.Is(err, ErrOriginConfidentiality) {
 		t.Fatalf("expected ErrOriginConfidentiality on denylisted sectionHeading, got %v", err)
 	}
 	if strings.Contains(err.Error(), "SyntheticConfidentialClientX") {
@@ -66,7 +66,7 @@ func TestMultiChunkPointIDDedupAndSectionHeadingSanitization(t *testing.T) {
 	malformedErr := ValidateOriginConfidentiality([]SeedDocument{
 		{ID: "dossier:clean", Title: "Clean", Body: "Clean body", Category: "career_dossier", Source: "postgres"},
 	})
-	if !errors.Is(malformedErr, ErrOriginConfidentiality) {
+	if malformedErr == nil || !errors.Is(malformedErr, ErrOriginConfidentiality) {
 		t.Fatalf("expected ErrOriginConfidentiality on malformed DOSSIER_PRIVACY_DENYLIST, got %v", malformedErr)
 	}
 	if strings.Contains(malformedErr.Error(), "not-valid-base64-secret-value") {

@@ -16,7 +16,7 @@ export const PORTAL_CONTACT_EMAIL_LIMITS = {
 } as const;
 
 const HTML_TAG_RE = /<[a-zA-Z/!]/;
-const EXPLICIT_URL_RE = /(?:https?:\/\/|mailto:|www\.)/i;
+const EXPLICIT_URL_RE = /https?:\/\/|mailto:|www\./i;
 
 function hasForbiddenControlChar(value: string): boolean {
   for (let i = 0; i < value.length; i += 1) {

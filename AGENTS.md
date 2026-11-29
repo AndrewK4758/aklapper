@@ -36,6 +36,13 @@ Standing rules for all contributors and AI agents working in this repository.
 - **TypeScript everywhere, strict ESM:** No `.js` files in source code; all source files must be `.ts`/`.tsx` with zero `any` types (`typescript/no-explicit-any` enforced in `.oxlintrc.json`) and `"type": "module"` in every `package.json`.
 - **Testing:** Use Vitest (with `createRoutesStub` for route tests) for unit/integration tests and Playwright for frontend E2E tests (no Jest).
 - **Duplicate-code gate before finishing:** Run WebStorm's inspection/duplicate check (`jetbrains:lint_files`) on touched files before finishing; extract any duplicated logic into a shared workspace package.
+- **Static analysis & Qodana hygiene (fix root causes, never bypass):**
+  - Never suppress bundler/linter warnings with `onwarn` filters or bypass TypeScript with `as unknown as ...` casts — define accurate narrow types (e.g., `Omit<MediaQueryList, 'addListener' | 'removeListener'>`) and fix the underlying module graph or code defect.
+  - Keep React Router route modules exporting only route hooks (`loader`, `action`, `meta`, `default`, `ErrorBoundary`, etc.); place server helpers in `*.server.ts` so client bundles never pull in `node:*` builtins.
+  - Never import the same module both statically and dynamically across routes and lazy pane views; split dynamic entry points cleanly.
+  - Never use `throw` as local control flow for expected HTTP `4xx`/`5xx` UI responses — return early and set error state; reserve `try/catch` for unexpected runtime/network exceptions or centralized log+wrap+rethrow boundaries.
+  - In Go services and `packages/go/kit`: handle every `Close()` and `fmt.Fprintf`/`fmt.Fprintln` error explicitly, guard `nil` receivers with a local variable instead of reassigning receivers, compare errors with `errors.Is`, use modern stdlib APIs (`pub.ECDH().Bytes()`, `http.Protocols` instead of deprecated `ecdsa.PublicKey.X`/`Y` or `http2.Transport.AllowHTTP`/`h2c.NewHandler`), and keep `golang.org/x/*` patched against CVEs.
+  - Merges into `develop` run `.githooks/pre-merge-commit` (`qodana scan --within-docker=false --fail-threshold 0` for touched JS/Go ecosystems).
 
 <!-- nx configuration start-->
 <!-- Leave the start & end comments to automatically receive updates. -->

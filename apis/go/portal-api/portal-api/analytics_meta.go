@@ -67,7 +67,7 @@ func buildPortalAnalyticsMeta(
 	if batch != nil && batch.Referrer != nil && strings.TrimSpace(*batch.Referrer) != "" {
 		rawRef = strings.TrimSpace(*batch.Referrer)
 	}
-	ownHosts := []string{}
+	var ownHosts []string
 	if host != "" {
 		ownHosts = append(ownHosts, host)
 	}

@@ -19,8 +19,6 @@ import (
 	"github.com/AndrewK4758/aklapper/packages/go/kit/grpckit"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/internalauth"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/pg"
-	"golang.org/x/net/http2"
-	"golang.org/x/net/http2/h2c"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
@@ -37,9 +35,11 @@ func signClientIPToken(t *testing.T, ip, secret string) string {
 
 func startTestH2CServer(t *testing.T, deps portalServiceDeps) *httptest.Server {
 	t.Helper()
-	h := h2c.NewHandler(newHandler(deps), &http2.Server{})
-	ts := httptest.NewUnstartedServer(h)
-	ts.EnableHTTP2 = true
+	ts := httptest.NewUnstartedServer(newHandler(deps))
+	protocols := new(http.Protocols)
+	protocols.SetHTTP1(true)
+	protocols.SetUnencryptedHTTP2(true)
+	ts.Config.Protocols = protocols
 	ts.Start()
 	t.Cleanup(ts.Close)
 	return ts
@@ -80,7 +80,7 @@ func TestHealthAndGRPCOnlyEnforcement(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GET /health: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("expected 200 on /health, got %d", resp.StatusCode)
 	}
@@ -105,7 +105,7 @@ func TestHealthAndGRPCOnlyEnforcement(t *testing.T) {
 	if err != nil {
 		t.Fatalf("POST JSON: %v", err)
 	}
-	defer jsonRes.Body.Close()
+	defer func() { _ = jsonRes.Body.Close() }()
 	if jsonRes.StatusCode != http.StatusUnsupportedMediaType {
 		t.Fatalf("expected 415 Unsupported Media Type for application/json on gRPC endpoint, got %d", jsonRes.StatusCode)
 	}
@@ -116,7 +116,7 @@ func TestHealthAndGRPCOnlyEnforcement(t *testing.T) {
 	if err != nil {
 		t.Fatalf("grpc.NewClient: %v", err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	hc := healthpb.NewHealthClient(conn)
 	checkRes, err := hc.Check(context.Background(), &healthpb.HealthCheckRequest{Service: "portal.v1.AnalyticsService"})

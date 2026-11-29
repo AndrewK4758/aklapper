@@ -1,13 +1,8 @@
 import { Button, Field, Separator, TuiWindow } from '@aklapper/ui';
-import { type FormEvent, useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
 
 import { CreatePasskeyPanel, TotpChallengePanel } from './AdminLoginStepPanels';
-import {
-  type AuthenticationOptionsJSON,
-  createPasskeyCredential,
-  getPasskeyAssertion,
-  type RegistrationOptionsJSON,
-} from './webauthnClient';
+import type { AuthenticationOptionsJSON, RegistrationOptionsJSON } from './webauthnClient';
 
 import styles from './AdminLoginPage.module.css';
 
@@ -66,7 +61,7 @@ export function AdminLoginPage({ nextTarget = '/', onAuthenticated }: AdminLogin
     window.location.assign(target);
   };
 
-  async function handlePasswordSignIn(event: FormEvent<HTMLFormElement>) {
+  async function handlePasswordSignIn(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedHandle = handle.trim();
     if (!trimmedHandle || !password) {
@@ -86,7 +81,9 @@ export function AdminLoginPage({ nextTarget = '/', onAuthenticated }: AdminLogin
         body: JSON.stringify({ handle: trimmedHandle, password }),
       });
       if (!res.ok) {
-        throw new Error(await parseErrorMessage(res, 'Invalid credentials.'));
+        setStatusMessage(null);
+        setErrorMessage(await parseErrorMessage(res, 'Invalid credentials.'));
+        return;
       }
 
       const data = (await res.json()) as AuthStepResponse;
@@ -128,11 +125,14 @@ export function AdminLoginPage({ nextTarget = '/', onAuthenticated }: AdminLogin
         body: JSON.stringify({ handle: handle.trim() || undefined }),
       });
       if (!optionsRes.ok) {
-        throw new Error(await parseErrorMessage(optionsRes, 'Failed to start passkey sign-in.'));
+        setStatusMessage(null);
+        setErrorMessage(await parseErrorMessage(optionsRes, 'Failed to start passkey sign-in.'));
+        return;
       }
 
       const { challengeId, options } = (await optionsRes.json()) as LoginOptionsResponse;
       setStatusMessage('Waiting for authenticator verification...');
+      const { getPasskeyAssertion } = await import('./webauthnClient');
       const assertion = await getPasskeyAssertion(options);
 
       const verifyRes = await fetch('/api/auth/passkey/login/verify', {
@@ -141,7 +141,9 @@ export function AdminLoginPage({ nextTarget = '/', onAuthenticated }: AdminLogin
         body: JSON.stringify({ challengeId, response: assertion }),
       });
       if (!verifyRes.ok) {
-        throw new Error(await parseErrorMessage(verifyRes, 'Passkey verification failed.'));
+        setStatusMessage(null);
+        setErrorMessage(await parseErrorMessage(verifyRes, 'Passkey verification failed.'));
+        return;
       }
 
       const verifyData = (await verifyRes.json()) as AuthStepResponse;
@@ -161,7 +163,7 @@ export function AdminLoginPage({ nextTarget = '/', onAuthenticated }: AdminLogin
     }
   }
 
-  async function handleTotpSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleTotpSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!pendingTotpToken) return;
 
@@ -179,7 +181,9 @@ export function AdminLoginPage({ nextTarget = '/', onAuthenticated }: AdminLogin
         }),
       });
       if (!res.ok) {
-        throw new Error(await parseErrorMessage(res, 'Invalid TOTP or backup code.'));
+        setStatusMessage(null);
+        setErrorMessage(await parseErrorMessage(res, 'Invalid TOTP or backup code.'));
+        return;
       }
 
       const verifyData = (await res.json()) as AuthStepResponse;
@@ -216,11 +220,14 @@ export function AdminLoginPage({ nextTarget = '/', onAuthenticated }: AdminLogin
         body: JSON.stringify({}),
       });
       if (!optionsRes.ok) {
-        throw new Error(await parseErrorMessage(optionsRes, 'Failed to start passkey creation.'));
+        setStatusMessage(null);
+        setErrorMessage(await parseErrorMessage(optionsRes, 'Failed to start passkey creation.'));
+        return;
       }
 
       const { challengeId, options } = (await optionsRes.json()) as RegisterOptionsResponse;
       setStatusMessage('Touch your authenticator to create your passkey...');
+      const { createPasskeyCredential } = await import('./webauthnClient');
       const credential = await createPasskeyCredential(options);
 
       const verifyRes = await fetch('/api/auth/passkey/register/verify', {
@@ -229,7 +236,9 @@ export function AdminLoginPage({ nextTarget = '/', onAuthenticated }: AdminLogin
         body: JSON.stringify({ challengeId, response: credential }),
       });
       if (!verifyRes.ok) {
-        throw new Error(await parseErrorMessage(verifyRes, 'Passkey verification failed.'));
+        setStatusMessage(null);
+        setErrorMessage(await parseErrorMessage(verifyRes, 'Passkey verification failed.'));
+        return;
       }
 
       setStatusMessage('Passkey created. Redirecting to ops console...');

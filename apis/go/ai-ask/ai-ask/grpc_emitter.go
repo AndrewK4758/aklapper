@@ -5,25 +5,25 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/contracts"
-	ai_askv1 "github.com/AndrewK4758/aklapper/packages/go/kit/gen/ai_ask/v1"
+	aiaskv1 "github.com/AndrewK4758/aklapper/packages/go/kit/gen/ai_ask/v1"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/grpckit"
 )
 
 type connectStreamEmitter struct {
 	mu     sync.Mutex
-	stream *connect.ServerStream[ai_askv1.AskStreamChunk]
+	stream *connect.ServerStream[aiaskv1.AskStreamChunk]
 }
 
-func (e *connectStreamEmitter) send(chunk *ai_askv1.AskStreamChunk) error {
+func (e *connectStreamEmitter) send(chunk *aiaskv1.AskStreamChunk) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return e.stream.Send(chunk)
 }
 
 func (e *connectStreamEmitter) EmitStatus(stage, label string) error {
-	return e.send(&ai_askv1.AskStreamChunk{
-		Payload: &ai_askv1.AskStreamChunk_Status{
-			Status: &ai_askv1.AskStreamStatus{
+	return e.send(&aiaskv1.AskStreamChunk{
+		Payload: &aiaskv1.AskStreamChunk_Status{
+			Status: &aiaskv1.AskStreamStatus{
 				Stage: stage,
 				Label: label,
 			},
@@ -32,9 +32,9 @@ func (e *connectStreamEmitter) EmitStatus(stage, label string) error {
 }
 
 func (e *connectStreamEmitter) EmitMeta(meta askStreamMeta) error {
-	return e.send(&ai_askv1.AskStreamChunk{
-		Payload: &ai_askv1.AskStreamChunk_Meta{
-			Meta: &ai_askv1.AskStreamMeta{
+	return e.send(&aiaskv1.AskStreamChunk{
+		Payload: &aiaskv1.AskStreamChunk_Meta{
+			Meta: &aiaskv1.AskStreamMeta{
 				AttemptId:      meta.AttemptID,
 				CorrelationId:  meta.CorrelationID,
 				Mode:           meta.Mode,
@@ -48,17 +48,17 @@ func (e *connectStreamEmitter) EmitMeta(meta askStreamMeta) error {
 }
 
 func (e *connectStreamEmitter) EmitPreambleDelta(text string) error {
-	return e.send(&ai_askv1.AskStreamChunk{
-		Payload: &ai_askv1.AskStreamChunk_Preamble{
-			Preamble: &ai_askv1.AskStreamPreamble{Text: text},
+	return e.send(&aiaskv1.AskStreamChunk{
+		Payload: &aiaskv1.AskStreamChunk_Preamble{
+			Preamble: &aiaskv1.AskStreamPreamble{Text: text},
 		},
 	})
 }
 
 func (e *connectStreamEmitter) EmitPreambleError(pubErr contracts.PublicAppError) error {
-	return e.send(&ai_askv1.AskStreamChunk{
-		Payload: &ai_askv1.AskStreamChunk_PreambleError{
-			PreambleError: &ai_askv1.AskStreamPreambleError{
+	return e.send(&aiaskv1.AskStreamChunk{
+		Payload: &aiaskv1.AskStreamChunk_PreambleError{
+			PreambleError: &aiaskv1.AskStreamPreambleError{
 				Code:          pubErr.Code,
 				Message:       pubErr.Message,
 				Action:        pubErr.Action,
@@ -73,25 +73,25 @@ func (e *connectStreamEmitter) SupportsPreamble() bool {
 }
 
 func (e *connectStreamEmitter) EmitSources(sources []contracts.AskSource) error {
-	return e.send(&ai_askv1.AskStreamChunk{
-		Payload: &ai_askv1.AskStreamChunk_Sources{
-			Sources: &ai_askv1.AskStreamSources{Sources: toProtoSources(sources)},
+	return e.send(&aiaskv1.AskStreamChunk{
+		Payload: &aiaskv1.AskStreamChunk_Sources{
+			Sources: &aiaskv1.AskStreamSources{Sources: toProtoSources(sources)},
 		},
 	})
 }
 
 func (e *connectStreamEmitter) EmitDelta(text string) error {
-	return e.send(&ai_askv1.AskStreamChunk{
-		Payload: &ai_askv1.AskStreamChunk_Delta{
-			Delta: &ai_askv1.AskStreamDelta{Text: text},
+	return e.send(&aiaskv1.AskStreamChunk{
+		Payload: &aiaskv1.AskStreamChunk_Delta{
+			Delta: &aiaskv1.AskStreamDelta{Text: text},
 		},
 	})
 }
 
 func (e *connectStreamEmitter) EmitDone(done askStreamDone) error {
-	return e.send(&ai_askv1.AskStreamChunk{
-		Payload: &ai_askv1.AskStreamChunk_Done{
-			Done: &ai_askv1.AskStreamDone{
+	return e.send(&aiaskv1.AskStreamChunk{
+		Payload: &aiaskv1.AskStreamChunk_Done{
+			Done: &aiaskv1.AskStreamDone{
 				AttemptId:         done.AttemptID,
 				Grounded:          done.Grounded,
 				Abstained:         done.Abstained,
@@ -114,9 +114,9 @@ func (e *connectStreamEmitter) EmitDone(done askStreamDone) error {
 }
 
 func (e *connectStreamEmitter) EmitError(pubErr contracts.PublicAppError, quota *contracts.QuotaStatus) error {
-	return e.send(&ai_askv1.AskStreamChunk{
-		Payload: &ai_askv1.AskStreamChunk_Error{
-			Error: &ai_askv1.AskStreamError{
+	return e.send(&aiaskv1.AskStreamChunk{
+		Payload: &aiaskv1.AskStreamChunk_Error{
+			Error: &aiaskv1.AskStreamError{
 				Error: grpckit.ToProtoPublicError(&pubErr),
 				Quota: grpckit.ToProtoQuota(quota),
 			},

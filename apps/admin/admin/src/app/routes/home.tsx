@@ -94,7 +94,7 @@ async function registerAdditionalPasskey(): Promise<void> {
     challengeId: string;
     options: RegistrationOptionsJSON;
   };
-  const { createPasskeyCredential } = await import('#pages/login');
+  const { createPasskeyCredential } = await import('../../pages/login/webauthnClient');
   const credential = await createPasskeyCredential(options);
   const verifyRes = await fetch('/api/auth/passkey/register/verify', {
     method: 'POST',

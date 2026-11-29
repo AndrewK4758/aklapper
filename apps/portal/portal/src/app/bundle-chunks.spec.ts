@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 const ASSETS_DIR = resolve(import.meta.dirname, '../../dist/client/assets');
 const STATIC_IMPORT_RE =
-  /(?:^|[;,\n}])\s*(?:import|export)(?:\s*(?:\*|\{[^}]*\}|[A-Za-z0-9_$,\s]+)\s*from\s*)?["']\.\/([^"']+\.js)["']/g;
+  /(?:^|[;,\n}])\s*(?:import|export)(?:\s*(?:\*|\{[^}]*}|[A-Za-z0-9_$,\s]+)\s*from\s*)?["']\.\/([^"']+\.js)["']/g;
 
 function collectStaticImportClosure(assetsDir: string, entryPatterns: readonly RegExp[]) {
   const allJsFiles = readdirSync(assetsDir).filter(file => file.endsWith('.js'));

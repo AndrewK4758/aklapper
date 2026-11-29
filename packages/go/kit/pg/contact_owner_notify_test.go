@@ -7,11 +7,17 @@ import (
 )
 
 func TestContactEmailCapDefaults(t *testing.T) {
-	if DefaultContactEmailMaxPerDay != 45 {
-		t.Fatalf("expected DefaultContactEmailMaxPerDay=45, got %d", DefaultContactEmailMaxPerDay)
-	}
-	if DefaultContactEmailMaxOwnerPerDay != 50 {
-		t.Fatalf("expected DefaultContactEmailMaxOwnerPerDay=50, got %d", DefaultContactEmailMaxOwnerPerDay)
+	for _, tc := range []struct {
+		name string
+		got  int
+		want int
+	}{
+		{"DefaultContactEmailMaxPerDay", DefaultContactEmailMaxPerDay, 45},
+		{"DefaultContactEmailMaxOwnerPerDay", DefaultContactEmailMaxOwnerPerDay, 50},
+	} {
+		if tc.got != tc.want {
+			t.Fatalf("expected %s=%d, got %d", tc.name, tc.want, tc.got)
+		}
 	}
 }
 

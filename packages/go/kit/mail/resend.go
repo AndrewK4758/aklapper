@@ -129,7 +129,7 @@ func (s *ResendSender) Send(ctx context.Context, msg Message) (SendResult, error
 			Detail: ScrubSecrets(err.Error()),
 		}
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	respBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 16*1024))
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {

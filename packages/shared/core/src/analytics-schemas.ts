@@ -29,7 +29,7 @@ function withoutNul(schema: z.ZodString): z.ZodString {
 
 const AnalyticsMetadataValueSchema = z.union([
   withoutNul(z.string().max(ANALYTICS_MAX_METADATA_STRING_CHARS)),
-  z.number().finite(),
+  z.number(),
   z.boolean(),
 ]);
 
@@ -48,7 +48,7 @@ export const AnalyticsEventSchema = z.object({
   type: z.enum(['page_view', 'interaction', 'web_vital', 'error']),
   name: withoutNul(z.string().trim().min(1).max(120)),
   path: withoutNul(z.string().trim().min(1).max(512)),
-  value: z.number().finite().optional(),
+  value: z.number().optional(),
   metadata: AnalyticsEventMetadataSchema.optional(),
   timestamp: z.iso.datetime(),
 });

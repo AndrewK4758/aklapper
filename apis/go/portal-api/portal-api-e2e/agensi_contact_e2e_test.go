@@ -144,15 +144,18 @@ func TestContactLinkingFKRetryCheckSpoofAndMidnightGraceLivePG19(t *testing.T) {
 		Message:            "Verifying SQLSTATE 23503 FK retry fallback to NULL.",
 		AnalyticsSessionID: &missingSession,
 	})
-	if err != nil || !fkFallbackUsed || fkSummary.ID == "" {
-		t.Fatalf("expected 23503 FK fallback retry to succeed, got fkFallbackUsed=%v id=%q err=%v", fkFallbackUsed, fkSummary.ID, err)
+	if err != nil {
+		t.Fatalf("expected 23503 FK fallback retry to succeed, got err=%v", err)
+	}
+	if !fkFallbackUsed || fkSummary.ID == "" {
+		t.Fatalf("expected 23503 FK fallback retry to succeed, got fkFallbackUsed=%v id=%q", fkFallbackUsed, fkSummary.ID)
 	}
 	if adminDSN != "" {
 		adminConn, admErr := pgx.Connect(ctx, adminDSN)
 		if admErr != nil {
 			t.Fatalf("connect admin DB: %v", admErr)
 		}
-		defer adminConn.Close(ctx)
+		defer func() { _ = adminConn.Close(ctx) }()
 		var linkedSession *string
 		if err := adminConn.QueryRow(ctx, `SELECT analytics_session_id FROM contact_submissions WHERE id = $1::uuid`, fkSummary.ID).Scan(&linkedSession); err != nil {
 			t.Fatalf("verify FK retry NULL column: %v", err)
@@ -330,7 +333,7 @@ func TestPortalAPIUnicodeAnalyticsNulContactGuestOwnershipAndSsrEventNameLivePG1
 	if err != nil {
 		t.Fatalf("connect portal_app: %v", err)
 	}
-	defer conn.Close(ctx)
+	defer func() { _ = conn.Close(ctx) }()
 	var storedEventName string
 	if err := conn.QueryRow(
 		ctx,

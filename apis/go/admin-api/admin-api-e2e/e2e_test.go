@@ -213,7 +213,7 @@ func TestAdminAPIEndToEndLivePG19(t *testing.T) {
 		if err != nil {
 			t.Fatalf("grpc.NewClient: %v", err)
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		hc := healthpb.NewHealthClient(conn)
 		for _, svc := range []string{
 			"",

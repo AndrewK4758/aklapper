@@ -1,5 +1,4 @@
 import type { AskMode, PortalAskLoaderData } from '@aklapper/core';
-import type { TerminalPaneViewContext } from '@aklapper/ui';
 import type { ReactNode } from 'react';
 import { href, useFetcher } from 'react-router';
 
@@ -14,12 +13,7 @@ import {
   type StreamLoaderEnvelope,
 } from '../pane-loader';
 import { emitPaneTelemetryOnce } from '../workspace/portalPaneStreamStore';
-import {
-  FeatureStreamBoundary,
-  usePaneActionSubmit,
-  usePortalPaneStream,
-  usePrimaryRouteClose,
-} from './FeatureStreamBoundary';
+import { FeatureStreamBoundary, usePrimaryRouteClose } from './FeatureStreamBoundary';
 
 interface ChatFeatureBodyProps {
   readonly mode: 'route' | 'pane';
@@ -134,34 +128,6 @@ export function ChatRouteView({ loaderData }: { readonly loaderData: AskStreamLo
         void fetcher.submit({ mode, text, attemptId }, { method: 'post', action: href('/chat') });
       }}
       onClose={onClose}
-    />
-  );
-}
-
-export function ChatPaneView({ ctx }: { readonly ctx: TerminalPaneViewContext }) {
-  const { entry, retry } = usePortalPaneStream<PortalAskLoaderData>(ctx.paneId, '/chat');
-  const paneSubmit = usePaneActionSubmit<PortalAskActionResult>('/chat');
-
-  return (
-    <ChatFeatureView
-      mode='pane'
-      instanceId={`pane:${ctx.paneId}`}
-      paneId={ctx.paneId}
-      loaderData={{ correlationId: entry.correlationId, payload: entry.payload }}
-      rawEnvelope={entry.envelope}
-      retryNonce={entry.retryNonce}
-      isRetrying={entry.status === 'loading' && entry.retryNonce > 0}
-      onRetry={retry}
-      actionResult={paneSubmit.actionData}
-      isSubmitting={paneSubmit.isSubmitting}
-      onSubmitAsk={({ mode, text, attemptId }) => {
-        const formData = new FormData();
-        formData.set('mode', mode);
-        formData.set('text', text);
-        formData.set('attemptId', attemptId);
-        paneSubmit.submit(formData);
-      }}
-      onClose={ctx.exitTui}
     />
   );
 }

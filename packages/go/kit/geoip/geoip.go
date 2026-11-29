@@ -315,7 +315,7 @@ func (r *Reader) Close() error {
 	r.closed = true
 	var firstErr error
 	if r.cityDB != nil {
-		if err := r.cityDB.Close(); err != nil && firstErr == nil {
+		if err := r.cityDB.Close(); err != nil {
 			firstErr = err
 		}
 		r.cityDB = nil

@@ -34,7 +34,7 @@ export interface SsrServerInstance {
 const BODILESS_STATUS_CODES = new Set([204, 205, 304]);
 const UNSUPPORTED_FETCH_METHODS = new Set(['TRACE', 'CONNECT']);
 const HOSTNAME_RE = /^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?(?::(\d{1,5}))?$/;
-const IPV6_HOST_RE = /^\[[0-9a-fA-F:]+\](?::(\d{1,5}))?$/;
+const IPV6_HOST_RE = /^\[[0-9a-fA-F:]+](?::(\d{1,5}))?$/;
 const URL_USERINFO_RE = /^((?:[a-z][a-z0-9+.-]*:)?\/[/\\])[^/?#\s]+@/i;
 const HOST_USERINFO_RE = /^[\s\S]+@/;
 

@@ -21,8 +21,9 @@ function installMatchMediaHarness(initialMode: ViewportLayoutMode): MatchMediaHa
   const listeners = new Set<() => void>();
   const originalMatchMedia = window.matchMedia;
 
-  const mockMatchMedia = vi.fn<(query: string) => MediaQueryList>(
-    (query: string): MediaQueryList => {
+  type ModernMediaQueryList = Omit<MediaQueryList, 'addListener' | 'removeListener'>;
+  const mockMatchMedia = vi.fn<(query: string) => ModernMediaQueryList>(
+    (query: string): ModernMediaQueryList => {
       const matches =
         query === MOBILE_LANDSCAPE_MEDIA_QUERY
           ? currentMode === 'mobile-landscape'
@@ -43,8 +44,6 @@ function installMatchMediaHarness(initialMode: ViewportLayoutMode): MatchMediaHa
             listeners.clear();
           }
         },
-        addListener: () => {},
-        removeListener: () => {},
         dispatchEvent: () => true,
       };
     },

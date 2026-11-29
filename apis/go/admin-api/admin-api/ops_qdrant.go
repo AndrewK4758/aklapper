@@ -12,7 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 	adminv1 "github.com/AndrewK4758/aklapper/packages/go/kit/gen/admin/v1"
-	ai_askv1 "github.com/AndrewK4758/aklapper/packages/go/kit/gen/ai_ask/v1"
+	aiaskv1 "github.com/AndrewK4758/aklapper/packages/go/kit/gen/ai_ask/v1"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/gen/ai_ask/v1/ai_askv1connect"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/grpckit"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/internalauth"
@@ -94,7 +94,7 @@ func (s *adminOpsServiceServer) GetQdrantStatus(
 			httpClient = &http.Client{Timeout: 2500 * time.Millisecond}
 		}
 		askClient := ai_askv1connect.NewAskServiceClient(httpClient, aiAskURL, connect.WithGRPC())
-		askReq := connect.NewRequest(&ai_askv1.GetAskStatusRequest{})
+		askReq := connect.NewRequest(&aiaskv1.GetAskStatusRequest{})
 		askReq.Header().Set(grpckit.MetadataCorrelationID, corrID)
 		if tok, err := internalauth.Sign(internalauth.RoleAdmin, "admin-console-status", 60*time.Second, ""); err == nil {
 			askReq.Header().Set(grpckit.MetadataInternalAuth, tok)

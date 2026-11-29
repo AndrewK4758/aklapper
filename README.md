@@ -68,7 +68,6 @@ flowchart LR
 | `packages/node/db`                  | `node-db` (`@aklapper/db`)                  | Offline Drizzle ORM schema, reversible SQL migrations (`drizzle/0000..0013`), role provisioners, and standalone `Dockerfile.migrate`                      |
 | `packages/go/kit`                   | `go-kit`                                    | Shared Go contracts, PostgreSQL 19 store, Qdrant UUIDv5 seeder, LLM clients, privacy engine, stdlib mail/Cloud Tasks kits, and gRPC/HTTP middleware       |
 | `packages/tooling`                  | `tooling` (`@aklapper/tooling`)             | Vite/Playwright configs, ephemeral PG19 test runner, Nx CI planner (`ci-plan.ts`), Git hooks runner (`git-hooks.ts`), and GitHub/GCP env/IAM sync CLI     |
-| `packages/legacy/games-engine`      | `legacy-games`                              | Legacy game engine workspace library                                                                                                                      |
 | `infra/docker`                      | Docker Compose                              | Local dev (`docker-compose.dev.yaml`) and single-VM production stateful layout (`docker-compose.prod.yaml`)                                               |
 
 ---

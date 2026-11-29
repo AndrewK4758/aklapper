@@ -101,15 +101,16 @@ func (s *Store) CreatePendingSandboxRunWithQuota(
 	globalKey := "global:" + today
 
 	if s == nil || s.pool == nil {
-		if s == nil {
-			s = NewMemoryStore()
+		store := s
+		if store == nil {
+			store = NewMemoryStore()
 		}
-		s.mu.Lock()
-		defer s.mu.Unlock()
+		store.mu.Lock()
+		defer store.mu.Unlock()
 
-		policy, sb, gb := s.ensureMemStateLocked(role, sessionID, today)
+		policy, sb, gb := store.ensureMemStateLocked(role, sessionID, today)
 		quotaExceeded := isMemQuotaExceeded(policy, sb, gb, turnsDelta, tokensDelta)
-		if quotaExceeded && !s.isDevUnlimitedEnabled() {
+		if quotaExceeded && !store.isDevUnlimitedEnabled() {
 			return nil, formatQuotaStatus(role, policy, sb.turnsUsed, sb.tokensUsed), false, nil
 		}
 		if quotaExceeded {
@@ -129,7 +130,7 @@ func (s *Store) CreatePendingSandboxRunWithQuota(
 		}
 		turns := make([]contracts.CadenceTurn, 0, len(chordPhaseSpecs))
 		for _, spec := range chordPhaseSpecs {
-			s.turnSeq++
+			store.turnSeq++
 			payload := map[string]any{"summary": "Queued"}
 			if spec.Phase == "triage" {
 				payload = map[string]any{
@@ -141,7 +142,7 @@ func (s *Store) CreatePendingSandboxRunWithQuota(
 				}
 			}
 			turns = append(turns, contracts.CadenceTurn{
-				ID:        s.turnSeq,
+				ID:        store.turnSeq,
 				Phase:     spec.Phase,
 				AgentName: spec.AgentName,
 				Status:    contracts.CadenceStatusPending,
@@ -164,8 +165,8 @@ func (s *Store) CreatePendingSandboxRunWithQuota(
 			Turns:         turns,
 			CreatedAt:     nowStr,
 		}
-		s.runs = append([]*SandboxRun{run}, s.runs...)
-		s.runsByID[runID] = run
+		store.runs = append([]*SandboxRun{run}, store.runs...)
+		store.runsByID[runID] = run
 
 		copied := *run
 		copied.Turns = append([]contracts.CadenceTurn(nil), turns...)

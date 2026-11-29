@@ -31,7 +31,7 @@ func TestPortalAppPostgreSQLPrivilegeAndRLSBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect as portal_app: %v", err)
 	}
-	defer conn.Close(ctx)
+	defer func() { _ = conn.Close(ctx) }()
 
 	var currentUser string
 	if err := conn.QueryRow(ctx, `SELECT current_user`).Scan(&currentUser); err != nil {
@@ -149,7 +149,7 @@ func TestPortalAppPostgreSQLPrivilegeAndRLSBoundaries(t *testing.T) {
 			if admErr != nil {
 				t.Fatalf("connect admin DB to seed RLS visibility probes: %v", admErr)
 			}
-			defer adminConn.Close(ctx)
+			defer func() { _ = adminConn.Close(ctx) }()
 			for _, probeKey := range []string{"auth:login:e2e-rls-probe", "global:e2e-rls-probe"} {
 				if _, err := adminConn.Exec(
 					ctx,
@@ -164,7 +164,7 @@ func TestPortalAppPostgreSQLPrivilegeAndRLSBoundaries(t *testing.T) {
 			t.Cleanup(func() {
 				cleanConn, cErr := pgx.Connect(context.Background(), adminDSN)
 				if cErr == nil {
-					defer cleanConn.Close(context.Background())
+					defer func() { _ = cleanConn.Close(context.Background()) }()
 					_, _ = cleanConn.Exec(context.Background(), `DELETE FROM rate_limit_buckets WHERE scope_key IN ('auth:login:e2e-rls-probe', 'global:e2e-rls-probe')`)
 				}
 			})

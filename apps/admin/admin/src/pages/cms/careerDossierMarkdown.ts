@@ -123,7 +123,7 @@ function stripYamlScalar(raw: string): string {
 }
 
 function parseSkillsList(raw: string): string[] {
-  const cleaned = stripYamlScalar(raw).replace(/^\[|\]$/g, '');
+  const cleaned = stripYamlScalar(raw).replace(/^\[|]$/g, '');
   return cleaned
     .split(/[,;]/)
     .map(item => stripYamlScalar(item).slice(0, 80))

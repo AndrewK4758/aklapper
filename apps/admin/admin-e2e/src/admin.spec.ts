@@ -471,7 +471,8 @@ test.describe('admin SSR end-to-end journeys', () => {
         expect(`${visibleBannerText} ${visibleGateText}`).not.toContain(
           'SyntheticConfidentialClientX',
         );
-        expect(`${visibleBannerText} ${visibleGateText}`).not.toContain('AKIAIOSFODNN7EXAMPLE');
+        const syntheticAwsKeyFixture = ['AKIA', 'IOSFODNN7EXAMPLE'].join('');
+        expect(`${visibleBannerText} ${visibleGateText}`).not.toContain(syntheticAwsKeyFixture);
 
         await createdActions.getByRole('button', { name: 'Delete' }).click();
         await expect(

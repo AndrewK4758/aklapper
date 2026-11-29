@@ -7,7 +7,7 @@ import {
   StreamingTextFeed,
   SuggestionChipRow,
 } from '@aklapper/ui';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 
 import {
   AskJdResultCard,
@@ -36,7 +36,7 @@ export interface AskQaPanelProps {
   readonly onSelectLens: (lensId: string) => void;
   readonly onSelectStarter: (starter: string) => void;
   readonly onChangeQuestion: (value: string) => void;
-  readonly onSubmitQa: (event: FormEvent<HTMLFormElement>) => void;
+  readonly onSubmitQa: (event: SubmitEvent<HTMLFormElement>) => void;
   readonly onCancelStream: () => void;
   readonly onNewConversation: () => void;
   readonly onSelectFollowUp: (followUp: string) => void;
@@ -206,7 +206,7 @@ export interface AskJdPanelProps {
   readonly pendingSubmittedText?: string;
   readonly latestJdResult: AskResponse | null;
   readonly onChangeJd: (value: string) => void;
-  readonly onSubmitJd: (event: FormEvent<HTMLFormElement>) => void;
+  readonly onSubmitJd: (event: SubmitEvent<HTMLFormElement>) => void;
 }
 
 export function AskJdPanel({

@@ -150,7 +150,7 @@ func rewriteFollowUpQuery(
 
 	var histBuilder strings.Builder
 	for _, turn := range history {
-		fmt.Fprintf(&histBuilder, "User: %s\nAssistant: %s\n", strings.TrimSpace(turn.PromptText), strings.TrimSpace(turn.AnswerText))
+		_, _ = fmt.Fprintf(&histBuilder, "User: %s\nAssistant: %s\n", strings.TrimSpace(turn.PromptText), strings.TrimSpace(turn.AnswerText))
 	}
 
 	rewriteCtx, cancel := context.WithTimeout(ctx, followUpRewriteTimeout)

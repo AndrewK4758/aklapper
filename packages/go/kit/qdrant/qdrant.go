@@ -169,7 +169,7 @@ func (c *Client) Health(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode >= 300 {
 		return fmt.Errorf("qdrant health failed with status %d", res.StatusCode)
 	}
@@ -192,7 +192,7 @@ func (c *Client) EnsureCollection(ctx context.Context, name string, vectorSize i
 	if err != nil {
 		return err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode >= 300 && res.StatusCode != http.StatusConflict {
 		return fmt.Errorf("qdrant ensure collection %q failed with status %d", name, res.StatusCode)
 	}
@@ -222,7 +222,7 @@ func (c *Client) Search(ctx context.Context, collection string, vector []float32
 	if err != nil {
 		return nil, err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode >= 300 {
 		return nil, fmt.Errorf("qdrant search failed with status %d", res.StatusCode)
 	}
@@ -259,7 +259,7 @@ func (c *Client) UpsertPoints(ctx context.Context, collection string, points []P
 	if err != nil {
 		return err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode >= 300 {
 		return fmt.Errorf("qdrant upsert points to %q failed with status %d", collection, res.StatusCode)
 	}
@@ -275,7 +275,7 @@ func (c *Client) CollectionInfo(ctx context.Context, collection string) (*Collec
 	if err != nil {
 		return nil, err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode >= 300 {
 		return nil, fmt.Errorf("qdrant collection info %q failed with status %d", collection, res.StatusCode)
 	}
@@ -345,7 +345,7 @@ func parseStoredPointID(raw any) (StoredPointID, bool) {
 // ListTypedPointIDs scrolls all stored point IDs while preserving string vs uint64 wire types.
 func (c *Client) ListTypedPointIDs(ctx context.Context, collection string) ([]StoredPointID, error) {
 	const maxScrollPages = 1000
-	ids := []StoredPointID{}
+	var ids []StoredPointID
 	var offset any
 	seenOffsets := make(map[string]struct{})
 
@@ -367,11 +367,11 @@ func (c *Client) ListTypedPointIDs(ctx context.Context, collection string) ([]St
 			return nil, err
 		}
 		if res.StatusCode == http.StatusNotFound {
-			res.Body.Close()
+			_ = res.Body.Close()
 			return []StoredPointID{}, nil
 		}
 		if res.StatusCode >= 300 {
-			res.Body.Close()
+			_ = res.Body.Close()
 			return nil, fmt.Errorf("qdrant scroll %q failed with status %d", collection, res.StatusCode)
 		}
 
@@ -386,7 +386,7 @@ func (c *Client) ListTypedPointIDs(ctx context.Context, collection string) ([]St
 		dec := json.NewDecoder(res.Body)
 		dec.UseNumber()
 		decodeErr := dec.Decode(&parsed)
-		res.Body.Close()
+		_ = res.Body.Close()
 		if decodeErr != nil {
 			return nil, fmt.Errorf("qdrant scroll %q decode failed: %w", collection, decodeErr)
 		}
@@ -459,7 +459,7 @@ func (c *Client) DeletePoints(ctx context.Context, collection string, ids []any)
 	if err != nil {
 		return err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode >= 300 {
 		return fmt.Errorf("qdrant delete points from %q failed with status %d", collection, res.StatusCode)
 	}

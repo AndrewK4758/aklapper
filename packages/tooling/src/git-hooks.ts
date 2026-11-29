@@ -3,6 +3,16 @@ import { readFileSync } from 'node:fs';
 
 export const PROTECTED_COMMIT_BRANCHES = new Set(['main', 'develop']);
 export const PROTECTED_PUSH_REFS = new Set(['refs/heads/main']);
+export const QODANA_MERGE_BRANCH = 'develop';
+
+export type QodanaMergeTarget = 'js' | 'go';
+
+const QODANA_TARGET_CONFIGS: Readonly<
+  Record<QodanaMergeTarget, { readonly config: string; readonly resultsDir: string }>
+> = {
+  js: { config: 'qodana.yaml', resultsDir: './reports/qodana-js' },
+  go: { config: 'qodana-go.yaml', resultsDir: './reports/qodana-go' },
+};
 
 export interface BranchGuardResult {
   readonly allowed: boolean;
@@ -206,6 +216,107 @@ export function runPreCommitHook(cwd = process.cwd()): number {
   return 0;
 }
 
+export function shouldRunMergeQodanaGate(branchName: string | null): boolean {
+  return branchName?.trim() === QODANA_MERGE_BRANCH;
+}
+
+export function selectQodanaTargetsForPaths(
+  paths: readonly string[],
+): readonly QodanaMergeTarget[] {
+  let runJs = false;
+  let runGo = false;
+
+  for (const rawPath of paths) {
+    const file = rawPath.trim();
+    if (!file) continue;
+
+    if (
+      file.startsWith('apis/go/') ||
+      file.startsWith('packages/go/') ||
+      file === 'go.work' ||
+      file === 'qodana-go.yaml' ||
+      file.endsWith('.go') ||
+      file.endsWith('/go.mod')
+    ) {
+      runGo = true;
+      continue;
+    }
+
+    if (
+      file.startsWith('apps/') ||
+      file.startsWith('packages/shared/') ||
+      file.startsWith('packages/node/') ||
+      file.startsWith('packages/tooling/') ||
+      file.startsWith('.github/') ||
+      file.startsWith('infra/') ||
+      file === 'qodana.yaml' ||
+      file === 'package.json' ||
+      file.startsWith('tsconfig') ||
+      file === 'vitest.config.ts'
+    ) {
+      runJs = true;
+    }
+  }
+
+  const targets: QodanaMergeTarget[] = [];
+  if (runJs) targets.push('js');
+  if (runGo) targets.push('go');
+  return targets;
+}
+
+export function runPreMergeCommitHook(cwd = process.cwd()): number {
+  const branch = getCurrentBranchName(cwd);
+  if (!shouldRunMergeQodanaGate(branch)) {
+    return 0;
+  }
+
+  const stagedMergeFiles = readGitNullSeparatedPaths(
+    ['diff', '--cached', '--name-only', '-z'],
+    cwd,
+  );
+  const targets = selectQodanaTargetsForPaths(stagedMergeFiles);
+  if (targets.length === 0) {
+    return 0;
+  }
+
+  if (!process.env['QODANA_TOKEN']?.trim()) {
+    console.error(
+      '[pre-merge-commit] QODANA_TOKEN is required to run the develop Qodana merge gate.\n' +
+        'Export QODANA_TOKEN (e.g. `source ~/.secrets.env`) and retry the merge.',
+    );
+    return 1;
+  }
+
+  for (const target of targets) {
+    const cfg = QODANA_TARGET_CONFIGS[target];
+    console.log(
+      `[pre-merge-commit] Running Qodana (${target}) via ${cfg.config} (--fail-threshold 0)...`,
+    );
+    const exitCode = runInherited(
+      'qodana',
+      [
+        'scan',
+        '--config',
+        cfg.config,
+        '--results-dir',
+        cfg.resultsDir,
+        '--within-docker=false',
+        '--fail-threshold',
+        '0',
+      ],
+      cwd,
+    );
+    if (exitCode !== 0) {
+      console.error(
+        `[pre-merge-commit] Qodana (${target}) failed or reported findings. Fix all findings before merging into develop.`,
+      );
+      return exitCode;
+    }
+  }
+
+  return 0;
+}
+
 export function runPrePushHook(stdinText: string): number {
   const updates = parsePrePushRefLines(stdinText);
   const pushCheck = evaluateProtectedPushRefs(updates);
@@ -222,12 +333,16 @@ function main(): void {
     process.exitCode = runPreCommitHook(process.cwd());
     return;
   }
+  if (mode === 'pre-merge-commit') {
+    process.exitCode = runPreMergeCommitHook(process.cwd());
+    return;
+  }
   if (mode === 'pre-push') {
     const stdinText = process.stdin.isTTY ? '' : readFileSync(0, 'utf8');
     process.exitCode = runPrePushHook(stdinText);
     return;
   }
-  console.error('Usage: git-hooks.ts <pre-commit|pre-push>');
+  console.error('Usage: git-hooks.ts <pre-commit|pre-merge-commit|pre-push>');
   process.exitCode = 1;
 }
 

@@ -57,7 +57,7 @@ func buildPagePath(apiPath, cursor string, pageNum int) string {
 	q := parsed.Query()
 	if cursor != "" {
 		q.Set("cursor", cursor)
-	} else if pageNum > 0 {
+	} else {
 		q.Set("page", strconv.Itoa(pageNum))
 	}
 	parsed.RawQuery = q.Encode()
@@ -157,9 +157,15 @@ func FetchCreatorCatalog(ctx context.Context, cfg Config, opts FetchOptions) Fet
 			reqCtx, httpClient, targetURL, headers, cfg.AllowedOrigins, opts.CorrelationID,
 		)
 		if failRes != nil {
+			if resp != nil && resp.Body != nil {
+				_ = resp.Body.Close()
+			}
 			return *failRes
 		}
 		if doErr != nil {
+			if resp != nil && resp.Body != nil {
+				_ = resp.Body.Close()
+			}
 			if errors.Is(doErr, context.DeadlineExceeded) || errors.Is(reqCtx.Err(), context.DeadlineExceeded) {
 				return FetchResult{
 					ErrorCode: "AGENSI_TIMEOUT",
@@ -196,6 +202,7 @@ func FetchCreatorCatalog(ctx context.Context, cfg Config, opts FetchOptions) Fet
 		}
 
 		bodyText, sizeFail, readErr := readBoundedBody(resp, MaxResponseBytes, opts.CorrelationID)
+		_ = resp.Body.Close()
 		if sizeFail != nil {
 			return *sizeFail
 		}

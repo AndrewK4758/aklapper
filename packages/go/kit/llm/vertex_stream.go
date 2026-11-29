@@ -221,7 +221,7 @@ func (v *VertexClient) ChatStream(
 		return ChatStreamResult{}, err
 	}
 	watched := newIdleWatchReader(res.Body, effectiveIdleTimeout(req.IdleTimeout), cancel)
-	defer watched.Close()
+	defer func() { _ = watched.Close() }()
 
 	if res.StatusCode >= 300 {
 		logLLMSeam("BOUNDARY_FAULT", "llm.vertex.upstream_http_error", map[string]any{

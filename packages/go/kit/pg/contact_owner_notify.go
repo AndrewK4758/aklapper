@@ -238,14 +238,15 @@ func (s *Store) claimContactOwnerNotifyMem(
 		b, exists := m.buckets[capKey]
 		if !exists {
 			m.buckets[capKey] = &memEmailWindowBucket{windowStart: now, count: 1}
-		} else if b.count >= capLimit {
-			code := "cap_owner_day"
-			rec.OwnerNotifyStatus = ContactEmailStatusSkippedCap
-			rec.OwnerNotifyLastErrorCode = &code
-			rec.OwnerNotifyLeaseExpiresAt = nil
-			rec.UpdatedAt = now
-			return ClaimContactOwnerNotifyResult{Outcome: ClaimOwnerCapExceeded, SubmissionID: submissionID, AttemptCount: rec.OwnerNotifyAttemptCount}
 		} else {
+			if b.count >= capLimit {
+				code := "cap_owner_day"
+				rec.OwnerNotifyStatus = ContactEmailStatusSkippedCap
+				rec.OwnerNotifyLastErrorCode = &code
+				rec.OwnerNotifyLeaseExpiresAt = nil
+				rec.UpdatedAt = now
+				return ClaimContactOwnerNotifyResult{Outcome: ClaimOwnerCapExceeded, SubmissionID: submissionID, AttemptCount: rec.OwnerNotifyAttemptCount}
+			}
 			b.count++
 		}
 	}
