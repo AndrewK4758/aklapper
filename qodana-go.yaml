@@ -2,7 +2,7 @@
 # Run locally: qodana scan --config qodana-go.yaml
 version: '1.0'
 
-linter: jetbrains/qodana-go:latest
+image: jetbrains/qodana-go:2026.3
 
 profile:
   name: qodana.recommended

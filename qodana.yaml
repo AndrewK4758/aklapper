@@ -3,13 +3,13 @@
 # For Go services (apis/go/**, packages/go/**), run: qodana scan --config qodana-go.yaml
 version: '1.0'
 
-linter: jetbrains/qodana-js:latest
+image: jetbrains/qodana-js:2026.3
 
 # Recommended comprehensive profile + maximum Qodana security, license, and clone checks
 profile:
   name: qodana.recommended
 
-bootstrap: pnpm install --frozen-lockfile
+bootstrap: test -d node_modules || CI=true pnpm install --frozen-lockfile
 
 include:
   - name: CheckDependencyLicenses
