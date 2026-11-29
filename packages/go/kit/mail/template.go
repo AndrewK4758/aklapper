@@ -47,8 +47,11 @@ type EmailBlock struct {
 }
 
 type templateModel struct {
-	Subject string
-	Blocks  []EmailBlock
+	Subject        string
+	HeaderEyebrow  string
+	HeaderSubtitle string
+	FooterTagline  string
+	Blocks         []EmailBlock
 }
 
 var brandHTMLTemplate = htmltmpl.Must(htmltmpl.New("solar_forge_html").Parse(`<!DOCTYPE html>
@@ -63,8 +66,8 @@ var brandHTMLTemplate = htmltmpl.Must(htmltmpl.New("solar_forge_html").Parse(`<!
 <tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background-color:#f8fafc;border-radius:10px;overflow:hidden;border:1px solid #334155;">
 <tr><td style="background-color:#0f172a;padding:20px 28px;border-bottom:3px solid #f59e0b;">
-<div style="font-size:18px;font-weight:700;letter-spacing:0.04em;color:#f8fafc;">ANDREW KLAPPER</div>
-<div style="font-size:12px;color:#f59e0b;margin-top:4px;">andrew-k.us</div>
+<div style="font-size:18px;font-weight:700;letter-spacing:0.04em;color:#f8fafc;">{{.HeaderEyebrow}}</div>
+<div style="font-size:12px;color:#f59e0b;margin-top:4px;">{{.HeaderSubtitle}}</div>
 </td></tr>
 <tr><td style="padding:28px;">
 {{- range .Blocks}}
@@ -91,7 +94,7 @@ var brandHTMLTemplate = htmltmpl.Must(htmltmpl.New("solar_forge_html").Parse(`<!
 </td></tr>
 <tr><td style="background-color:#f1f5f9;padding:16px 28px;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.5;color:#475569;">
 Andrew Klapper // <a href="https://andrew-k.us" style="color:#0f172a;text-decoration:underline;">andrew-k.us</a><br>
-Reply directly to andrew@andrew-k.us if you have additional details to share.
+Reply directly to andrew@andrew-k.us. {{.FooterTagline}}
 </td></tr>
 </table>
 </td></tr>
@@ -117,19 +120,43 @@ var brandTextTemplate = texttmpl.Must(texttmpl.New("solar_forge_text").Parse(`{{
 --
 Andrew Klapper // andrew-k.us
 https://andrew-k.us
-Reply directly to andrew@andrew-k.us if you have additional details to share.`))
+Reply directly to andrew@andrew-k.us. {{.FooterTagline}}`))
 
-// RenderBlocksEmail renders typed content blocks into paired Solar Forge HTML and plain-text bodies.
-func RenderBlocksEmail(subject string, blocks []EmailBlock) (string, string, error) {
+func resolveChromeConfig(cfg ThankYouTemplateConfig) ThankYouTemplateConfig {
+	defaults := DefaultThankYouTemplateConfig()
+	if strings.TrimSpace(cfg.HeaderEyebrow) == "" {
+		cfg.HeaderEyebrow = defaults.HeaderEyebrow
+	}
+	if strings.TrimSpace(cfg.HeaderSubtitle) == "" {
+		cfg.HeaderSubtitle = defaults.HeaderSubtitle
+	}
+	if strings.TrimSpace(cfg.FooterTagline) == "" {
+		cfg.FooterTagline = defaults.FooterTagline
+	}
+	if strings.TrimSpace(cfg.SignatureClosing) == "" {
+		cfg.SignatureClosing = defaults.SignatureClosing
+	}
+	if strings.TrimSpace(cfg.SignatureName) == "" {
+		cfg.SignatureName = defaults.SignatureName
+	}
+	return cfg
+}
+
+// RenderBlocksEmailWithTemplate renders typed content blocks into paired Solar Forge HTML and plain-text bodies using cfg.
+func RenderBlocksEmailWithTemplate(subject string, blocks []EmailBlock, cfg ThankYouTemplateConfig) (string, string, error) {
 	if strings.TrimSpace(subject) == "" {
 		return "", "", errors.New("email subject is required")
 	}
 	if len(blocks) == 0 {
 		return "", "", errors.New("email blocks must not be empty")
 	}
+	resolved := resolveChromeConfig(cfg)
 	model := templateModel{
-		Subject: strings.TrimSpace(subject),
-		Blocks:  blocks,
+		Subject:        strings.TrimSpace(subject),
+		HeaderEyebrow:  resolved.HeaderEyebrow,
+		HeaderSubtitle: resolved.HeaderSubtitle,
+		FooterTagline:  resolved.FooterTagline,
+		Blocks:         blocks,
 	}
 	var htmlBuf bytes.Buffer
 	if err := brandHTMLTemplate.Execute(&htmlBuf, model); err != nil {
@@ -140,6 +167,11 @@ func RenderBlocksEmail(subject string, blocks []EmailBlock) (string, string, err
 		return "", "", fmt.Errorf("render text email: %w", err)
 	}
 	return htmlBuf.String(), strings.TrimSpace(textBuf.String()), nil
+}
+
+// RenderBlocksEmail renders typed content blocks into paired Solar Forge HTML and plain-text bodies with compiled defaults.
+func RenderBlocksEmail(subject string, blocks []EmailBlock) (string, string, error) {
+	return RenderBlocksEmailWithTemplate(subject, blocks, DefaultThankYouTemplateConfig())
 }
 
 func extractFirstName(visitorName string) string {
@@ -157,8 +189,8 @@ func extractFirstName(visitorName string) string {
 	return first
 }
 
-// RenderThankYouEmail renders a validated thank-you draft into paired Solar Forge HTML and plain text.
-func RenderThankYouEmail(visitorName string, draft ValidatedDraft) (string, string, error) {
+// RenderThankYouEmailWithTemplate renders a validated thank-you draft using CMS template overrides.
+func RenderThankYouEmailWithTemplate(visitorName string, draft ValidatedDraft, cfg ThankYouTemplateConfig) (string, string, error) {
 	if strings.TrimSpace(draft.Subject) == "" {
 		return "", "", errors.New("thank-you draft subject must not be empty")
 	}
@@ -183,20 +215,45 @@ func RenderThankYouEmail(visitorName string, draft ValidatedDraft) (string, stri
 	if len(blocks) <= 1 {
 		return "", "", errors.New("thank-you draft contains no non-empty paragraphs")
 	}
-	blocks = append(blocks, EmailBlock{Kind: BlockParagraph, Text: "Best regards,\nAndrew Klapper"})
+	resolved := resolveChromeConfig(cfg)
+	blocks = append(blocks, EmailBlock{
+		Kind: BlockParagraph,
+		Text: resolved.SignatureClosing + "\n" + resolved.SignatureName,
+	})
 
-	return RenderBlocksEmail(draft.Subject, blocks)
+	return RenderBlocksEmailWithTemplate(draft.Subject, blocks, resolved)
 }
 
-// BuildDeterministicFallbackDraft returns a guaranteed guardrail-safe brand thank-you draft.
-func BuildDeterministicFallbackDraft(_ string) ValidatedDraft {
-	return ValidatedDraft{
-		Subject: "Thank you for reaching out",
-		Paragraphs: []string{
-			"Thank you for taking the time to send a message through my portfolio site. I have received your inquiry and will review the details shortly.",
-			"I appreciate your interest and will follow up directly as soon as I have had a chance to look everything over.",
-		},
+// RenderThankYouEmail renders a validated thank-you draft into paired Solar Forge HTML and plain text with compiled defaults.
+func RenderThankYouEmail(visitorName string, draft ValidatedDraft) (string, string, error) {
+	return RenderThankYouEmailWithTemplate(visitorName, draft, DefaultThankYouTemplateConfig())
+}
+
+// BuildDeterministicFallbackDraftWithTemplate returns a guardrail-safe fallback thank-you draft from cfg.
+func BuildDeterministicFallbackDraftWithTemplate(_ string, cfg ThankYouTemplateConfig) ValidatedDraft {
+	defaults := DefaultThankYouTemplateConfig()
+	subject := strings.TrimSpace(cfg.FallbackSubject)
+	if subject == "" {
+		subject = defaults.FallbackSubject
 	}
+	var paragraphs []string
+	for _, p := range cfg.FallbackParagraphs {
+		if trimmed := strings.TrimSpace(p); trimmed != "" {
+			paragraphs = append(paragraphs, trimmed)
+		}
+	}
+	if len(paragraphs) < MinParagraphs {
+		paragraphs = append([]string(nil), defaults.FallbackParagraphs...)
+	}
+	return ValidatedDraft{
+		Subject:    subject,
+		Paragraphs: paragraphs,
+	}
+}
+
+// BuildDeterministicFallbackDraft returns a guaranteed guardrail-safe brand thank-you draft using compiled defaults.
+func BuildDeterministicFallbackDraft(visitorName string) ValidatedDraft {
+	return BuildDeterministicFallbackDraftWithTemplate(visitorName, DefaultThankYouTemplateConfig())
 }
 
 // BuildFallbackThankYou is an alias for BuildDeterministicFallbackDraft.
