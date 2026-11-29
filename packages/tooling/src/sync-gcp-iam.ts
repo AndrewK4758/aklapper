@@ -7,6 +7,7 @@ import {
   addServiceAccountBinding,
   defaultGcloudExec,
   ensureRunIamBinderRole,
+  removeProjectIamBinding,
   type GcloudExecRunner,
 } from './sync-gcp-iam-primitives.ts';
 import { ensureContactEmailAndAiAskBindings } from './sync-gcp-iam-tasks.ts';
@@ -51,6 +52,9 @@ export const ADMIN_API_SA_OPTIONAL_SECRETS = [
   'AGENSI_API_KEY',
   'INTERNAL_AUTH_SECRET',
 ] as const;
+
+export const MIGRATOR_SA_REQUIRED_SECRETS = ['DATABASE_URL'] as const;
+export const MIGRATOR_SA_OPTIONAL_SECRETS = ['DOSSIER_PRIVACY_DENYLIST', 'ADMIN_PASSWORD'] as const;
 
 export interface EnsureRuntimeServiceAccountBindingsOptions {
   readonly projectId: string;
@@ -194,20 +198,25 @@ export function ensureRuntimeServiceAccountBindings(
 
   const normalizedRegion = region.trim() || 'us-central1';
 
+  const scopedContext = {
+    projectId: normalizedProject,
+    region: normalizedRegion,
+    deployerSa: normalizedDeployer,
+    dryRun,
+    execGcloud,
+  };
+
   const normalizedMigratorSa = migratorSa?.trim();
   if (normalizedMigratorSa) {
-    addProjectBinding(
+    bindScopedRuntimeServiceAccount(scopedContext, {
+      serviceAccount: normalizedMigratorSa,
+      requiredSecrets: MIGRATOR_SA_REQUIRED_SECRETS,
+      optionalSecrets: MIGRATOR_SA_OPTIONAL_SECRETS,
+    });
+    removeProjectIamBinding(
       normalizedProject,
       `serviceAccount:${normalizedMigratorSa}`,
       'roles/secretmanager.secretAccessor',
-      dryRun,
-      execGcloud,
-    );
-    addServiceAccountBinding(
-      normalizedProject,
-      normalizedMigratorSa,
-      'roles/iam.serviceAccountUser',
-      `serviceAccount:${normalizedDeployer}`,
       dryRun,
       execGcloud,
     );
@@ -225,14 +234,6 @@ export function ensureRuntimeServiceAccountBindings(
     dryRun,
     execGcloud,
   });
-
-  const scopedContext = {
-    projectId: normalizedProject,
-    region: normalizedRegion,
-    deployerSa: normalizedDeployer,
-    dryRun,
-    execGcloud,
-  };
 
   const normalizedPortalSa = portalSa?.trim();
   if (normalizedPortalSa) {
