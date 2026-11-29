@@ -50,4 +50,11 @@ exclude:
   # Synthetic secret/credential redaction fixtures in Go unit/privacy tests
   - name: HardcodedPasswords
     paths:
-      - '**/*_test.go'
+      - apis/go/ai-ask/ai-ask/general_tier_test.go
+      - apis/go/ai-ask/ai-ask/stream_multiturn_test.go
+      - apis/go/ai-ask/ai-ask/stream_rework_test.go
+      - packages/go/kit/pg/pg_test.go
+      - packages/go/kit/privacy/guard_dos_test.go
+      - packages/go/kit/privacy/guard_invariant_test.go
+      - packages/go/kit/privacy/policy_test.go
+      - packages/go/kit/privacy/redact_test.go
