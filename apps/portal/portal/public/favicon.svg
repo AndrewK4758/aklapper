@@ -8,10 +8,10 @@
         transform: translateX(0);
       }
       25% {
-        transform: translateX(5.5px);
+        transform: translateX(6px);
       }
       75% {
-        transform: translateX(-5.5px);
+        transform: translateX(-6px);
       }
     }
     @media (prefers-reduced-motion: reduce) {

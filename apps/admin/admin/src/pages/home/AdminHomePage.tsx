@@ -4,7 +4,7 @@ import type {
   Osc7501State,
 } from '@aklapper/core';
 import { Button, Drawer, Meter, OscStatusBadge, Separator, Toolbar, TuiWindow } from '@aklapper/ui';
-import { type FormEvent, useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
 import { Link } from 'react-router';
 
 import { type TotpEnrollResponse, TotpEnrollmentSection } from './TotpEnrollmentSection';
@@ -69,7 +69,8 @@ export function AdminHomePage({ data, onRegisterPasskey }: AdminHomePageProps) {
         body: JSON.stringify({}),
       });
       if (!response.ok) {
-        throw new Error(await readErrorMessage(response, 'Failed to enroll TOTP 2FA.'));
+        setSecurityError(await readErrorMessage(response, 'Failed to enroll TOTP 2FA.'));
+        return;
       }
       const payload = (await response.json()) as TotpEnrollResponse;
       setEnrollment(payload);
@@ -84,7 +85,7 @@ export function AdminHomePage({ data, onRegisterPasskey }: AdminHomePageProps) {
     }
   }
 
-  async function handleVerifyTotp(event: FormEvent<HTMLFormElement>) {
+  async function handleVerifyTotp(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setSecurityBusy(true);
     setSecurityError(null);
@@ -96,7 +97,8 @@ export function AdminHomePage({ data, onRegisterPasskey }: AdminHomePageProps) {
         body: JSON.stringify({ code: verifyCode.trim() }),
       });
       if (!response.ok) {
-        throw new Error(await readErrorMessage(response, 'Invalid TOTP verification code.'));
+        setSecurityError(await readErrorMessage(response, 'Invalid TOTP verification code.'));
+        return;
       }
       setTotpEnabled(true);
       setEnrollment(null);
@@ -120,7 +122,8 @@ export function AdminHomePage({ data, onRegisterPasskey }: AdminHomePageProps) {
         body: JSON.stringify({}),
       });
       if (!response.ok) {
-        throw new Error(await readErrorMessage(response, 'Failed to disable TOTP 2FA.'));
+        setSecurityError(await readErrorMessage(response, 'Failed to disable TOTP 2FA.'));
+        return;
       }
       setTotpEnabled(false);
       setEnrollment(null);

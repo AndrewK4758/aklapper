@@ -15,7 +15,7 @@ import {
   OscStatusBadge,
   TuiWindow,
 } from '@aklapper/ui';
-import { type FormEvent, useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
 
 import { CadenceComposerSection, CUSTOM_PRESET_VALUE } from './CadenceComposerSection';
 import { CadenceGoldenStrip } from './CadenceGoldenStrip';
@@ -229,7 +229,7 @@ export function PortalCadencePage({
     setPromptText(run.prompt);
   };
 
-  const handleRunSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleRunSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = promptText.trim();
     if (trimmed.length < 4 || isPipelineBusy || !onRunBuild) return;
@@ -265,7 +265,7 @@ export function PortalCadencePage({
     onReset?.();
   };
 
-  const handleRevisionSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleRevisionSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const note = revisionNote.trim();
     if (!note || isPipelineBusy || !onRunBuild) return;

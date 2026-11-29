@@ -7,7 +7,7 @@ import type {
   QuotaStatus,
 } from '@aklapper/core';
 import { ActionFeedbackBanner, Separator, Tabs, TuiWindow, useHydrated } from '@aklapper/ui';
-import { type FormEvent, type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, type SubmitEvent, useEffect, useState, useSyncExternalStore } from 'react';
 
 import { AskJdPanel, AskQaPanel } from './AskPanels';
 import { AskHeaderBadge, AskQuotaMeter } from './AskResultCard';
@@ -281,7 +281,7 @@ export function PortalAskPage({
     onSubmitAsk({ mode, text, attemptId });
   };
 
-  const handleQaSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleQaSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = questionText.trim();
     if (trimmed.length < 4 || trimmed.length > 800 || isBusy) return;
@@ -292,7 +292,7 @@ export function PortalAskPage({
     }
   };
 
-  const handleJdSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleJdSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = jdText.trim();
     if (trimmed.length < 20 || trimmed.length > 8000 || isBusy) return;

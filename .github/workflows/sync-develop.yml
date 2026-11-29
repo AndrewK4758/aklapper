@@ -2,7 +2,7 @@ name: Sync main into develop
 
 # Keep `develop` up to date with `main` after release merges so the next
 # `develop` -> `main` PR opens already up to date with `strict: true` branch
-# protection (avoiding duplicate cancelled CI runs).
+# protection (avoiding duplicate canceled CI runs).
 # Note: GitHub natively skips `push` workflows on `[skip ci]` commits; use
 # `workflow_dispatch` on `main` if you ever merge to `main` with `[skip ci]`.
 on:

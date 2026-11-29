@@ -1,5 +1,6 @@
 import type { TerminalProfileData } from '@aklapper/core';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -610,7 +611,7 @@ describe('TerminalWorkspace in-pane TUI navigation', () => {
 
   it('does not special-case /changes-in-progress in the default canHandleInPaneRoute predicate', () => {
     const navigate = vi.fn<(to: string) => void>();
-    const renderPaneView = vi.fn<(ctx: TerminalPaneViewContext) => React.ReactNode>(
+    const renderPaneView = vi.fn<(ctx: TerminalPaneViewContext) => ReactNode>(
       (ctx: TerminalPaneViewContext) => (
         <TuiWindow title={`Pane ${ctx.viewId}`} onClose={ctx.exitTui}>
           <div>Rendered in pane: {ctx.viewId}</div>

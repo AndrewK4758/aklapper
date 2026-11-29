@@ -1,0 +1,142 @@
+# JetBrains Qodana configuration — TypeScript / React / Fastify / CSS / Infra
+# Run locally: qodana scan --config qodana.yaml
+# For Go services (apis/go/**, packages/go/**), run: qodana scan --config qodana-go.yaml
+version: '1.0'
+
+linter: jetbrains/qodana-js:latest
+
+# Recommended comprehensive profile + maximum Qodana security, license, and clone checks
+profile:
+  name: qodana.recommended
+
+bootstrap: pnpm install --frozen-lockfile
+
+include:
+  - name: CheckDependencyLicenses
+  - name: VulnerableLibrariesGlobal
+  - name: VulnerableLibrariesLocal
+  - name: DuplicatedCode
+  - name: QodanaSanity
+
+exclude:
+  # ---------------------------------------------------------------------------
+  # 1. Generated, build, cache, lockfile, vendor, and Go-owned paths
+  # ---------------------------------------------------------------------------
+  - name: All
+    paths:
+      - node_modules
+      - dist
+      - build
+      - coverage
+      - reports
+      - .nx
+      - .react-router
+      - packages/node/runtime/src/grpc/gen
+      - packages/shared/ui/src/styles/fonts
+      - pnpm-lock.yaml
+      - go.work.sum
+      # Go codebase is analyzed by qodana-go.yaml
+      - apis/go
+      - packages/go
+
+  # ---------------------------------------------------------------------------
+  # 2. Verified WebStorm / Qodana parser & schema false positives
+  # ---------------------------------------------------------------------------
+  # CSS Modules inside `@layer` are not resolved by IntelliJ's CSS unused-symbol analyzer
+  - name: CssUnusedSymbol
+  # Design-token font stacks (`var(--sf-font-*)`) already declare generic fallbacks in :root
+  - name: CssNoGenericFontName
+  # Valid CSS `:is(...)` + descendant combinator across newlines
+  - name: CssMissingComma
+  # Drizzle raw `.sql` migrations have no live introspected PG data source in static analysis
+  - name: SqlResolveInspection
+  # Drizzle `sql` tagged templates & Postgres system columns (`xmax`, `btrim`) trigger SQL-injection parse noise
+  - name: Annotator
+    paths:
+      - packages/node/db/src
+      - packages/node/db/tests
+  # Fastify thenable `reply.hijack()` / `reply.header()` and `Promise.all([...])` array items
+  - name: ES6MissingAwait
+    paths:
+      - packages/node/runtime
+  # Control-flow false positives where variables are read in `catch` blocks across `await`
+  - name: JSUnusedAssignment
+    paths:
+      - apps/admin/admin/src/app/routes/ops.tsx
+      - packages/node/db/src/provision-role-common.ts
+  # Bundled GitHub Actions schema lags `actions/cache/{restore,save}@v6` and `bufbuild/buf-action@v1`
+  - name: UndefinedParamsPresent
+    paths:
+      - .github/workflows
+  # React Router `<Meta />` renders `<title>` dynamically in root layouts
+  - name: HtmlRequiredTitleElement
+    paths:
+      - apps/admin/admin/src/app/root.tsx
+      - apps/portal/portal/src/app/root.tsx
+  # React Router `<Form action="/inbox">` targets a route, not a static file
+  - name: HtmlUnknownTarget
+    paths:
+      - apps/admin/admin/src/pages/inbox/AdminInboxPage.tsx
+  # Standard sitemap XSD namespace URI is not registered in the offline XML schema catalog
+  - name: XmlHighlighting
+    paths:
+      - apps/portal/portal/public/sitemap.xml
+
+  # ---------------------------------------------------------------------------
+  # 3. Path-scoped noise reductions (keep checks active on production code)
+  # ---------------------------------------------------------------------------
+  # Protocol-prefix parsing (`http://` checks) and test fixtures
+  - name: HttpUrlsUsage
+    paths:
+      - '**/*.spec.ts'
+      - '**/*.spec.tsx'
+      - '**/tests/**'
+      - apps/portal/portal-e2e
+      - apps/admin/admin-e2e
+      - .github/workflows/cd-gcp.yml
+      - packages/node/runtime/src/site-server.ts
+      - packages/shared/core/src/cadence-html-policies.ts
+  # Intentional log + domain-wrap + rethrow boundaries & E2E teardown (kept ON for UI pages)
+  - name: ExceptionCaughtLocallyJS
+    paths:
+      - packages/node/runtime/src
+      - apps/portal/portal-e2e/src/ask-harness.ts
+  # React Router route-module convention exports & workspace package public API barrels
+  - name: JSUnusedGlobalSymbols
+    paths:
+      - apps/admin/admin/src/app/root.tsx
+      - apps/admin/admin/src/app/routes
+      - apps/portal/portal/src/app/root.tsx
+      - apps/portal/portal/src/app/routes
+      - packages/node/db/src
+      - packages/shared/core/src
+  # Keep duplicate-code detection strict on production code; ignore repetitive test fixtures
+  - name: DuplicatedCode
+    paths:
+      - '**/*.spec.ts'
+      - '**/*.spec.tsx'
+      - '**/tests/**'
+      - apps/portal/portal-e2e
+      - apps/admin/admin-e2e
+  # Keep spelling/grammar checks focused on docs & production code rather than test assertions
+  - name: SpellCheckingInspection
+    paths:
+      - '**/*.spec.ts'
+      - '**/*.spec.tsx'
+      - '**/tests/**'
+      - apps/portal/portal-e2e
+      - apps/admin/admin-e2e
+  - name: GrazieInspection
+    paths:
+      - '**/*.spec.ts'
+      - '**/*.spec.tsx'
+      - '**/tests/**'
+      - apps/portal/portal-e2e
+      - apps/admin/admin-e2e
+  - name: GrazieStyle
+    paths:
+      - '**/*.spec.ts'
+      - '**/*.spec.tsx'
+      - '**/tests/**'
+      - apps/portal/portal-e2e
+      - apps/admin/admin-e2e

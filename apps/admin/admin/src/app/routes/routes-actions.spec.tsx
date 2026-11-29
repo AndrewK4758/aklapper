@@ -1203,8 +1203,7 @@ describe('Admin mutation actions & classified HTTP status semantics', () => {
     );
     let authRejected: unknown = null;
     try {
-      const res = await cmsAction(unauthCall.args as never);
-      authRejected = res;
+      authRejected = await cmsAction(unauthCall.args as never);
     } catch (error) {
       authRejected = error;
     }

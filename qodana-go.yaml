@@ -1,0 +1,50 @@
+# JetBrains Qodana configuration — Go 1.27 services & shared kit
+# Run locally: qodana scan --config qodana-go.yaml
+version: '1.0'
+
+linter: jetbrains/qodana-go:latest
+
+profile:
+  name: qodana.recommended
+
+bootstrap: go work sync
+
+include:
+  - name: CheckDependencyLicenses
+  - name: VulnerableLibrariesGlobal
+  - name: VulnerableLibrariesLocal
+  - name: DuplicatedCode
+  - name: QodanaSanity
+
+exclude:
+  # Generated protobuf stubs, checksums, and non-Go workspace directories
+  - name: All
+    paths:
+      - packages/go/kit/gen
+      - '**/go.sum'
+      - go.work.sum
+      - node_modules
+      - dist
+      - coverage
+      - reports
+      - .nx
+      - apps
+      - packages/shared
+      - packages/node
+      - packages/tooling
+      - infra
+
+  # Keep duplicate-code & spellcheck clean on production Go code
+  - name: DuplicatedCode
+    paths:
+      - '**/*_test.go'
+      - '**/testdata/**'
+  - name: SpellCheckingInspection
+    paths:
+      - '**/*_test.go'
+      - '**/testdata/**'
+      - packages/go/kit/analytics/bot_patterns.go
+  - name: HttpUrlsUsage
+    paths:
+      - '**/*_test.go'
+      - '**/testdata/**'

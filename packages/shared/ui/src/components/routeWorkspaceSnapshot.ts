@@ -128,7 +128,7 @@ function validatePaneNode(
     }
 
     seenLeafIds.add(id);
-    const leaf: TerminalLeafPane = {
+    return {
       type: 'leaf',
       id,
       ttyNumber,
@@ -136,8 +136,7 @@ function validatePaneNode(
       ...(kind !== undefined ? { kind } : {}),
       ...(sanitizedStack !== undefined ? { tuiStack: sanitizedStack } : {}),
       ...(pinned !== undefined ? { pinned } : {}),
-    };
-    return leaf;
+    } satisfies TerminalLeafPane;
   }
 
   if (value['type'] === 'split') {

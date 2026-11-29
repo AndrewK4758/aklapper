@@ -163,7 +163,7 @@ export async function provisionAppRole<TRole extends string>(
       'SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1) AS existed',
       [config.roleName],
     );
-    const existed = existing.rows[0]?.existed === true;
+    const existed = Boolean(existing.rows[0]?.existed);
 
     await client.query(`SELECT set_config('${config.gucSettingName}', $1, true)`, [password]);
     await client.query(provisionSql);

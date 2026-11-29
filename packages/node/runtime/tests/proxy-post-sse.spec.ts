@@ -179,10 +179,9 @@ describe('@aklapper/node-runtime proxyPostSse, RFC 9113 hygiene & APP_ENV parity
       correlationId: 'corr-net',
       logger,
       fetchImpl: async () => {
-        const err = Object.assign(new Error('fetch failed'), {
+        throw Object.assign(new Error('fetch failed'), {
           cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }),
         });
-        throw err;
       },
     });
     expect(netRes.status).toBe(502);

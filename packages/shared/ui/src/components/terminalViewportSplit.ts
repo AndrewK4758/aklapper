@@ -93,11 +93,11 @@ export function resolveViewportLayoutMode(): ViewportLayoutMode {
     return 'desktop';
   }
   const landscapeQuery = window.matchMedia(MOBILE_LANDSCAPE_MEDIA_QUERY);
-  if (landscapeQuery?.matches === true) {
+  if (landscapeQuery?.matches) {
     return 'mobile-landscape';
   }
   const portraitQuery = window.matchMedia(MOBILE_PORTRAIT_MEDIA_QUERY);
-  if (portraitQuery?.matches === true) {
+  if (portraitQuery?.matches) {
     return 'mobile-portrait';
   }
   return 'desktop';

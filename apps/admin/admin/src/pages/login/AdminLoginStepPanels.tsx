@@ -1,5 +1,5 @@
 import { Button, Field } from '@aklapper/ui';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 
 import styles from './AdminLoginPage.module.css';
 
@@ -7,7 +7,7 @@ export interface TotpChallengePanelProps {
   totpCode: string;
   busy: boolean;
   onTotpCodeChange: (value: string) => void;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
   onBack: () => void;
 }
 

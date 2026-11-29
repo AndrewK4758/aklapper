@@ -116,8 +116,7 @@ describe.runIf(existsSync(DIST_SERVER_ENTRY))(
         host: '127.0.0.1',
         port: 0,
       });
-      const address = await portalServer.start();
-      baseUrl = address;
+      baseUrl = await portalServer.start();
       closeServer = () => portalServer.app.close();
     });
 

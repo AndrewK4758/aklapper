@@ -1,6 +1,6 @@
 import type { CadenceRunResult } from '@aklapper/core';
 import { Button, StatusPill, type StatusPillTone } from '@aklapper/ui';
-import { type FormEvent, useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
 
 import styles from './PortalCadencePage.module.css';
 
@@ -64,7 +64,7 @@ export function CadenceSpecGatePane({
       ]
     : [];
 
-  const handleReviseSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleReviseSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = specFeedback.trim();
     if (trimmed.length < 3 || !onReviseSpec || isSubmitting || isStreaming) return;

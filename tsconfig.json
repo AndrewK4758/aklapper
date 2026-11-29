@@ -20,9 +20,6 @@
       "path": "./packages/tooling"
     },
     {
-      "path": "./packages/legacy/games-engine"
-    },
-    {
       "path": "./apps/portal/portal-e2e"
     },
     {

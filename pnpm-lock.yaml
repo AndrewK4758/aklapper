@@ -326,12 +326,6 @@ importers:
         specifier: ^1.65.1
         version: 1.65.1
 
-  packages/legacy/games-engine:
-    dependencies:
-      tslib:
-        specifier: ^2.9.1
-        version: 2.9.1
-
   packages/node/db:
     dependencies:
       '@aklapper/core':
