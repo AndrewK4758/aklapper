@@ -987,6 +987,328 @@ func (*StreamContactAttachmentResponse_Metadata) isStreamContactAttachmentRespon
 
 func (*StreamContactAttachmentResponse_Data) isStreamContactAttachmentResponse_Chunk() {}
 
+type StreamInboxEventsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cursor        *string                `protobuf:"bytes,1,opt,name=cursor,proto3,oneof" json:"cursor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StreamInboxEventsRequest) Reset() {
+	*x = StreamInboxEventsRequest{}
+	mi := &file_admin_v1_inbox_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamInboxEventsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamInboxEventsRequest) ProtoMessage() {}
+
+func (x *StreamInboxEventsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_inbox_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamInboxEventsRequest.ProtoReflect.Descriptor instead.
+func (*StreamInboxEventsRequest) Descriptor() ([]byte, []int) {
+	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *StreamInboxEventsRequest) GetCursor() string {
+	if x != nil && x.Cursor != nil {
+		return *x.Cursor
+	}
+	return ""
+}
+
+type InboxStreamConnected struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cursor        string                 `protobuf:"bytes,1,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	ServerTime    string                 `protobuf:"bytes,2,opt,name=server_time,json=serverTime,proto3" json:"server_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InboxStreamConnected) Reset() {
+	*x = InboxStreamConnected{}
+	mi := &file_admin_v1_inbox_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InboxStreamConnected) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InboxStreamConnected) ProtoMessage() {}
+
+func (x *InboxStreamConnected) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_inbox_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InboxStreamConnected.ProtoReflect.Descriptor instead.
+func (*InboxStreamConnected) Descriptor() ([]byte, []int) {
+	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *InboxStreamConnected) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
+}
+
+func (x *InboxStreamConnected) GetServerTime() string {
+	if x != nil {
+		return x.ServerTime
+	}
+	return ""
+}
+
+type InboxEmailDeliveryUpdated struct {
+	state         protoimpl.MessageState       `protogen:"open.v1"`
+	SubmissionId  string                       `protobuf:"bytes,1,opt,name=submission_id,json=submissionId,proto3" json:"submission_id,omitempty"`
+	EmailDelivery *ContactEmailDeliverySummary `protobuf:"bytes,2,opt,name=email_delivery,json=emailDelivery,proto3" json:"email_delivery,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InboxEmailDeliveryUpdated) Reset() {
+	*x = InboxEmailDeliveryUpdated{}
+	mi := &file_admin_v1_inbox_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InboxEmailDeliveryUpdated) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InboxEmailDeliveryUpdated) ProtoMessage() {}
+
+func (x *InboxEmailDeliveryUpdated) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_inbox_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InboxEmailDeliveryUpdated.ProtoReflect.Descriptor instead.
+func (*InboxEmailDeliveryUpdated) Descriptor() ([]byte, []int) {
+	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *InboxEmailDeliveryUpdated) GetSubmissionId() string {
+	if x != nil {
+		return x.SubmissionId
+	}
+	return ""
+}
+
+func (x *InboxEmailDeliveryUpdated) GetEmailDelivery() *ContactEmailDeliverySummary {
+	if x != nil {
+		return x.EmailDelivery
+	}
+	return nil
+}
+
+type InboxStreamRotate struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cursor        string                 `protobuf:"bytes,1,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InboxStreamRotate) Reset() {
+	*x = InboxStreamRotate{}
+	mi := &file_admin_v1_inbox_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InboxStreamRotate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InboxStreamRotate) ProtoMessage() {}
+
+func (x *InboxStreamRotate) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_inbox_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InboxStreamRotate.ProtoReflect.Descriptor instead.
+func (*InboxStreamRotate) Descriptor() ([]byte, []int) {
+	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *InboxStreamRotate) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
+}
+
+func (x *InboxStreamRotate) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type StreamInboxEventsResponse struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Cursor string                 `protobuf:"bytes,1,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	// Types that are valid to be assigned to Event:
+	//
+	//	*StreamInboxEventsResponse_Connected
+	//	*StreamInboxEventsResponse_SubmissionCreated
+	//	*StreamInboxEventsResponse_EmailDeliveryUpdated
+	//	*StreamInboxEventsResponse_Rotate
+	Event         isStreamInboxEventsResponse_Event `protobuf_oneof:"event"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StreamInboxEventsResponse) Reset() {
+	*x = StreamInboxEventsResponse{}
+	mi := &file_admin_v1_inbox_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamInboxEventsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamInboxEventsResponse) ProtoMessage() {}
+
+func (x *StreamInboxEventsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_inbox_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamInboxEventsResponse.ProtoReflect.Descriptor instead.
+func (*StreamInboxEventsResponse) Descriptor() ([]byte, []int) {
+	return file_admin_v1_inbox_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *StreamInboxEventsResponse) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
+}
+
+func (x *StreamInboxEventsResponse) GetEvent() isStreamInboxEventsResponse_Event {
+	if x != nil {
+		return x.Event
+	}
+	return nil
+}
+
+func (x *StreamInboxEventsResponse) GetConnected() *InboxStreamConnected {
+	if x != nil {
+		if x, ok := x.Event.(*StreamInboxEventsResponse_Connected); ok {
+			return x.Connected
+		}
+	}
+	return nil
+}
+
+func (x *StreamInboxEventsResponse) GetSubmissionCreated() *AdminInboxItem {
+	if x != nil {
+		if x, ok := x.Event.(*StreamInboxEventsResponse_SubmissionCreated); ok {
+			return x.SubmissionCreated
+		}
+	}
+	return nil
+}
+
+func (x *StreamInboxEventsResponse) GetEmailDeliveryUpdated() *InboxEmailDeliveryUpdated {
+	if x != nil {
+		if x, ok := x.Event.(*StreamInboxEventsResponse_EmailDeliveryUpdated); ok {
+			return x.EmailDeliveryUpdated
+		}
+	}
+	return nil
+}
+
+func (x *StreamInboxEventsResponse) GetRotate() *InboxStreamRotate {
+	if x != nil {
+		if x, ok := x.Event.(*StreamInboxEventsResponse_Rotate); ok {
+			return x.Rotate
+		}
+	}
+	return nil
+}
+
+type isStreamInboxEventsResponse_Event interface {
+	isStreamInboxEventsResponse_Event()
+}
+
+type StreamInboxEventsResponse_Connected struct {
+	Connected *InboxStreamConnected `protobuf:"bytes,2,opt,name=connected,proto3,oneof"`
+}
+
+type StreamInboxEventsResponse_SubmissionCreated struct {
+	SubmissionCreated *AdminInboxItem `protobuf:"bytes,3,opt,name=submission_created,json=submissionCreated,proto3,oneof"`
+}
+
+type StreamInboxEventsResponse_EmailDeliveryUpdated struct {
+	EmailDeliveryUpdated *InboxEmailDeliveryUpdated `protobuf:"bytes,4,opt,name=email_delivery_updated,json=emailDeliveryUpdated,proto3,oneof"`
+}
+
+type StreamInboxEventsResponse_Rotate struct {
+	Rotate *InboxStreamRotate `protobuf:"bytes,5,opt,name=rotate,proto3,oneof"`
+}
+
+func (*StreamInboxEventsResponse_Connected) isStreamInboxEventsResponse_Event() {}
+
+func (*StreamInboxEventsResponse_SubmissionCreated) isStreamInboxEventsResponse_Event() {}
+
+func (*StreamInboxEventsResponse_EmailDeliveryUpdated) isStreamInboxEventsResponse_Event() {}
+
+func (*StreamInboxEventsResponse_Rotate) isStreamInboxEventsResponse_Event() {}
+
 var File_admin_v1_inbox_proto protoreflect.FileDescriptor
 
 const file_admin_v1_inbox_proto_rawDesc = "" +
@@ -1114,12 +1436,33 @@ const file_admin_v1_inbox_proto_rawDesc = "" +
 	"\x1fStreamContactAttachmentResponse\x12A\n" +
 	"\bmetadata\x18\x01 \x01(\v2#.admin.v1.ContactAttachmentMetadataH\x00R\bmetadata\x12\x14\n" +
 	"\x04data\x18\x02 \x01(\fH\x00R\x04dataB\a\n" +
-	"\x05chunk2\xd5\x03\n" +
+	"\x05chunk\"B\n" +
+	"\x18StreamInboxEventsRequest\x12\x1b\n" +
+	"\x06cursor\x18\x01 \x01(\tH\x00R\x06cursor\x88\x01\x01B\t\n" +
+	"\a_cursor\"O\n" +
+	"\x14InboxStreamConnected\x12\x16\n" +
+	"\x06cursor\x18\x01 \x01(\tR\x06cursor\x12\x1f\n" +
+	"\vserver_time\x18\x02 \x01(\tR\n" +
+	"serverTime\"\x8e\x01\n" +
+	"\x19InboxEmailDeliveryUpdated\x12#\n" +
+	"\rsubmission_id\x18\x01 \x01(\tR\fsubmissionId\x12L\n" +
+	"\x0eemail_delivery\x18\x02 \x01(\v2%.admin.v1.ContactEmailDeliverySummaryR\remailDelivery\"C\n" +
+	"\x11InboxStreamRotate\x12\x16\n" +
+	"\x06cursor\x18\x01 \x01(\tR\x06cursor\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xdb\x02\n" +
+	"\x19StreamInboxEventsResponse\x12\x16\n" +
+	"\x06cursor\x18\x01 \x01(\tR\x06cursor\x12>\n" +
+	"\tconnected\x18\x02 \x01(\v2\x1e.admin.v1.InboxStreamConnectedH\x00R\tconnected\x12I\n" +
+	"\x12submission_created\x18\x03 \x01(\v2\x18.admin.v1.AdminInboxItemH\x00R\x11submissionCreated\x12[\n" +
+	"\x16email_delivery_updated\x18\x04 \x01(\v2#.admin.v1.InboxEmailDeliveryUpdatedH\x00R\x14emailDeliveryUpdated\x125\n" +
+	"\x06rotate\x18\x05 \x01(\v2\x1b.admin.v1.InboxStreamRotateH\x00R\x06rotateB\a\n" +
+	"\x05event2\xb5\x04\n" +
 	"\x11AdminInboxService\x12k\n" +
 	"\x16ListContactSubmissions\x12'.admin.v1.ListContactSubmissionsRequest\x1a(.admin.v1.ListContactSubmissionsResponse\x12n\n" +
 	"\x17DeleteContactSubmission\x12(.admin.v1.DeleteContactSubmissionRequest\x1a).admin.v1.DeleteContactSubmissionResponse\x12q\n" +
 	"\x18DeleteContactSubmissions\x12).admin.v1.DeleteContactSubmissionsRequest\x1a*.admin.v1.DeleteContactSubmissionsResponse\x12p\n" +
-	"\x17StreamContactAttachment\x12(.admin.v1.StreamContactAttachmentRequest\x1a).admin.v1.StreamContactAttachmentResponse0\x01B\xa1\x01\n" +
+	"\x17StreamContactAttachment\x12(.admin.v1.StreamContactAttachmentRequest\x1a).admin.v1.StreamContactAttachmentResponse0\x01\x12^\n" +
+	"\x11StreamInboxEvents\x12\".admin.v1.StreamInboxEventsRequest\x1a#.admin.v1.StreamInboxEventsResponse0\x01B\xa1\x01\n" +
 	"\fcom.admin.v1B\n" +
 	"InboxProtoP\x01ZDgithub.com/AndrewK4758/aklapper/packages/go/kit/gen/admin/v1;adminv1\xa2\x02\x03AXX\xaa\x02\bAdmin.V1\xca\x02\bAdmin\\V1\xe2\x02\x14Admin\\V1\\GPBMetadata\xea\x02\tAdmin::V1b\x06proto3"
 
@@ -1135,7 +1478,7 @@ func file_admin_v1_inbox_proto_rawDescGZIP() []byte {
 	return file_admin_v1_inbox_proto_rawDescData
 }
 
-var file_admin_v1_inbox_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_admin_v1_inbox_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_admin_v1_inbox_proto_goTypes = []any{
 	(*InboxVisitorContext)(nil),              // 0: admin.v1.InboxVisitorContext
 	(*ContactEmailDeliverySummary)(nil),      // 1: admin.v1.ContactEmailDeliverySummary
@@ -1149,6 +1492,11 @@ var file_admin_v1_inbox_proto_goTypes = []any{
 	(*StreamContactAttachmentRequest)(nil),   // 9: admin.v1.StreamContactAttachmentRequest
 	(*ContactAttachmentMetadata)(nil),        // 10: admin.v1.ContactAttachmentMetadata
 	(*StreamContactAttachmentResponse)(nil),  // 11: admin.v1.StreamContactAttachmentResponse
+	(*StreamInboxEventsRequest)(nil),         // 12: admin.v1.StreamInboxEventsRequest
+	(*InboxStreamConnected)(nil),             // 13: admin.v1.InboxStreamConnected
+	(*InboxEmailDeliveryUpdated)(nil),        // 14: admin.v1.InboxEmailDeliveryUpdated
+	(*InboxStreamRotate)(nil),                // 15: admin.v1.InboxStreamRotate
+	(*StreamInboxEventsResponse)(nil),        // 16: admin.v1.StreamInboxEventsResponse
 }
 var file_admin_v1_inbox_proto_depIdxs = []int32{
 	0,  // 0: admin.v1.AdminInboxItem.visitor_context:type_name -> admin.v1.InboxVisitorContext
@@ -1156,19 +1504,26 @@ var file_admin_v1_inbox_proto_depIdxs = []int32{
 	2,  // 2: admin.v1.ListContactSubmissionsResponse.items:type_name -> admin.v1.AdminInboxItem
 	2,  // 3: admin.v1.ListContactSubmissionsResponse.selected_item:type_name -> admin.v1.AdminInboxItem
 	10, // 4: admin.v1.StreamContactAttachmentResponse.metadata:type_name -> admin.v1.ContactAttachmentMetadata
-	3,  // 5: admin.v1.AdminInboxService.ListContactSubmissions:input_type -> admin.v1.ListContactSubmissionsRequest
-	5,  // 6: admin.v1.AdminInboxService.DeleteContactSubmission:input_type -> admin.v1.DeleteContactSubmissionRequest
-	7,  // 7: admin.v1.AdminInboxService.DeleteContactSubmissions:input_type -> admin.v1.DeleteContactSubmissionsRequest
-	9,  // 8: admin.v1.AdminInboxService.StreamContactAttachment:input_type -> admin.v1.StreamContactAttachmentRequest
-	4,  // 9: admin.v1.AdminInboxService.ListContactSubmissions:output_type -> admin.v1.ListContactSubmissionsResponse
-	6,  // 10: admin.v1.AdminInboxService.DeleteContactSubmission:output_type -> admin.v1.DeleteContactSubmissionResponse
-	8,  // 11: admin.v1.AdminInboxService.DeleteContactSubmissions:output_type -> admin.v1.DeleteContactSubmissionsResponse
-	11, // 12: admin.v1.AdminInboxService.StreamContactAttachment:output_type -> admin.v1.StreamContactAttachmentResponse
-	9,  // [9:13] is the sub-list for method output_type
-	5,  // [5:9] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	1,  // 5: admin.v1.InboxEmailDeliveryUpdated.email_delivery:type_name -> admin.v1.ContactEmailDeliverySummary
+	13, // 6: admin.v1.StreamInboxEventsResponse.connected:type_name -> admin.v1.InboxStreamConnected
+	2,  // 7: admin.v1.StreamInboxEventsResponse.submission_created:type_name -> admin.v1.AdminInboxItem
+	14, // 8: admin.v1.StreamInboxEventsResponse.email_delivery_updated:type_name -> admin.v1.InboxEmailDeliveryUpdated
+	15, // 9: admin.v1.StreamInboxEventsResponse.rotate:type_name -> admin.v1.InboxStreamRotate
+	3,  // 10: admin.v1.AdminInboxService.ListContactSubmissions:input_type -> admin.v1.ListContactSubmissionsRequest
+	5,  // 11: admin.v1.AdminInboxService.DeleteContactSubmission:input_type -> admin.v1.DeleteContactSubmissionRequest
+	7,  // 12: admin.v1.AdminInboxService.DeleteContactSubmissions:input_type -> admin.v1.DeleteContactSubmissionsRequest
+	9,  // 13: admin.v1.AdminInboxService.StreamContactAttachment:input_type -> admin.v1.StreamContactAttachmentRequest
+	12, // 14: admin.v1.AdminInboxService.StreamInboxEvents:input_type -> admin.v1.StreamInboxEventsRequest
+	4,  // 15: admin.v1.AdminInboxService.ListContactSubmissions:output_type -> admin.v1.ListContactSubmissionsResponse
+	6,  // 16: admin.v1.AdminInboxService.DeleteContactSubmission:output_type -> admin.v1.DeleteContactSubmissionResponse
+	8,  // 17: admin.v1.AdminInboxService.DeleteContactSubmissions:output_type -> admin.v1.DeleteContactSubmissionsResponse
+	11, // 18: admin.v1.AdminInboxService.StreamContactAttachment:output_type -> admin.v1.StreamContactAttachmentResponse
+	16, // 19: admin.v1.AdminInboxService.StreamInboxEvents:output_type -> admin.v1.StreamInboxEventsResponse
+	15, // [15:20] is the sub-list for method output_type
+	10, // [10:15] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_admin_v1_inbox_proto_init() }
@@ -1185,13 +1540,20 @@ func file_admin_v1_inbox_proto_init() {
 		(*StreamContactAttachmentResponse_Metadata)(nil),
 		(*StreamContactAttachmentResponse_Data)(nil),
 	}
+	file_admin_v1_inbox_proto_msgTypes[12].OneofWrappers = []any{}
+	file_admin_v1_inbox_proto_msgTypes[16].OneofWrappers = []any{
+		(*StreamInboxEventsResponse_Connected)(nil),
+		(*StreamInboxEventsResponse_SubmissionCreated)(nil),
+		(*StreamInboxEventsResponse_EmailDeliveryUpdated)(nil),
+		(*StreamInboxEventsResponse_Rotate)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_admin_v1_inbox_proto_rawDesc), len(file_admin_v1_inbox_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

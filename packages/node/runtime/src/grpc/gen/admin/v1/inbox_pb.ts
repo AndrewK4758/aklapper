@@ -10,7 +10,7 @@ import { fileDesc, messageDesc, serviceDesc } from '@bufbuild/protobuf/codegenv2
 export const file_admin_v1_inbox: GenFile =
   /*@__PURE__*/
   fileDesc(
-    'ChRhZG1pbi92MS9pbmJveC5wcm90bxIIYWRtaW4udjEi6AYKE0luYm94VmlzaXRvckNvbnRleHQSIQoUYW5hbHl0aWNzX3Nlc3Npb25faWQYASABKAlIAIgBARIdChBndWVzdF9zZXNzaW9uX2lkGAIgASgJSAGIAQESFAoHY291bnRyeRgDIAEoCUgCiAEBEhMKBnJlZ2lvbhgEIAEoCUgDiAEBEhEKBGNpdHkYBSABKAlIBIgBARIUCgdhc25fb3JnGAYgASgJSAWIAQESGgoNcmVmZXJyZXJfaG9zdBgHIAEoCUgGiAEBEh4KEXJlZmVycmVyX2NhdGVnb3J5GAggASgJSAeIAQESGQoMbGFuZGluZ19wYXRoGAkgASgJSAiIAQESFgoJcmVmX3BhcmFtGAogASgJSAmIAQESFwoKdXRtX3NvdXJjZRgLIAEoCUgKiAEBEhkKDHV0bV9jYW1wYWlnbhgMIAEoCUgLiAEBEhgKC2RldmljZV90eXBlGA0gASgJSAyIAQESFAoHb3NfbmFtZRgOIAEoCUgNiAEBEhkKDGJyb3dzZXJfbmFtZRgPIAEoCUgOiAEBEhQKDHZpZXdlZF9wYXRocxgQIAMoCRIXCg9wYW5lX29wZW5fY291bnQYESABKAUSFgoOYXNrX3R1cm5fY291bnQYEiABKAUSJgoZbGF0ZXN0X2Fza19wcm9tcHRfZXhjZXJwdBgTIAEoCUgPiAEBEhcKCnN0YXJ0ZWRfYXQYFCABKAlIEIgBARIZCgxsYXN0X3NlZW5fYXQYFSABKAlIEYgBAUIXChVfYW5hbHl0aWNzX3Nlc3Npb25faWRCEwoRX2d1ZXN0X3Nlc3Npb25faWRCCgoIX2NvdW50cnlCCQoHX3JlZ2lvbkIHCgVfY2l0eUIKCghfYXNuX29yZ0IQCg5fcmVmZXJyZXJfaG9zdEIUChJfcmVmZXJyZXJfY2F0ZWdvcnlCDwoNX2xhbmRpbmdfcGF0aEIMCgpfcmVmX3BhcmFtQg0KC191dG1fc291cmNlQg8KDV91dG1fY2FtcGFpZ25CDgoMX2RldmljZV90eXBlQgoKCF9vc19uYW1lQg8KDV9icm93c2VyX25hbWVCHAoaX2xhdGVzdF9hc2tfcHJvbXB0X2V4Y2VycHRCDQoLX3N0YXJ0ZWRfYXRCDwoNX2xhc3Rfc2Vlbl9hdCL9AQobQ29udGFjdEVtYWlsRGVsaXZlcnlTdW1tYXJ5Eg4KBnN0YXR1cxgBIAEoCRIVCg1kZWxpdmVyeV9tb2RlGAIgASgJEhUKDWF0dGVtcHRfY291bnQYAyABKAUSIAoTcHJvdmlkZXJfbWVzc2FnZV9pZBgEIAEoCUgAiAEBEhwKD2xhc3RfZXJyb3JfY29kZRgFIAEoCUgBiAEBEhQKB3NlbnRfYXQYBiABKAlIAogBARISCgp1cGRhdGVkX2F0GAcgASgJQhYKFF9wcm92aWRlcl9tZXNzYWdlX2lkQhIKEF9sYXN0X2Vycm9yX2NvZGVCCgoIX3NlbnRfYXQi7QMKDkFkbWluSW5ib3hJdGVtEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDQoFZW1haWwYAyABKAkSEgoFcGhvbmUYBCABKAlIAIgBARIPCgdtZXNzYWdlGAUgASgJEhwKD2F0dGFjaG1lbnRfbmFtZRgGIAEoCUgBiAEBEiEKFGF0dGFjaG1lbnRfbWltZV90eXBlGAcgASgJSAKIAQESIgoVYXR0YWNobWVudF9zaXplX2J5dGVzGAggASgFSAOIAQESHgoRYXR0YWNobWVudF9zaGEyNTYYCSABKAlIBIgBARI2Cg92aXNpdG9yX2NvbnRleHQYCiABKAsyHS5hZG1pbi52MS5JbmJveFZpc2l0b3JDb250ZXh0EhIKCmNyZWF0ZWRfYXQYCyABKAkSQgoOZW1haWxfZGVsaXZlcnkYDCABKAsyJS5hZG1pbi52MS5Db250YWN0RW1haWxEZWxpdmVyeVN1bW1hcnlIBYgBAUIICgZfcGhvbmVCEgoQX2F0dGFjaG1lbnRfbmFtZUIXChVfYXR0YWNobWVudF9taW1lX3R5cGVCGAoWX2F0dGFjaG1lbnRfc2l6ZV9ieXRlc0IUChJfYXR0YWNobWVudF9zaGEyNTZCEQoPX2VtYWlsX2RlbGl2ZXJ5InkKHUxpc3RDb250YWN0U3VibWlzc2lvbnNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEgwKBHBhZ2UYAiABKAUSEQoJcGFnZV9zaXplGAMgASgFEhgKC3NlbGVjdGVkX2lkGAQgASgJSACIAQFCDgoMX3NlbGVjdGVkX2lkIukBCh5MaXN0Q29udGFjdFN1Ym1pc3Npb25zUmVzcG9uc2USJwoFaXRlbXMYASADKAsyGC5hZG1pbi52MS5BZG1pbkluYm94SXRlbRITCgt0b3RhbF9jb3VudBgCIAEoBRIMCgRwYWdlGAMgASgFEhEKCXBhZ2Vfc2l6ZRgEIAEoBRINCgVxdWVyeRgFIAEoCRIYCgtzZWxlY3RlZF9pZBgGIAEoCUgAiAEBEi8KDXNlbGVjdGVkX2l0ZW0YByABKAsyGC5hZG1pbi52MS5BZG1pbkluYm94SXRlbUIOCgxfc2VsZWN0ZWRfaWQiLAoeRGVsZXRlQ29udGFjdFN1Ym1pc3Npb25SZXF1ZXN0EgoKAmlkGAEgASgJIjIKH0RlbGV0ZUNvbnRhY3RTdWJtaXNzaW9uUmVzcG9uc2USDwoHZGVsZXRlZBgBIAEoCCIuCh9EZWxldGVDb250YWN0U3VibWlzc2lvbnNSZXF1ZXN0EgsKA2lkcxgBIAMoCSI5CiBEZWxldGVDb250YWN0U3VibWlzc2lvbnNSZXNwb25zZRIVCg1kZWxldGVkX2NvdW50GAEgASgFIjcKHlN0cmVhbUNvbnRhY3RBdHRhY2htZW50UmVxdWVzdBIVCg1zdWJtaXNzaW9uX2lkGAEgASgJInAKGUNvbnRhY3RBdHRhY2htZW50TWV0YWRhdGESCgoCaWQYASABKAkSEAoIZmlsZW5hbWUYAiABKAkSEQoJbWltZV90eXBlGAMgASgJEhIKCnNpemVfYnl0ZXMYBCABKAMSDgoGc2hhMjU2GAUgASgJInMKH1N0cmVhbUNvbnRhY3RBdHRhY2htZW50UmVzcG9uc2USNwoIbWV0YWRhdGEYASABKAsyIy5hZG1pbi52MS5Db250YWN0QXR0YWNobWVudE1ldGFkYXRhSAASDgoEZGF0YRgCIAEoDEgAQgcKBWNodW5rMtUDChFBZG1pbkluYm94U2VydmljZRJrChZMaXN0Q29udGFjdFN1Ym1pc3Npb25zEicuYWRtaW4udjEuTGlzdENvbnRhY3RTdWJtaXNzaW9uc1JlcXVlc3QaKC5hZG1pbi52MS5MaXN0Q29udGFjdFN1Ym1pc3Npb25zUmVzcG9uc2USbgoXRGVsZXRlQ29udGFjdFN1Ym1pc3Npb24SKC5hZG1pbi52MS5EZWxldGVDb250YWN0U3VibWlzc2lvblJlcXVlc3QaKS5hZG1pbi52MS5EZWxldGVDb250YWN0U3VibWlzc2lvblJlc3BvbnNlEnEKGERlbGV0ZUNvbnRhY3RTdWJtaXNzaW9ucxIpLmFkbWluLnYxLkRlbGV0ZUNvbnRhY3RTdWJtaXNzaW9uc1JlcXVlc3QaKi5hZG1pbi52MS5EZWxldGVDb250YWN0U3VibWlzc2lvbnNSZXNwb25zZRJwChdTdHJlYW1Db250YWN0QXR0YWNobWVudBIoLmFkbWluLnYxLlN0cmVhbUNvbnRhY3RBdHRhY2htZW50UmVxdWVzdBopLmFkbWluLnYxLlN0cmVhbUNvbnRhY3RBdHRhY2htZW50UmVzcG9uc2UwAUKhAQoMY29tLmFkbWluLnYxQgpJbmJveFByb3RvUAFaRGdpdGh1Yi5jb20vQW5kcmV3SzQ3NTgvYWtsYXBwZXIvcGFja2FnZXMvZ28va2l0L2dlbi9hZG1pbi92MTthZG1pbnYxogIDQVhYqgIIQWRtaW4uVjHKAghBZG1pblxWMeICFEFkbWluXFYxXEdQQk1ldGFkYXRh6gIJQWRtaW46OlYxYgZwcm90bzM',
+    'ChRhZG1pbi92MS9pbmJveC5wcm90bxIIYWRtaW4udjEi6AYKE0luYm94VmlzaXRvckNvbnRleHQSIQoUYW5hbHl0aWNzX3Nlc3Npb25faWQYASABKAlIAIgBARIdChBndWVzdF9zZXNzaW9uX2lkGAIgASgJSAGIAQESFAoHY291bnRyeRgDIAEoCUgCiAEBEhMKBnJlZ2lvbhgEIAEoCUgDiAEBEhEKBGNpdHkYBSABKAlIBIgBARIUCgdhc25fb3JnGAYgASgJSAWIAQESGgoNcmVmZXJyZXJfaG9zdBgHIAEoCUgGiAEBEh4KEXJlZmVycmVyX2NhdGVnb3J5GAggASgJSAeIAQESGQoMbGFuZGluZ19wYXRoGAkgASgJSAiIAQESFgoJcmVmX3BhcmFtGAogASgJSAmIAQESFwoKdXRtX3NvdXJjZRgLIAEoCUgKiAEBEhkKDHV0bV9jYW1wYWlnbhgMIAEoCUgLiAEBEhgKC2RldmljZV90eXBlGA0gASgJSAyIAQESFAoHb3NfbmFtZRgOIAEoCUgNiAEBEhkKDGJyb3dzZXJfbmFtZRgPIAEoCUgOiAEBEhQKDHZpZXdlZF9wYXRocxgQIAMoCRIXCg9wYW5lX29wZW5fY291bnQYESABKAUSFgoOYXNrX3R1cm5fY291bnQYEiABKAUSJgoZbGF0ZXN0X2Fza19wcm9tcHRfZXhjZXJwdBgTIAEoCUgPiAEBEhcKCnN0YXJ0ZWRfYXQYFCABKAlIEIgBARIZCgxsYXN0X3NlZW5fYXQYFSABKAlIEYgBAUIXChVfYW5hbHl0aWNzX3Nlc3Npb25faWRCEwoRX2d1ZXN0X3Nlc3Npb25faWRCCgoIX2NvdW50cnlCCQoHX3JlZ2lvbkIHCgVfY2l0eUIKCghfYXNuX29yZ0IQCg5fcmVmZXJyZXJfaG9zdEIUChJfcmVmZXJyZXJfY2F0ZWdvcnlCDwoNX2xhbmRpbmdfcGF0aEIMCgpfcmVmX3BhcmFtQg0KC191dG1fc291cmNlQg8KDV91dG1fY2FtcGFpZ25CDgoMX2RldmljZV90eXBlQgoKCF9vc19uYW1lQg8KDV9icm93c2VyX25hbWVCHAoaX2xhdGVzdF9hc2tfcHJvbXB0X2V4Y2VycHRCDQoLX3N0YXJ0ZWRfYXRCDwoNX2xhc3Rfc2Vlbl9hdCL9AQobQ29udGFjdEVtYWlsRGVsaXZlcnlTdW1tYXJ5Eg4KBnN0YXR1cxgBIAEoCRIVCg1kZWxpdmVyeV9tb2RlGAIgASgJEhUKDWF0dGVtcHRfY291bnQYAyABKAUSIAoTcHJvdmlkZXJfbWVzc2FnZV9pZBgEIAEoCUgAiAEBEhwKD2xhc3RfZXJyb3JfY29kZRgFIAEoCUgBiAEBEhQKB3NlbnRfYXQYBiABKAlIAogBARISCgp1cGRhdGVkX2F0GAcgASgJQhYKFF9wcm92aWRlcl9tZXNzYWdlX2lkQhIKEF9sYXN0X2Vycm9yX2NvZGVCCgoIX3NlbnRfYXQi7QMKDkFkbWluSW5ib3hJdGVtEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDQoFZW1haWwYAyABKAkSEgoFcGhvbmUYBCABKAlIAIgBARIPCgdtZXNzYWdlGAUgASgJEhwKD2F0dGFjaG1lbnRfbmFtZRgGIAEoCUgBiAEBEiEKFGF0dGFjaG1lbnRfbWltZV90eXBlGAcgASgJSAKIAQESIgoVYXR0YWNobWVudF9zaXplX2J5dGVzGAggASgFSAOIAQESHgoRYXR0YWNobWVudF9zaGEyNTYYCSABKAlIBIgBARI2Cg92aXNpdG9yX2NvbnRleHQYCiABKAsyHS5hZG1pbi52MS5JbmJveFZpc2l0b3JDb250ZXh0EhIKCmNyZWF0ZWRfYXQYCyABKAkSQgoOZW1haWxfZGVsaXZlcnkYDCABKAsyJS5hZG1pbi52MS5Db250YWN0RW1haWxEZWxpdmVyeVN1bW1hcnlIBYgBAUIICgZfcGhvbmVCEgoQX2F0dGFjaG1lbnRfbmFtZUIXChVfYXR0YWNobWVudF9taW1lX3R5cGVCGAoWX2F0dGFjaG1lbnRfc2l6ZV9ieXRlc0IUChJfYXR0YWNobWVudF9zaGEyNTZCEQoPX2VtYWlsX2RlbGl2ZXJ5InkKHUxpc3RDb250YWN0U3VibWlzc2lvbnNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEgwKBHBhZ2UYAiABKAUSEQoJcGFnZV9zaXplGAMgASgFEhgKC3NlbGVjdGVkX2lkGAQgASgJSACIAQFCDgoMX3NlbGVjdGVkX2lkIukBCh5MaXN0Q29udGFjdFN1Ym1pc3Npb25zUmVzcG9uc2USJwoFaXRlbXMYASADKAsyGC5hZG1pbi52MS5BZG1pbkluYm94SXRlbRITCgt0b3RhbF9jb3VudBgCIAEoBRIMCgRwYWdlGAMgASgFEhEKCXBhZ2Vfc2l6ZRgEIAEoBRINCgVxdWVyeRgFIAEoCRIYCgtzZWxlY3RlZF9pZBgGIAEoCUgAiAEBEi8KDXNlbGVjdGVkX2l0ZW0YByABKAsyGC5hZG1pbi52MS5BZG1pbkluYm94SXRlbUIOCgxfc2VsZWN0ZWRfaWQiLAoeRGVsZXRlQ29udGFjdFN1Ym1pc3Npb25SZXF1ZXN0EgoKAmlkGAEgASgJIjIKH0RlbGV0ZUNvbnRhY3RTdWJtaXNzaW9uUmVzcG9uc2USDwoHZGVsZXRlZBgBIAEoCCIuCh9EZWxldGVDb250YWN0U3VibWlzc2lvbnNSZXF1ZXN0EgsKA2lkcxgBIAMoCSI5CiBEZWxldGVDb250YWN0U3VibWlzc2lvbnNSZXNwb25zZRIVCg1kZWxldGVkX2NvdW50GAEgASgFIjcKHlN0cmVhbUNvbnRhY3RBdHRhY2htZW50UmVxdWVzdBIVCg1zdWJtaXNzaW9uX2lkGAEgASgJInAKGUNvbnRhY3RBdHRhY2htZW50TWV0YWRhdGESCgoCaWQYASABKAkSEAoIZmlsZW5hbWUYAiABKAkSEQoJbWltZV90eXBlGAMgASgJEhIKCnNpemVfYnl0ZXMYBCABKAMSDgoGc2hhMjU2GAUgASgJInMKH1N0cmVhbUNvbnRhY3RBdHRhY2htZW50UmVzcG9uc2USNwoIbWV0YWRhdGEYASABKAsyIy5hZG1pbi52MS5Db250YWN0QXR0YWNobWVudE1ldGFkYXRhSAASDgoEZGF0YRgCIAEoDEgAQgcKBWNodW5rIjoKGFN0cmVhbUluYm94RXZlbnRzUmVxdWVzdBITCgZjdXJzb3IYASABKAlIAIgBAUIJCgdfY3Vyc29yIjsKFEluYm94U3RyZWFtQ29ubmVjdGVkEg4KBmN1cnNvchgBIAEoCRITCgtzZXJ2ZXJfdGltZRgCIAEoCSJxChlJbmJveEVtYWlsRGVsaXZlcnlVcGRhdGVkEhUKDXN1Ym1pc3Npb25faWQYASABKAkSPQoOZW1haWxfZGVsaXZlcnkYAiABKAsyJS5hZG1pbi52MS5Db250YWN0RW1haWxEZWxpdmVyeVN1bW1hcnkiMwoRSW5ib3hTdHJlYW1Sb3RhdGUSDgoGY3Vyc29yGAEgASgJEg4KBnJlYXNvbhgCIAEoCSKXAgoZU3RyZWFtSW5ib3hFdmVudHNSZXNwb25zZRIOCgZjdXJzb3IYASABKAkSMwoJY29ubmVjdGVkGAIgASgLMh4uYWRtaW4udjEuSW5ib3hTdHJlYW1Db25uZWN0ZWRIABI2ChJzdWJtaXNzaW9uX2NyZWF0ZWQYAyABKAsyGC5hZG1pbi52MS5BZG1pbkluYm94SXRlbUgAEkUKFmVtYWlsX2RlbGl2ZXJ5X3VwZGF0ZWQYBCABKAsyIy5hZG1pbi52MS5JbmJveEVtYWlsRGVsaXZlcnlVcGRhdGVkSAASLQoGcm90YXRlGAUgASgLMhsuYWRtaW4udjEuSW5ib3hTdHJlYW1Sb3RhdGVIAEIHCgVldmVudDK1BAoRQWRtaW5JbmJveFNlcnZpY2USawoWTGlzdENvbnRhY3RTdWJtaXNzaW9ucxInLmFkbWluLnYxLkxpc3RDb250YWN0U3VibWlzc2lvbnNSZXF1ZXN0GiguYWRtaW4udjEuTGlzdENvbnRhY3RTdWJtaXNzaW9uc1Jlc3BvbnNlEm4KF0RlbGV0ZUNvbnRhY3RTdWJtaXNzaW9uEiguYWRtaW4udjEuRGVsZXRlQ29udGFjdFN1Ym1pc3Npb25SZXF1ZXN0GikuYWRtaW4udjEuRGVsZXRlQ29udGFjdFN1Ym1pc3Npb25SZXNwb25zZRJxChhEZWxldGVDb250YWN0U3VibWlzc2lvbnMSKS5hZG1pbi52MS5EZWxldGVDb250YWN0U3VibWlzc2lvbnNSZXF1ZXN0GiouYWRtaW4udjEuRGVsZXRlQ29udGFjdFN1Ym1pc3Npb25zUmVzcG9uc2UScAoXU3RyZWFtQ29udGFjdEF0dGFjaG1lbnQSKC5hZG1pbi52MS5TdHJlYW1Db250YWN0QXR0YWNobWVudFJlcXVlc3QaKS5hZG1pbi52MS5TdHJlYW1Db250YWN0QXR0YWNobWVudFJlc3BvbnNlMAESXgoRU3RyZWFtSW5ib3hFdmVudHMSIi5hZG1pbi52MS5TdHJlYW1JbmJveEV2ZW50c1JlcXVlc3QaIy5hZG1pbi52MS5TdHJlYW1JbmJveEV2ZW50c1Jlc3BvbnNlMAFCoQEKDGNvbS5hZG1pbi52MUIKSW5ib3hQcm90b1ABWkRnaXRodWIuY29tL0FuZHJld0s0NzU4L2FrbGFwcGVyL3BhY2thZ2VzL2dvL2tpdC9nZW4vYWRtaW4vdjE7YWRtaW52MaICA0FYWKoCCEFkbWluLlYxygIIQWRtaW5cVjHiAhRBZG1pblxWMVxHUEJNZXRhZGF0YeoCCUFkbWluOjpWMWIGcHJvdG8z',
   );
 
 /** @generated from message admin.v1.InboxVisitorContext */
@@ -346,6 +346,109 @@ export const StreamContactAttachmentResponseSchema: GenMessage<StreamContactAtta
   /*@__PURE__*/
   messageDesc(file_admin_v1_inbox, 11);
 
+/** @generated from message admin.v1.StreamInboxEventsRequest */
+export type StreamInboxEventsRequest = Message<'admin.v1.StreamInboxEventsRequest'> & {
+  /** @generated from field: optional string cursor = 1; */
+  cursor?: string | undefined;
+};
+
+/**
+ * Describes the message admin.v1.StreamInboxEventsRequest. Use
+ * `create(StreamInboxEventsRequestSchema)` to create a new message.
+ */
+export const StreamInboxEventsRequestSchema: GenMessage<StreamInboxEventsRequest> =
+  /*@__PURE__*/
+  messageDesc(file_admin_v1_inbox, 12);
+
+/** @generated from message admin.v1.InboxStreamConnected */
+export type InboxStreamConnected = Message<'admin.v1.InboxStreamConnected'> & {
+  /** @generated from field: string cursor = 1; */
+  cursor: string;
+
+  /** @generated from field: string server_time = 2; */
+  serverTime: string;
+};
+
+/**
+ * Describes the message admin.v1.InboxStreamConnected. Use `create(InboxStreamConnectedSchema)` to
+ * create a new message.
+ */
+export const InboxStreamConnectedSchema: GenMessage<InboxStreamConnected> =
+  /*@__PURE__*/
+  messageDesc(file_admin_v1_inbox, 13);
+
+/** @generated from message admin.v1.InboxEmailDeliveryUpdated */
+export type InboxEmailDeliveryUpdated = Message<'admin.v1.InboxEmailDeliveryUpdated'> & {
+  /** @generated from field: string submission_id = 1; */
+  submissionId: string;
+
+  /** @generated from field: admin.v1.ContactEmailDeliverySummary email_delivery = 2; */
+  emailDelivery?: ContactEmailDeliverySummary | undefined;
+};
+
+/**
+ * Describes the message admin.v1.InboxEmailDeliveryUpdated. Use
+ * `create(InboxEmailDeliveryUpdatedSchema)` to create a new message.
+ */
+export const InboxEmailDeliveryUpdatedSchema: GenMessage<InboxEmailDeliveryUpdated> =
+  /*@__PURE__*/
+  messageDesc(file_admin_v1_inbox, 14);
+
+/** @generated from message admin.v1.InboxStreamRotate */
+export type InboxStreamRotate = Message<'admin.v1.InboxStreamRotate'> & {
+  /** @generated from field: string cursor = 1; */
+  cursor: string;
+
+  /** @generated from field: string reason = 2; */
+  reason: string;
+};
+
+/**
+ * Describes the message admin.v1.InboxStreamRotate. Use `create(InboxStreamRotateSchema)` to create
+ * a new message.
+ */
+export const InboxStreamRotateSchema: GenMessage<InboxStreamRotate> =
+  /*@__PURE__*/
+  messageDesc(file_admin_v1_inbox, 15);
+
+/** @generated from message admin.v1.StreamInboxEventsResponse */
+export type StreamInboxEventsResponse = Message<'admin.v1.StreamInboxEventsResponse'> & {
+  /** @generated from field: string cursor = 1; */
+  cursor: string;
+
+  /** @generated from oneof admin.v1.StreamInboxEventsResponse.event */
+  event:
+    | {
+        /** @generated from field: admin.v1.InboxStreamConnected connected = 2; */
+        value: InboxStreamConnected;
+        case: 'connected';
+      }
+    | {
+        /** @generated from field: admin.v1.AdminInboxItem submission_created = 3; */
+        value: AdminInboxItem;
+        case: 'submissionCreated';
+      }
+    | {
+        /** @generated from field: admin.v1.InboxEmailDeliveryUpdated email_delivery_updated = 4; */
+        value: InboxEmailDeliveryUpdated;
+        case: 'emailDeliveryUpdated';
+      }
+    | {
+        /** @generated from field: admin.v1.InboxStreamRotate rotate = 5; */
+        value: InboxStreamRotate;
+        case: 'rotate';
+      }
+    | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message admin.v1.StreamInboxEventsResponse. Use
+ * `create(StreamInboxEventsResponseSchema)` to create a new message.
+ */
+export const StreamInboxEventsResponseSchema: GenMessage<StreamInboxEventsResponse> =
+  /*@__PURE__*/
+  messageDesc(file_admin_v1_inbox, 16);
+
 /** @generated from service admin.v1.AdminInboxService */
 export const AdminInboxService: GenService<{
   /** @generated from rpc admin.v1.AdminInboxService.ListContactSubmissions */
@@ -371,5 +474,11 @@ export const AdminInboxService: GenService<{
     methodKind: 'server_streaming';
     input: typeof StreamContactAttachmentRequestSchema;
     output: typeof StreamContactAttachmentResponseSchema;
+  };
+  /** @generated from rpc admin.v1.AdminInboxService.StreamInboxEvents */
+  streamInboxEvents: {
+    methodKind: 'server_streaming';
+    input: typeof StreamInboxEventsRequestSchema;
+    output: typeof StreamInboxEventsResponseSchema;
   };
 }> = /*@__PURE__*/ serviceDesc(file_admin_v1_inbox, 0);

@@ -54,6 +54,11 @@ export {
   type StreamedContactAttachment,
 } from './grpc/admin-inbox-client.ts';
 export {
+  mapProtoInboxEventToSseFrame,
+  streamAdminInboxEventsViaGrpc,
+  type MapProtoInboxEventContext,
+} from './grpc/admin-inbox-stream-client.ts';
+export {
   getAdminQdrantStatusViaGrpc,
   listAdminQuotasAndBucketsViaGrpc,
   listAdminSandboxRunsViaGrpc,
@@ -165,6 +170,7 @@ export {
 export {
   bridgeGrpcStreamToSse,
   DEFAULT_GRPC_SSE_HEARTBEAT_MS,
+  encodeSseFrame,
   type GrpcSseBridgeOptions,
   type MappedSseFrame,
 } from './grpc/sse-bridge.ts';

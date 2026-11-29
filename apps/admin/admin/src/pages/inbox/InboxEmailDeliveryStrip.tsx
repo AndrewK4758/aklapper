@@ -16,7 +16,9 @@ interface DeliveryBadgeSpec {
   readonly label: string;
 }
 
-const DELIVERY_BADGE_BY_STATUS: Readonly<Record<ContactEmailDeliveryStatus, DeliveryBadgeSpec>> = {
+export const DELIVERY_BADGE_BY_STATUS: Readonly<
+  Record<ContactEmailDeliveryStatus, DeliveryBadgeSpec>
+> = {
   sent: { state: 'ready', label: 'Sent' },
   fallback_sent: { state: 'ready', label: 'Fallback Sent' },
   pending: { state: 'scaling', label: 'Pending' },

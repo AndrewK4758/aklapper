@@ -95,5 +95,9 @@ export const contactEmailDeliveries = pgTable(
       table.ownerNotifyStatus,
       table.ownerNotifyLeaseExpiresAt,
     ),
+    index('contact_email_deliveries_updated_at_submission_id_idx').on(
+      table.updatedAt,
+      table.submissionId,
+    ),
   ],
 );

@@ -42,6 +42,7 @@ export const ADMIN_ROUTE_PATHS = [
   '/quotas',
   '/ops',
   '/api/analytics/ingest',
+  '/api/inbox/stream',
   '/api/ops/runtime/status',
 ] as const;
 
