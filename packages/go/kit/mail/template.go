@@ -65,7 +65,7 @@ func lockedSignatureLinks() []LinkItem {
 }
 
 func padSigLabel(label string) string {
-	return fmt.Sprintf("%-10s", label+":")
+	return fmt.Sprintf("%-9s ", label+":")
 }
 
 type templateModel struct {

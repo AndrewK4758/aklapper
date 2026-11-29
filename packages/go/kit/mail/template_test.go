@@ -140,4 +140,27 @@ func TestRenderThankYouEmail_LockedSignatureFormattingAndEscaping(t *testing.T) 
 			t.Fatalf("expected escaped HTML entities for signature fields")
 		}
 	})
+
+	t.Run("preserves trailing space in padSigLabel for 9+ character labels", func(t *testing.T) {
+		_, textBody, err := RenderBlocksEmail("Custom Sig", []EmailBlock{{
+			Kind:    BlockSignature,
+			Closing: "Best regards,",
+			Name:    "Andrew Klapper",
+			Links: []LinkItem{
+				{Label: "GitHub", URL: LockedGitHubURL},
+				{Label: "LinkedIn", URL: LockedLinkedInURL},
+				{Label: "Portfolio", URL: "https://andrew-k.us"},
+			},
+		}})
+		if err != nil {
+			t.Fatalf("RenderBlocksEmail failed: %v", err)
+		}
+		want := "Best regards,\n\nAndrew Klapper\n" +
+			"GitHub:   https://github.com/AndrewK4758\n" +
+			"LinkedIn: https://linkedin.com/in/andrew-klapper-a9204b23b/\n" +
+			"Portfolio: https://andrew-k.us"
+		if !strings.Contains(textBody, want) {
+			t.Fatalf("expected preserved separator space for 9+ char label, got:\n%s", textBody)
+		}
+	})
 }
