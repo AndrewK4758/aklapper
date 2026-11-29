@@ -51,19 +51,22 @@ func executeCreateRun(
 		mode = contracts.CadenceModeLLM
 	}
 
-	var cacheRes cacheLookupResult
+	promptHash := computePromptHash(presetSlug, "", mode, strings.TrimSpace(req.Prompt))
 	if mode == contracts.CadenceModeFast && !req.RequireSpecApproval {
-		var cacheErr error
-		cacheRes, cacheErr = resolveCacheLookupAndClone(
+		cacheRes, cacheErr := resolveCacheLookupAndClone(
 			ctx, deps.store, sessionID, unifiedProxyIPHash, presetSlug, mode, strings.TrimSpace(req.Prompt),
 		)
-		if cacheErr == nil && cacheRes.Hit && cacheRes.ClonedRun != nil {
-			quota, _ := deps.store.GetQuotaStatus(ctx, role, sessionID)
-			readyStatus, osc := buildReadyStatus()
-			return pg.SandboxRunToContractResult(cacheRes.ClonedRun, &quota, &readyStatus, osc), true, nil
+		if cacheErr == nil {
+			if cacheRes.PromptHash != "" {
+				promptHash = cacheRes.PromptHash
+			}
+			if cacheRes.Hit && cacheRes.ClonedRun != nil {
+				quota, _ := deps.store.GetQuotaStatus(ctx, role, sessionID)
+				readyStatus, osc := buildReadyStatus()
+				return pg.SandboxRunToContractResult(cacheRes.ClonedRun, &quota, &readyStatus, osc), true, nil
+			}
 		}
 	} else {
-		cacheRes.PromptHash = computePromptHash(presetSlug, "", mode, strings.TrimSpace(req.Prompt))
 		logCadenceSeam("RULE_DIVERGENCE", "cadence.cache.lookup_outcome", "info", map[string]any{
 			"branch":              "bypass_live_or_gated",
 			"presetSlug":          nonEmptyOr(presetSlug, "custom"),
@@ -73,9 +76,9 @@ func executeCreateRun(
 	}
 
 	if req.DeferExecution {
-		return createDeferredRun(ctx, deps, role, sessionID, presetSlug, mode, req, cacheRes.PromptHash, corrID)
+		return createDeferredRun(ctx, deps, role, sessionID, presetSlug, mode, req, promptHash, corrID)
 	}
-	return createImmediateRun(ctx, deps, role, sessionID, presetSlug, mode, req, cacheRes.PromptHash, corrID)
+	return createImmediateRun(ctx, deps, role, sessionID, presetSlug, mode, req, promptHash, corrID)
 }
 
 func createDeferredRun(

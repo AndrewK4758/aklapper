@@ -101,15 +101,16 @@ func (s *Store) CreatePendingSandboxRunWithQuota(
 	globalKey := "global:" + today
 
 	if s == nil || s.pool == nil {
-		if s == nil {
-			s = NewMemoryStore()
+		store := s
+		if store == nil {
+			store = NewMemoryStore()
 		}
-		s.mu.Lock()
-		defer s.mu.Unlock()
+		store.mu.Lock()
+		defer store.mu.Unlock()
 
-		policy, sb, gb := s.ensureMemStateLocked(role, sessionID, today)
+		policy, sb, gb := store.ensureMemStateLocked(role, sessionID, today)
 		quotaExceeded := isMemQuotaExceeded(policy, sb, gb, turnsDelta, tokensDelta)
-		if quotaExceeded && !s.isDevUnlimitedEnabled() {
+		if quotaExceeded && !store.isDevUnlimitedEnabled() {
 			return nil, formatQuotaStatus(role, policy, sb.turnsUsed, sb.tokensUsed), false, nil
 		}
 		if quotaExceeded {

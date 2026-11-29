@@ -9,7 +9,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/contracts"
-	ai_askv1 "github.com/AndrewK4758/aklapper/packages/go/kit/gen/ai_ask/v1"
+	aiaskv1 "github.com/AndrewK4758/aklapper/packages/go/kit/gen/ai_ask/v1"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/gen/ai_ask/v1/ai_askv1connect"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/grpckit"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/internalauth"
@@ -39,8 +39,8 @@ func resolveConnectCorrelationID(ctx context.Context) string {
 
 func (s *askConnectServer) StreamAsk(
 	ctx context.Context,
-	req *connect.Request[ai_askv1.StreamAskRequest],
-	stream *connect.ServerStream[ai_askv1.AskStreamChunk],
+	req *connect.Request[aiaskv1.StreamAskRequest],
+	stream *connect.ServerStream[aiaskv1.AskStreamChunk],
 ) error {
 	claims, ok := grpckit.ClaimsFromContext(ctx)
 	if !ok || claims == nil {
@@ -72,8 +72,8 @@ func (s *askConnectServer) StreamAsk(
 
 func (s *askConnectServer) Ask(
 	ctx context.Context,
-	req *connect.Request[ai_askv1.AskRequest],
-) (*connect.Response[ai_askv1.AskUnaryResponse], error) {
+	req *connect.Request[aiaskv1.AskRequest],
+) (*connect.Response[aiaskv1.AskUnaryResponse], error) {
 	claims, ok := grpckit.ClaimsFromContext(ctx)
 	if !ok || claims == nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("signed x-internal-auth metadata required"))
@@ -105,15 +105,15 @@ func (s *askConnectServer) Ask(
 		)
 	}
 	if out.Response != nil {
-		return connect.NewResponse(&ai_askv1.AskUnaryResponse{
-			Outcome: &ai_askv1.AskUnaryResponse_Completed{
+		return connect.NewResponse(&aiaskv1.AskUnaryResponse{
+			Outcome: &aiaskv1.AskUnaryResponse_Completed{
 				Completed: toProtoAskResponse(out.Response),
 			},
 		}), nil
 	}
 	if out.Pending != nil {
-		return connect.NewResponse(&ai_askv1.AskUnaryResponse{
-			Outcome: &ai_askv1.AskUnaryResponse_Pending{
+		return connect.NewResponse(&aiaskv1.AskUnaryResponse{
+			Outcome: &aiaskv1.AskUnaryResponse_Pending{
 				Pending: toProtoAskTurnState(*out.Pending),
 			},
 		}), nil
@@ -133,8 +133,8 @@ func (s *askConnectServer) Ask(
 
 func (s *askConnectServer) GetAskStatus(
 	ctx context.Context,
-	_ *connect.Request[ai_askv1.GetAskStatusRequest],
-) (*connect.Response[ai_askv1.GetAskStatusResponse], error) {
+	_ *connect.Request[aiaskv1.GetAskStatusRequest],
+) (*connect.Response[aiaskv1.GetAskStatusResponse], error) {
 	if _, ok := grpckit.ClaimsFromContext(ctx); !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("signed x-internal-auth metadata required"))
 	}
@@ -162,22 +162,22 @@ func (s *askConnectServer) GetAskStatus(
 			"correlationId": corrID,
 			"seam_type":     "BOUNDARY_FAULT",
 		})
-		return connect.NewResponse(&ai_askv1.GetAskStatusResponse{
+		return connect.NewResponse(&aiaskv1.GetAskStatusResponse{
 			Status:      "degraded",
 			Provider:    s.deps.provider.Name(),
 			PgConnected: s.deps.store.IsLivePG(),
-			Collection: &ai_askv1.AskCollectionStatus{
+			Collection: &aiaskv1.AskCollectionStatus{
 				Name:        portfolioCollection,
 				Status:      "unreachable",
 				PointsCount: 0,
 			},
 		}), nil
 	}
-	return connect.NewResponse(&ai_askv1.GetAskStatusResponse{
+	return connect.NewResponse(&aiaskv1.GetAskStatusResponse{
 		Status:      "ready",
 		Provider:    s.deps.provider.Name(),
 		PgConnected: s.deps.store.IsLivePG(),
-		Collection: &ai_askv1.AskCollectionStatus{
+		Collection: &aiaskv1.AskCollectionStatus{
 			Name:        portfolioCollection,
 			Status:      info.Status,
 			PointsCount: int32(info.PointsCount),
@@ -188,8 +188,8 @@ func (s *askConnectServer) GetAskStatus(
 
 func (s *askConnectServer) GetTurn(
 	ctx context.Context,
-	req *connect.Request[ai_askv1.GetTurnRequest],
-) (*connect.Response[ai_askv1.GetTurnResponse], error) {
+	req *connect.Request[aiaskv1.GetTurnRequest],
+) (*connect.Response[aiaskv1.GetTurnResponse], error) {
 	claims, ok := grpckit.ClaimsFromContext(ctx)
 	if !ok || claims == nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("signed x-internal-auth metadata required"))
@@ -241,8 +241,8 @@ func (s *askConnectServer) GetTurn(
 
 func (s *askConnectServer) Reindex(
 	ctx context.Context,
-	_ *connect.Request[ai_askv1.ReindexRequest],
-) (*connect.Response[ai_askv1.ReindexResponse], error) {
+	_ *connect.Request[aiaskv1.ReindexRequest],
+) (*connect.Response[aiaskv1.ReindexResponse], error) {
 	claims, ok := grpckit.ClaimsFromContext(ctx)
 	if !ok || claims == nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("signed x-internal-auth metadata required"))
@@ -275,7 +275,7 @@ func (s *askConnectServer) Reindex(
 			nil,
 		)
 	}
-	return connect.NewResponse(&ai_askv1.ReindexResponse{
+	return connect.NewResponse(&aiaskv1.ReindexResponse{
 		Indexed:       int32(res.Indexed),
 		Pruned:        int32(res.Pruned),
 		Collection:    res.Collection,

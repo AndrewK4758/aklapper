@@ -130,7 +130,7 @@ func BuildFencedPromptBrief(in SanitizedPromptInput) string {
 	if len(in.ChatTurns) > 0 {
 		b.WriteString("\n\n<untrusted_chat_context>\n")
 		for i, turn := range in.ChatTurns {
-			fmt.Fprintf(&b, "Turn %d Question: %s\nTurn %d Answer: %s\n", i+1, turn.Prompt, i+1, turn.Answer)
+			_, _ = fmt.Fprintf(&b, "Turn %d Question: %s\nTurn %d Answer: %s\n", i+1, turn.Prompt, i+1, turn.Answer)
 		}
 		b.WriteString("</untrusted_chat_context>")
 	}

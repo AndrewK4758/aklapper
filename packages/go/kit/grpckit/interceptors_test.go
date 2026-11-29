@@ -12,7 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/contracts"
-	ai_askv1 "github.com/AndrewK4758/aklapper/packages/go/kit/gen/ai_ask/v1"
+	aiaskv1 "github.com/AndrewK4758/aklapper/packages/go/kit/gen/ai_ask/v1"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/gen/ai_ask/v1/ai_askv1connect"
 	commonv1 "github.com/AndrewK4758/aklapper/packages/go/kit/gen/common/v1"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/httpkit"
@@ -33,8 +33,8 @@ type testAskHandler struct {
 
 func (s *testAskHandler) GetTurn(
 	ctx context.Context,
-	req *connect.Request[ai_askv1.GetTurnRequest],
-) (*connect.Response[ai_askv1.GetTurnResponse], error) {
+	req *connect.Request[aiaskv1.GetTurnRequest],
+) (*connect.Response[aiaskv1.GetTurnResponse], error) {
 	s.called = true
 	claims, ok := ClaimsFromContext(ctx)
 	if !ok || claims == nil {
@@ -53,7 +53,7 @@ func (s *testAskHandler) GetTurn(
 			nil,
 		)
 	}
-	return connect.NewResponse(&ai_askv1.GetTurnResponse{
+	return connect.NewResponse(&aiaskv1.GetTurnResponse{
 		AttemptId:     req.Msg.GetAttemptId(),
 		Status:        "completed",
 		CorrelationId: CorrelationIDFromContext(ctx),
@@ -62,8 +62,8 @@ func (s *testAskHandler) GetTurn(
 
 func (s *testAskHandler) StreamAsk(
 	ctx context.Context,
-	req *connect.Request[ai_askv1.StreamAskRequest],
-	stream *connect.ServerStream[ai_askv1.AskStreamChunk],
+	req *connect.Request[aiaskv1.StreamAskRequest],
+	stream *connect.ServerStream[aiaskv1.AskStreamChunk],
 ) error {
 	s.called = true
 	claims, ok := ClaimsFromContext(ctx)
@@ -73,9 +73,9 @@ func (s *testAskHandler) StreamAsk(
 	if s.returnPermErr {
 		return connect.NewError(connect.CodePermissionDenied, errors.New("stream forbidden"))
 	}
-	return stream.Send(&ai_askv1.AskStreamChunk{
-		Payload: &ai_askv1.AskStreamChunk_Meta{
-			Meta: &ai_askv1.AskStreamMeta{
+	return stream.Send(&aiaskv1.AskStreamChunk{
+		Payload: &aiaskv1.AskStreamChunk_Meta{
+			Meta: &aiaskv1.AskStreamMeta{
 				AttemptId:     req.Msg.GetAttemptId(),
 				CorrelationId: CorrelationIDFromContext(ctx),
 				Mode:          claims.Role,
@@ -130,7 +130,7 @@ func TestConnectGRPCAuthMiddlewareAndWireInterop(t *testing.T) {
 		if err != nil {
 			t.Fatalf("grpc.NewClient: %v", err)
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 
 		hc := healthpb.NewHealthClient(conn)
 		for _, svc := range []string{"", "ai_ask.v1.AskService"} {
@@ -146,7 +146,7 @@ func TestConnectGRPCAuthMiddlewareAndWireInterop(t *testing.T) {
 		if err != nil {
 			t.Fatalf("grpc.NewClient: %v", err)
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 
 		hc := healthpb.NewHealthClient(conn)
 
@@ -238,7 +238,7 @@ func TestConnectGRPCAuthMiddlewareAndWireInterop(t *testing.T) {
 			connect.WithInterceptors(NewClientAuthInterceptor(cfg)),
 		)
 
-		req := connect.NewRequest(&ai_askv1.GetTurnRequest{AttemptId: "att-1"})
+		req := connect.NewRequest(&aiaskv1.GetTurnRequest{AttemptId: "att-1"})
 		req.Header().Set(MetadataCorrelationID, "corr-grpc-01")
 		resp, err := client.GetTurn(context.Background(), req)
 		if err != nil {
@@ -251,13 +251,13 @@ func TestConnectGRPCAuthMiddlewareAndWireInterop(t *testing.T) {
 			t.Fatalf("expected response header x-correlation-id=corr-grpc-01, got %q", got)
 		}
 
-		sReq := connect.NewRequest(&ai_askv1.StreamAskRequest{AttemptId: "att-2", Question: "hello"})
+		sReq := connect.NewRequest(&aiaskv1.StreamAskRequest{AttemptId: "att-2", Question: "hello"})
 		sReq.Header().Set(MetadataCorrelationID, "corr-grpc-02")
 		stream, err := client.StreamAsk(context.Background(), sReq)
 		if err != nil {
 			t.Fatalf("StreamAsk failed: %v", err)
 		}
-		defer stream.Close()
+		defer func() { _ = stream.Close() }()
 		if !stream.Receive() {
 			t.Fatalf("expected stream chunk, err=%v", stream.Err())
 		}
@@ -290,7 +290,7 @@ func TestConnectGRPCAuthMiddlewareAndWireInterop(t *testing.T) {
 		}
 		for _, tc := range cases {
 			impl.called = false
-			req := connect.NewRequest(&ai_askv1.GetTurnRequest{AttemptId: "att-x"})
+			req := connect.NewRequest(&aiaskv1.GetTurnRequest{AttemptId: "att-x"})
 			req.Header().Set(MetadataCorrelationID, "corr-auth-"+tc.name)
 			for _, v := range tc.vals {
 				req.Header().Add(MetadataInternalAuth, v)
@@ -305,7 +305,7 @@ func TestConnectGRPCAuthMiddlewareAndWireInterop(t *testing.T) {
 			}
 
 			impl.called = false
-			sReq := connect.NewRequest(&ai_askv1.StreamAskRequest{AttemptId: "att-y"})
+			sReq := connect.NewRequest(&aiaskv1.StreamAskRequest{AttemptId: "att-y"})
 			sReq.Header().Set(MetadataCorrelationID, "corr-sauth-"+tc.name)
 			for _, v := range tc.vals {
 				sReq.Header().Add(MetadataInternalAuth, v)
@@ -343,7 +343,7 @@ func TestConnectGRPCAuthMiddlewareAndWireInterop(t *testing.T) {
 			})),
 		)
 
-		permReq := connect.NewRequest(&ai_askv1.GetTurnRequest{AttemptId: "att-perm"})
+		permReq := connect.NewRequest(&aiaskv1.GetTurnRequest{AttemptId: "att-perm"})
 		permReq.Header().Set(MetadataCorrelationID, "corr-perm-unary")
 		_, err := authClient.GetTurn(context.Background(), permReq)
 		var permErr *connect.Error
@@ -362,7 +362,7 @@ func TestConnectGRPCAuthMiddlewareAndWireInterop(t *testing.T) {
 			t.Fatalf("expected decoded common.v1.ErrorDetailEnvelope ERR_FORBIDDEN, got %+v err=%v", val, valErr)
 		}
 
-		sPermReq := connect.NewRequest(&ai_askv1.StreamAskRequest{AttemptId: "att-sperm"})
+		sPermReq := connect.NewRequest(&aiaskv1.StreamAskRequest{AttemptId: "att-sperm"})
 		sPermReq.Header().Set(MetadataCorrelationID, "corr-perm-stream")
 		sPerm, sPermErr := authClient.StreamAsk(context.Background(), sPermReq)
 		if sPermErr == nil {
@@ -382,7 +382,7 @@ func TestConnectGRPCAuthMiddlewareAndWireInterop(t *testing.T) {
 	t.Run("Malformed x-correlation-id is replaced with UUIDv4 and emits UNSOUND_CONDITION", func(t *testing.T) {
 		rawClient := ai_askv1connect.NewAskServiceClient(h2cHTTP, baseURL, connect.WithGRPC())
 		tok, _ := internalauth.Sign(internalauth.RoleGuest, "g-corr", time.Minute, secret)
-		req := connect.NewRequest(&ai_askv1.GetTurnRequest{AttemptId: "att-corr"})
+		req := connect.NewRequest(&aiaskv1.GetTurnRequest{AttemptId: "att-corr"})
 		req.Header().Set(MetadataInternalAuth, tok)
 		req.Header().Set(MetadataCorrelationID, "bad header with spaces!!")
 

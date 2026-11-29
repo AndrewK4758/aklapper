@@ -18,10 +18,13 @@ import (
 
 func buildES256COSEKey(t *testing.T, pub *ecdsa.PublicKey) []byte {
 	t.Helper()
-	xBytes := make([]byte, 32)
-	yBytes := make([]byte, 32)
-	pub.X.FillBytes(xBytes)
-	pub.Y.FillBytes(yBytes)
+	ecdhPub, err := pub.ECDH()
+	if err != nil {
+		t.Fatalf("pub.ECDH: %v", err)
+	}
+	rawPub := ecdhPub.Bytes()
+	xBytes := rawPub[1:33]
+	yBytes := rawPub[33:65]
 	coseMap := map[int]any{
 		1:  2,  // kty: EC2
 		3:  -7, // alg: ES256

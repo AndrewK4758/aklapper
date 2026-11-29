@@ -7,11 +7,11 @@ import (
 )
 
 func TestContactEmailCapDefaults(t *testing.T) {
-	if DefaultContactEmailMaxPerDay != 45 {
-		t.Fatalf("expected DefaultContactEmailMaxPerDay=45, got %d", DefaultContactEmailMaxPerDay)
+	if got := DefaultContactEmailMaxPerDay; got != 45 {
+		t.Fatalf("expected DefaultContactEmailMaxPerDay=45, got %d", got)
 	}
-	if DefaultContactEmailMaxOwnerPerDay != 50 {
-		t.Fatalf("expected DefaultContactEmailMaxOwnerPerDay=50, got %d", DefaultContactEmailMaxOwnerPerDay)
+	if got := DefaultContactEmailMaxOwnerPerDay; got != 50 {
+		t.Fatalf("expected DefaultContactEmailMaxOwnerPerDay=50, got %d", got)
 	}
 }
 

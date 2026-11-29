@@ -308,7 +308,7 @@ func TestDeterministicPointIDScrollPaginationAndValidation(t *testing.T) {
 	if !IsValidPointID(idA) || len(idA) != 36 || idA[14] != '5' {
 		t.Fatalf("expected valid RFC-4122 UUIDv5, got %q", idA)
 	}
-	if !IsValidPointID(uint64(7)) || !IsValidPointID(int(1)) || !IsValidPointID(int64(2)) {
+	if !IsValidPointID(uint64(7)) || !IsValidPointID(1) || !IsValidPointID(int64(2)) {
 		t.Fatal("expected uint64 and non-negative int/int64 point IDs to be accepted")
 	}
 	if IsValidPointID(-1) || IsValidPointID(int64(-5)) || IsValidPointID("doc-1") {

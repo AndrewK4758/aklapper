@@ -201,7 +201,7 @@ func FilterCreatorPublishedSkills(
 			continue
 		}
 
-		tags := []string{}
+		var tags []string
 		if rawTags, ok := item["tags"].([]any); ok {
 			for _, t := range rawTags {
 				if ts, ok := t.(string); ok {

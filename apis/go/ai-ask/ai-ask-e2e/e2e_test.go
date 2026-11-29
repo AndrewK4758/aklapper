@@ -19,7 +19,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/contracts"
-	ai_askv1 "github.com/AndrewK4758/aklapper/packages/go/kit/gen/ai_ask/v1"
+	aiaskv1 "github.com/AndrewK4758/aklapper/packages/go/kit/gen/ai_ask/v1"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/gen/ai_ask/v1/ai_askv1connect"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/grpckit"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/httpkit"
@@ -433,13 +433,13 @@ func TestAiAskEndToEnd(t *testing.T) {
 		)
 
 		attemptStream := randomUUIDv4(t)
-		st, err := askClient.StreamAsk(context.Background(), connect.NewRequest(&ai_askv1.StreamAskRequest{
+		st, err := askClient.StreamAsk(context.Background(), connect.NewRequest(&aiaskv1.StreamAskRequest{
 			Mode: "qa", AttemptId: attemptStream, Question: "Stream over single-port gRPC",
 		}))
 		if err != nil {
 			t.Fatalf("live gRPC StreamAsk: %v", err)
 		}
-		defer st.Close()
+		defer func() { _ = st.Close() }()
 		var deltaBuf strings.Builder
 		var gotStatus, gotDone bool
 		for st.Receive() {
@@ -462,11 +462,11 @@ func TestAiAskEndToEnd(t *testing.T) {
 		}
 
 		// Unary Ask, GetTurn, GetAskStatus, and admin Reindex over single-port gRPC.
-		turnRes, err := askClient.GetTurn(context.Background(), connect.NewRequest(&ai_askv1.GetTurnRequest{AttemptId: attemptStream}))
+		turnRes, err := askClient.GetTurn(context.Background(), connect.NewRequest(&aiaskv1.GetTurnRequest{AttemptId: attemptStream}))
 		if err != nil || turnRes.Msg.GetStatus() != contracts.TurnStatusCompleted {
 			t.Fatalf("live gRPC GetTurn failed: %+v err=%v", turnRes, err)
 		}
-		unaryRes, err := askClient.Ask(context.Background(), connect.NewRequest(&ai_askv1.AskRequest{
+		unaryRes, err := askClient.Ask(context.Background(), connect.NewRequest(&aiaskv1.AskRequest{
 			Mode: "qa", Question: "Unary Ask over single-port gRPC",
 		}))
 		if err != nil || unaryRes.Msg.GetCompleted() == nil || !unaryRes.Msg.GetCompleted().GetGrounded() {
@@ -480,7 +480,7 @@ func TestAiAskEndToEnd(t *testing.T) {
 				Role: internalauth.RoleAdmin, Subject: "e2e-admin-grpc", Secret: secret, TTL: time.Minute,
 			})),
 		)
-		reindexRes, err := adminClient.Reindex(context.Background(), connect.NewRequest(&ai_askv1.ReindexRequest{}))
+		reindexRes, err := adminClient.Reindex(context.Background(), connect.NewRequest(&aiaskv1.ReindexRequest{}))
 		if err != nil || reindexRes.Msg.GetVectorSize() != llm.ExpectedEmbeddingDims {
 			t.Fatalf("live gRPC admin Reindex failed: %+v err=%v", reindexRes, err)
 		}

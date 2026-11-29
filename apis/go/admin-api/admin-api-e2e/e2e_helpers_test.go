@@ -37,10 +37,13 @@ func buildTestPasskeyAttestationJSON(t *testing.T, challenge, origin, rpID strin
 	if err != nil {
 		t.Fatalf("ecdsa.GenerateKey: %v", err)
 	}
-	xBytes := make([]byte, 32)
-	yBytes := make([]byte, 32)
-	priv.PublicKey.X.FillBytes(xBytes)
-	priv.PublicKey.Y.FillBytes(yBytes)
+	ecdhPub, err := priv.PublicKey.ECDH()
+	if err != nil {
+		t.Fatalf("priv.PublicKey.ECDH: %v", err)
+	}
+	rawPub := ecdhPub.Bytes()
+	xBytes := rawPub[1:33]
+	yBytes := rawPub[33:65]
 
 	// Deterministic CBOR COSE_Key map: {1: 2 (EC2), 3: -7 (ES256), -1: 1 (P-256), -2: x, -3: y}.
 	var cose bytes.Buffer

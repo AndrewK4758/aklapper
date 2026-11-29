@@ -95,10 +95,10 @@ func TestAiAskUnitFlows(t *testing.T) {
 	var statusErr bool
 	var scrollErr bool
 	var deleteErr bool
-	upsertedPoints := []qdrant.Point{}
+	var upsertedPoints []qdrant.Point
 	staleOrphanUUID := qdrant.PortfolioPointID("stale-orphan-point", 0)
 	existingScrollIDs := []any{uint64(1), uint64(2), staleOrphanUUID}
-	deletedIDs := []any{}
+	var deletedIDs []any
 
 	qdrantSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()

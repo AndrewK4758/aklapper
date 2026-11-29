@@ -57,7 +57,7 @@ func buildPagePath(apiPath, cursor string, pageNum int) string {
 	q := parsed.Query()
 	if cursor != "" {
 		q.Set("cursor", cursor)
-	} else if pageNum > 0 {
+	} else {
 		q.Set("page", strconv.Itoa(pageNum))
 	}
 	parsed.RawQuery = q.Encode()
@@ -202,6 +202,7 @@ func FetchCreatorCatalog(ctx context.Context, cfg Config, opts FetchOptions) Fet
 		}
 
 		bodyText, sizeFail, readErr := readBoundedBody(resp, MaxResponseBytes, opts.CorrelationID)
+		_ = resp.Body.Close()
 		if sizeFail != nil {
 			return *sizeFail
 		}

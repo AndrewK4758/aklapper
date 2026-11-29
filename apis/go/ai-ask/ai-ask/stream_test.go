@@ -17,7 +17,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/contracts"
-	ai_askv1 "github.com/AndrewK4758/aklapper/packages/go/kit/gen/ai_ask/v1"
+	aiaskv1 "github.com/AndrewK4758/aklapper/packages/go/kit/gen/ai_ask/v1"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/gen/ai_ask/v1/ai_askv1connect"
 	commonv1 "github.com/AndrewK4758/aklapper/packages/go/kit/gen/common/v1"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/grpckit"
@@ -353,7 +353,7 @@ func TestAskStreamHTTPAndGRPCContracts(t *testing.T) {
 		case doErr := <-errCh:
 			t.Fatalf("HTTP request failed while embed was blocked: %v", doErr)
 		case res := <-respCh:
-			defer res.Body.Close()
+			defer func() { _ = res.Body.Close() }()
 			if res.StatusCode != http.StatusOK {
 				t.Fatalf("expected 200 SSE headers before embed finished, got %d", res.StatusCode)
 			}
@@ -409,7 +409,7 @@ func TestAskStreamHTTPAndGRPCContracts(t *testing.T) {
 
 		attemptID := "dddddddd-dddd-4ddd-8ddd-ddddddddddd1"
 		convID := "dddddddd-dddd-4ddd-8ddd-ddddddddddd2"
-		sReq := connect.NewRequest(&ai_askv1.StreamAskRequest{
+		sReq := connect.NewRequest(&aiaskv1.StreamAskRequest{
 			Mode:           "qa",
 			AttemptId:      attemptID,
 			ConversationId: convID,
@@ -421,24 +421,24 @@ func TestAskStreamHTTPAndGRPCContracts(t *testing.T) {
 		if err != nil {
 			t.Fatalf("StreamAsk: %v", err)
 		}
-		defer st.Close()
+		defer func() { _ = st.Close() }()
 
 		var gotStatus, gotMeta, gotSources, gotDone bool
 		var deltaText strings.Builder
 		for st.Receive() {
 			chunk := st.Msg()
 			switch p := chunk.Payload.(type) {
-			case *ai_askv1.AskStreamChunk_Status:
+			case *aiaskv1.AskStreamChunk_Status:
 				if p.Status.GetStage() == "retrieving" {
 					gotStatus = true
 				}
-			case *ai_askv1.AskStreamChunk_Meta:
+			case *aiaskv1.AskStreamChunk_Meta:
 				gotMeta = p.Meta.GetConversationId() == convID && p.Meta.GetTurnIndex() == 1
-			case *ai_askv1.AskStreamChunk_Sources:
+			case *aiaskv1.AskStreamChunk_Sources:
 				gotSources = len(p.Sources.Sources) > 0
-			case *ai_askv1.AskStreamChunk_Delta:
+			case *aiaskv1.AskStreamChunk_Delta:
 				deltaText.WriteString(p.Delta.Text)
-			case *ai_askv1.AskStreamChunk_Done:
+			case *aiaskv1.AskStreamChunk_Done:
 				gotDone = p.Done.Grounded && p.Done.ConversationId == convID && p.Done.GetTurnIndex() == 1 && p.Done.TokensUsed >= 64
 			}
 		}
@@ -450,7 +450,7 @@ func TestAskStreamHTTPAndGRPCContracts(t *testing.T) {
 		}
 
 		// Unary Ask happy path
-		unaryResp, err := client.Ask(context.Background(), connect.NewRequest(&ai_askv1.AskRequest{
+		unaryResp, err := client.Ask(context.Background(), connect.NewRequest(&aiaskv1.AskRequest{
 			Mode:     "qa",
 			Question: "Summarize architecture over unary Ask RPC",
 		}))
@@ -459,13 +459,13 @@ func TestAskStreamHTTPAndGRPCContracts(t *testing.T) {
 		}
 
 		// GetAskStatus returns ready
-		statusResp, err := client.GetAskStatus(context.Background(), connect.NewRequest(&ai_askv1.GetAskStatusRequest{}))
+		statusResp, err := client.GetAskStatus(context.Background(), connect.NewRequest(&aiaskv1.GetAskStatusRequest{}))
 		if err != nil || statusResp.Msg.GetStatus() != "ready" {
 			t.Fatalf("unexpected GetAskStatus: %+v err=%v", statusResp, err)
 		}
 
 		// GetTurn returns conversationId + turnIndex for owning session
-		turnResp, err := client.GetTurn(context.Background(), connect.NewRequest(&ai_askv1.GetTurnRequest{AttemptId: attemptID}))
+		turnResp, err := client.GetTurn(context.Background(), connect.NewRequest(&aiaskv1.GetTurnRequest{AttemptId: attemptID}))
 		if err != nil || turnResp.Msg.GetStatus() != contracts.TurnStatusCompleted || turnResp.Msg.GetConversationId() != convID || turnResp.Msg.GetTurnIndex() != 1 {
 			t.Fatalf("unexpected GetTurn: %+v err=%v", turnResp, err)
 		}
@@ -479,7 +479,7 @@ func TestAskStreamHTTPAndGRPCContracts(t *testing.T) {
 				Role: internalauth.RoleGuest, Subject: "grpc-guest-other", Secret: secret, TTL: time.Minute,
 			})),
 		)
-		_, otherErr := otherClient.GetTurn(context.Background(), connect.NewRequest(&ai_askv1.GetTurnRequest{AttemptId: attemptID}))
+		_, otherErr := otherClient.GetTurn(context.Background(), connect.NewRequest(&aiaskv1.GetTurnRequest{AttemptId: attemptID}))
 		var notFoundErr *connect.Error
 		if !errors.As(otherErr, &notFoundErr) || notFoundErr.Code() != connect.CodeNotFound {
 			t.Fatalf("expected CodeNotFound on cross-session GetTurn, got %v", otherErr)
@@ -493,7 +493,7 @@ func TestAskStreamHTTPAndGRPCContracts(t *testing.T) {
 			prevLogOut := log.Writer()
 			log.SetOutput(lockedLogWriter{mu: &reindexLogMu, buf: &reindexLogBuf})
 			defer log.SetOutput(prevLogOut)
-			reindexReq := connect.NewRequest(&ai_askv1.ReindexRequest{})
+			reindexReq := connect.NewRequest(&aiaskv1.ReindexRequest{})
 			reindexReq.Header().Set(grpckit.MetadataCorrelationID, "corr-reindex-rbac")
 			_, reindexGuestErr = client.Reindex(context.Background(), reindexReq)
 		}()
@@ -518,7 +518,7 @@ func TestAskStreamHTTPAndGRPCContracts(t *testing.T) {
 
 		// Unauthenticated client fails closed
 		rawClient := ai_askv1connect.NewAskServiceClient(h2cHTTP, baseURL, connect.WithGRPC())
-		_, uErr := rawClient.GetAskStatus(context.Background(), connect.NewRequest(&ai_askv1.GetAskStatusRequest{}))
+		_, uErr := rawClient.GetAskStatus(context.Background(), connect.NewRequest(&aiaskv1.GetAskStatusRequest{}))
 		var unauthErr *connect.Error
 		if !errors.As(uErr, &unauthErr) || unauthErr.Code() != connect.CodeUnauthenticated {
 			t.Fatalf("expected CodeUnauthenticated, got %v", uErr)
@@ -538,7 +538,7 @@ func TestAskStreamHTTPAndGRPCContracts(t *testing.T) {
 						Role: internalauth.RoleGuest, Subject: "grpc-race-" + string(rune('a'+i)), Secret: secret, TTL: time.Minute,
 					})),
 				)
-				rStream, rErr := c.StreamAsk(context.Background(), connect.NewRequest(&ai_askv1.StreamAskRequest{
+				rStream, rErr := c.StreamAsk(context.Background(), connect.NewRequest(&aiaskv1.StreamAskRequest{
 					Mode:     "qa",
 					Question: "Explain concurrent preamble streaming safety",
 				}))
@@ -546,7 +546,7 @@ func TestAskStreamHTTPAndGRPCContracts(t *testing.T) {
 					t.Errorf("concurrent StreamAsk %d: %v", i, rErr)
 					return
 				}
-				defer rStream.Close()
+				defer func() { _ = rStream.Close() }()
 				for rStream.Receive() {
 				}
 				if rStream.Err() != nil {
@@ -703,10 +703,10 @@ func TestAskGenerationTokenHeadroom(t *testing.T) {
 	}
 
 	// 4. Follow-up rewrite -> 384 tokens, 4s timeout
-	if followUpRewriteMaxTokens != 384 {
-		t.Fatalf("expected followUpRewriteMaxTokens=384, got %d", followUpRewriteMaxTokens)
+	if got := followUpRewriteMaxTokens; got != 384 {
+		t.Fatalf("expected followUpRewriteMaxTokens=384, got %d", got)
 	}
-	if followUpRewriteTimeout != 4*time.Second {
-		t.Fatalf("expected followUpRewriteTimeout=4s, got %v", followUpRewriteTimeout)
+	if got := followUpRewriteTimeout; got != 4*time.Second {
+		t.Fatalf("expected followUpRewriteTimeout=4s, got %v", got)
 	}
 }

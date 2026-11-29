@@ -93,7 +93,7 @@ func TestValidateUUID(t *testing.T) {
 func TestGroundingTierAndPortalNavigableRoutes(t *testing.T) {
 	t.Parallel()
 
-	if GroundingTierGeneral != "general" {
+	if got := GroundingTierGeneral; got != "general" {
 		t.Fatalf("expected GroundingTierGeneral to be %q, got %q", "general", GroundingTierGeneral)
 	}
 	if !IsAllowedPortalNavigableRoute("/about") {

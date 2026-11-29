@@ -238,8 +238,11 @@ func TestPostgresLiveQuotaTurnsAndLoadCorpusDocs(t *testing.T) {
 		AttemptID: devAttempt, SessionID: dupSession, Role: contracts.RoleGuest, Mode: "qa",
 		PromptHash: "dev-unlimited-turn11", CorrelationID: "corr-dev-unlimited",
 	})
-	if err != nil || !devAllowed || devRes.Quota.TurnsUsed != 11 {
-		t.Fatalf("expected local AI_DEV_UNLIMITED=true to allow 11th turn and increment usage, got allowed=%v quota=%+v err=%v", devAllowed, devRes.Quota, err)
+	if err != nil {
+		t.Fatalf("expected local AI_DEV_UNLIMITED=true to allow 11th turn and increment usage, got err=%v", err)
+	}
+	if !devAllowed || devRes.Quota.TurnsUsed != 11 {
+		t.Fatalf("expected local AI_DEV_UNLIMITED=true to allow 11th turn and increment usage, got allowed=%v quota=%+v", devAllowed, devRes.Quota)
 	}
 	t.Cleanup(func() {
 		_, _ = store.pool.Exec(context.Background(), `DELETE FROM ask_turns WHERE attempt_id = $1`, devAttempt)

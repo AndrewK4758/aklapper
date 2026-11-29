@@ -58,3 +58,15 @@ exclude:
       - packages/go/kit/privacy/guard_invariant_test.go
       - packages/go/kit/privacy/policy_test.go
       - packages/go/kit/privacy/redact_test.go
+  # Partial token / fallback-default structs intentionally returned alongside non-nil error
+  - name: GoDfaErrorMayBeNotNil
+    paths:
+      - apis/go/ai-ask/ai-ask/preamble.go
+      - packages/go/kit/mail/template_config_test.go
+  # Shared Go kit library public API exports (may be consumed externally or by future services)
+  - name: GoUnusedExportedFunction
+    paths:
+      - packages/go/kit
+  - name: GoUnusedConst
+    paths:
+      - packages/go/kit

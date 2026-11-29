@@ -553,7 +553,7 @@ func executeTurnWorker(
 		var ctxBuilder strings.Builder
 		sources = candidatesToAskSources(hybrid.Candidates)
 		for i, src := range sources {
-			fmt.Fprintf(&ctxBuilder, "[%d] %s (%s, score=%.2f): %s\n", i+1, src.Title, src.Category, src.Score, src.Snippet)
+			_, _ = fmt.Fprintf(&ctxBuilder, "[%d] %s (%s, score=%.2f): %s\n", i+1, src.Title, src.Category, src.Score, src.Snippet)
 		}
 		evidenceCtx = ctxBuilder.String()
 	}

@@ -203,8 +203,11 @@ func TestAskTurnReserveReconcileRefundAndLeaseExpiry(t *testing.T) {
 		AttemptID: idUp, SessionID: "guest_rec", Role: contracts.RoleGuest, Mode: "qa",
 		PromptHash: "hash-up", CorrelationID: "corr-up",
 	})
-	if err != nil || !allowedDup || !dupUp.Reused || dupUp.Quota.TurnsUsed != 1 {
-		t.Fatalf("expected idempotent reuse, got reused=%v allowed=%v quota=%+v err=%v", dupUp.Reused, allowedDup, dupUp.Quota, err)
+	if err != nil {
+		t.Fatalf("expected idempotent reuse, got err=%v", err)
+	}
+	if !allowedDup || !dupUp.Reused || dupUp.Quota.TurnsUsed != 1 {
+		t.Fatalf("expected idempotent reuse, got reused=%v allowed=%v quota=%+v", dupUp.Reused, allowedDup, dupUp.Quota)
 	}
 
 	qAfterUp, err := store.ReconcileTurnTx(ctx, idUp, contracts.AskResponse{

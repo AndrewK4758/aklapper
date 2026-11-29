@@ -464,8 +464,11 @@ func TestCadenceShowcaseCacheGoldenPrivacyAndGRPC(t *testing.T) {
 
 		// Verify unified proxy ip_hash constant and persisted pending status.
 		storedRun, getErr := store.GetSandboxRun(context.Background(), runID)
-		if getErr != nil || storedRun == nil || storedRun.Status != contracts.CadenceStatusPending || unifiedProxyIPHash != "portal-proxy" {
+		if getErr != nil || storedRun == nil || storedRun.Status != contracts.CadenceStatusPending {
 			t.Fatalf("expected pending run with unified ip_hash=portal-proxy, got run=%+v err=%v", storedRun, getErr)
+		}
+		if gotProxyHash := unifiedProxyIPHash; gotProxyHash != "portal-proxy" {
+			t.Fatalf("expected unified ip_hash=portal-proxy, got %q", gotProxyHash)
 		}
 
 		// Stream spec phase: verify first frame is an immediate CadenceStreamLogEvent and final frame is complete (awaiting_approval).
@@ -859,7 +862,10 @@ func TestCadenceClearSessionRunsAndGoldenRunsGRPC(t *testing.T) {
 		SessionId: "guest_other999",
 		Limit:     10,
 	}))
-	if err != nil || len(otherList.Msg.GetRuns()) != 1 {
-		t.Fatalf("expected guest_other999 run preserved, got runs=%d err=%v", len(otherList.Msg.GetRuns()), err)
+	if err != nil {
+		t.Fatalf("expected guest_other999 run preserved, got err=%v", err)
+	}
+	if len(otherList.Msg.GetRuns()) != 1 {
+		t.Fatalf("expected guest_other999 run preserved, got runs=%d", len(otherList.Msg.GetRuns()))
 	}
 }

@@ -80,7 +80,7 @@ func (c *LocalClient) ChatStream(
 		return ChatStreamResult{}, err
 	}
 	watched := newIdleWatchReader(res.Body, localStreamIdleTimeout(req.IdleTimeout), cancel)
-	defer watched.Close()
+	defer func() { _ = watched.Close() }()
 
 	if res.StatusCode >= 300 {
 		return ChatStreamResult{}, fmt.Errorf("local llm chat stream failed with status %d", res.StatusCode)

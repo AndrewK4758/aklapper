@@ -173,7 +173,7 @@ func DoRequest(t *testing.T, method, url string, rawBody []byte, headers map[str
 	if err != nil {
 		t.Fatalf("http %s %s: %v", method, url, err)
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 
 	data, err := io.ReadAll(res.Body)
 	if err != nil {
