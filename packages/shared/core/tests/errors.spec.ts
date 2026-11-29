@@ -367,6 +367,7 @@ describe('@aklapper/core error contracts and server error classification', () =>
       '/quotas',
       '/ops',
       '/api/analytics/ingest',
+      '/api/inbox/stream',
       '/api/ops/runtime/status',
     ]);
 

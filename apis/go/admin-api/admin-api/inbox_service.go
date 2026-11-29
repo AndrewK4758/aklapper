@@ -15,13 +15,22 @@ import (
 )
 
 type adminInboxServiceServer struct {
-	deps adminServiceDeps
+	deps               adminServiceDeps
+	streamSem          chan struct{}
+	streamPollInterval time.Duration
+	streamMaxLifetime  time.Duration
+	authCheck          func(ctx context.Context, header http.Header) error
 }
 
 var _ adminv1connect.AdminInboxServiceHandler = (*adminInboxServiceServer)(nil)
 
 func newAdminInboxServiceServer(deps adminServiceDeps) *adminInboxServiceServer {
-	return &adminInboxServiceServer{deps: deps}
+	return &adminInboxServiceServer{
+		deps:               deps,
+		streamSem:          make(chan struct{}, defaultMaxActiveInboxStreams),
+		streamPollInterval: defaultInboxStreamPollInterval,
+		streamMaxLifetime:  defaultInboxStreamMaxLifetime,
+	}
 }
 
 func scanInboxItemRow(row pgx.Row) (*adminv1.AdminInboxItem, error) {

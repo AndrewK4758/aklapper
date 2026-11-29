@@ -24,6 +24,20 @@
     color: var(--sf-fg-cmt);
   }
 
+  .headerMeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: var(--sf-align-center);
+    gap: var(--sf-space-3);
+  }
+
+  .itemBadges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: var(--sf-align-center);
+    gap: var(--sf-space-2);
+  }
+
   .splitLayout {
     display: grid;
     grid-template-columns: minmax(16rem, 1fr) minmax(20rem, 1.5fr);

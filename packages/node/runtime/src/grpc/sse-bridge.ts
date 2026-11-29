@@ -11,6 +11,7 @@ import { classifyGrpcError, type ClassifiedGrpcFailure } from './errors.ts';
 export const DEFAULT_GRPC_SSE_HEARTBEAT_MS = 15_000;
 
 export interface MappedSseFrame {
+  readonly id?: string;
   readonly event: string;
   readonly data: unknown;
 }
@@ -24,6 +25,7 @@ export interface GrpcSseBridgeOptions<TChunk> {
   readonly buildPostHeaderErrorFrame?: (failure: ClassifiedGrpcFailure) => MappedSseFrame;
   readonly headerTimeoutMs: number;
   readonly heartbeatIntervalMs?: number;
+  readonly cacheControl?: string;
   readonly signal?: AbortSignal;
   readonly correlationId: string;
   readonly source: string;
@@ -61,9 +63,13 @@ function applyExtraHeaders(target: Headers, extra?: HeadersInit): void {
   });
 }
 
-function encodeSseFrame(event: string, data: unknown): Uint8Array {
+export function encodeSseFrame(event: string, data: unknown, id?: string): Uint8Array {
   const safeEvent = event.replace(/[\r\n]/g, '');
-  return new TextEncoder().encode(`event: ${safeEvent}\ndata: ${JSON.stringify(data)}\n\n`);
+  const safeId = id !== undefined ? id.replace(/[\r\n]/g, '') : '';
+  const idPrefix = safeId.length > 0 ? `id: ${safeId}\n` : '';
+  return new TextEncoder().encode(
+    `${idPrefix}event: ${safeEvent}\ndata: ${JSON.stringify(data)}\n\n`,
+  );
 }
 
 function defaultPostHeaderErrorFrame(failure: ClassifiedGrpcFailure): MappedSseFrame {
@@ -228,7 +234,7 @@ export async function bridgeGrpcStreamToSse<TChunk>(
 
   const responseHeaders = new Headers({
     'content-type': 'text/event-stream; charset=utf-8',
-    'cache-control': 'no-cache',
+    'cache-control': options.cacheControl ?? 'no-cache, no-transform',
     'x-accel-buffering': 'no',
     'x-correlation-id': correlationId,
   });
@@ -271,7 +277,7 @@ export async function bridgeGrpcStreamToSse<TChunk>(
 
           const mapped = options.mapChunkToSse(item.value);
           if (mapped) {
-            controller.enqueue(encodeSseFrame(mapped.event, mapped.data));
+            controller.enqueue(encodeSseFrame(mapped.event, mapped.data, mapped.id));
             return;
           }
         } catch (error) {
@@ -295,7 +301,7 @@ export async function bridgeGrpcStreamToSse<TChunk>(
           const frame = buildErrorFrame(failure);
           stopResources('upstream_error');
           try {
-            controller.enqueue(encodeSseFrame(frame.event, frame.data));
+            controller.enqueue(encodeSseFrame(frame.event, frame.data, frame.id));
             controller.close();
           } catch {
             closed = true;
