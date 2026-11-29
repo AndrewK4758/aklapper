@@ -555,6 +555,9 @@ func TestAiAskEndToEnd(t *testing.T) {
 			"INTERNAL_AUTH_SECRET="+secret,
 			"GRPC_PORT=",
 			"DOSSIER_PRIVACY_DENYLIST=",
+			"RESEND_API_KEY=",
+			"CONTACT_EMAIL_FROM=",
+			"CONTACT_EMAIL_OWNER_TO=",
 			"LOCAL_LLM_BASE_URL="+llmServer.URL+"/v1",
 			"QDRANT_URL="+qdrantServer.URL,
 		)
