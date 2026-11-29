@@ -364,7 +364,7 @@ describe('@aklapper/tooling GitHub Actions and GCP Secret Manager sync', () => {
       'secrets add-iam-policy-binding DATABASE_URL --project=games-424800 --member=serviceAccount:aklapper-cloudrun@games-424800.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor',
     );
     expect(joined).toContain(
-      'projects remove-iam-policy-binding games-424800 --member=serviceAccount:aklapper-cloudrun@games-424800.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor',
+      'projects remove-iam-policy-binding games-424800 --member=serviceAccount:aklapper-cloudrun@games-424800.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor --condition=None',
     );
     expect(joined).not.toContain(
       'projects add-iam-policy-binding games-424800 --member=serviceAccount:aklapper-cloudrun@games-424800.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor',
@@ -686,7 +686,7 @@ describe('@aklapper/tooling GitHub Actions and GCP Secret Manager sync', () => {
     );
     expect(runtimeSecretLines.join('\n')).not.toContain('RESEND_API_KEY');
     expect(joined).toContain(
-      'projects remove-iam-policy-binding games-424800 --member=serviceAccount:aklapper-cloudrun@games-424800.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor',
+      'projects remove-iam-policy-binding games-424800 --member=serviceAccount:aklapper-cloudrun@games-424800.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor --condition=None',
     );
     expect(joined).not.toContain(
       'projects add-iam-policy-binding games-424800 --member=serviceAccount:aklapper-cloudrun@games-424800.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor',
