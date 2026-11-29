@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -46,8 +47,9 @@ type contactEmailDeps struct {
 	llmMaxTokens    int
 	isProduction    bool
 	explicitSecret  string
-	nowFn           func() time.Time
-	leaseTTL        time.Duration
+	nowFn               func() time.Time
+	loadSiteContentJSON func(ctx context.Context, key string) (string, error)
+	leaseTTL            time.Duration
 	sendingLeaseTTL time.Duration
 	retryHorizon    time.Duration
 	maxAttempts     int
