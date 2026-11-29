@@ -697,6 +697,8 @@ jobs:
             CONTACT_EMAIL_REPLY_TO=${{ vars.CONTACT_EMAIL_REPLY_TO || 'andrew@andrew-k.us' }}
             CONTACT_EMAIL_LLM_MAX_TOKENS=${{ vars.CONTACT_EMAIL_LLM_MAX_TOKENS || '640' }}
             CONTACT_EMAIL_AI_DAILY_MAX=${{ vars.CONTACT_EMAIL_AI_DAILY_MAX || '50' }}
+            CONTACT_EMAIL_OWNER_TO=${{ vars.CONTACT_EMAIL_OWNER_TO || 'andrew@andrew-k.us' }}
+            CONTACT_EMAIL_OWNER_DAILY_MAX=${{ vars.CONTACT_EMAIL_OWNER_DAILY_MAX || '50' }}
           flags: >-
             --no-allow-unauthenticated
             --network=default
@@ -795,7 +797,7 @@ jobs:
             CONTACT_EMAIL_ENABLED=${{ vars.CONTACT_EMAIL_ENABLED || 'false' }}
             CONTACT_EMAIL_IP_MAX=${{ vars.CONTACT_EMAIL_IP_MAX || '3' }}
             CONTACT_EMAIL_RCPT_MAX=${{ vars.CONTACT_EMAIL_RCPT_MAX || '2' }}
-            CONTACT_EMAIL_DAILY_MAX=${{ vars.CONTACT_EMAIL_DAILY_MAX || '80' }}
+            CONTACT_EMAIL_DAILY_MAX=${{ vars.CONTACT_EMAIL_DAILY_MAX || '45' }}
             AGENSI_API_BASE_URL=${{ vars.AGENSI_API_BASE_URL || 'https://www.agensi.io' }}
             AGENSI_API_PATH=${{ vars.AGENSI_API_PATH || '/creators/aklapper' }}
             AGENSI_CREATOR_HANDLE=${{ vars.AGENSI_CREATOR_HANDLE || 'aklapper' }}

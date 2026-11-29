@@ -207,15 +207,11 @@ func (d *contactEmailDispatcher) dispatchContactThankYou(
 		})
 		return
 	}
+	dispatchBranch := "enqueued"
+	dispatchStatus := pg.ContactEmailStatusPending
 	if !reserveRes.Allowed {
-		logPortalSeam("RULE_DIVERGENCE", "portal.contact_email.dispatch_decision", map[string]any{
-			"submissionId":  submissionID,
-			"correlationId": corrID,
-			"branch":        "skipped_" + reserveRes.CapErrorCode,
-			"status":        pg.ContactEmailStatusSkippedCap,
-			"errorCode":     reserveRes.CapErrorCode,
-		})
-		return
+		dispatchBranch = "skipped_" + reserveRes.CapErrorCode + "_owner_enqueued"
+		dispatchStatus = pg.ContactEmailStatusSkippedCap
 	}
 
 	payload := cloudtasks.TaskPayload{
@@ -245,24 +241,32 @@ func (d *contactEmailDispatcher) dispatchContactThankYou(
 			})
 			return
 		}
-		logPortalSeam("RULE_DIVERGENCE", "portal.contact_email.dispatch_decision", map[string]any{
+		fields := map[string]any{
 			"submissionId":  submissionID,
 			"correlationId": corrID,
-			"branch":        "enqueued",
-			"status":        pg.ContactEmailStatusPending,
-		})
+			"branch":        dispatchBranch,
+			"status":        dispatchStatus,
+		}
+		if !reserveRes.Allowed {
+			fields["errorCode"] = reserveRes.CapErrorCode
+		}
+		logPortalSeam("RULE_DIVERGENCE", "portal.contact_email.dispatch_decision", fields)
 		return
 	}
 
 	// Non-prod direct async dispatch to ai-ask (bounded semaphore + WaitGroup drained on shutdown).
 	d.wg.Add(1)
 	go d.dispatchDirectNonProd(payload)
-	logPortalSeam("RULE_DIVERGENCE", "portal.contact_email.dispatch_decision", map[string]any{
+	fields := map[string]any{
 		"submissionId":  submissionID,
 		"correlationId": corrID,
-		"branch":        "enqueued",
-		"status":        pg.ContactEmailStatusPending,
-	})
+		"branch":        dispatchBranch,
+		"status":        dispatchStatus,
+	}
+	if !reserveRes.Allowed {
+		fields["errorCode"] = reserveRes.CapErrorCode
+	}
+	logPortalSeam("RULE_DIVERGENCE", "portal.contact_email.dispatch_decision", fields)
 }
 
 func (d *contactEmailDispatcher) dispatchDirectNonProd(payload cloudtasks.TaskPayload) {

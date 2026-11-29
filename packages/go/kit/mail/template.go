@@ -57,6 +57,10 @@ type EmailBlock struct {
 	Links   []LinkItem
 }
 
+const (
+	defaultFooterLead = "Reply directly to andrew@andrew-k.us."
+)
+
 func lockedSignatureLinks() []LinkItem {
 	return []LinkItem{
 		{Label: "GitHub", URL: LockedGitHubURL},
@@ -72,6 +76,7 @@ type templateModel struct {
 	Subject        string
 	HeaderEyebrow  string
 	HeaderSubtitle string
+	FooterLead     string
 	FooterTagline  string
 	Blocks         []EmailBlock
 }
@@ -130,7 +135,7 @@ var brandHTMLTemplate = htmltmpl.Must(htmltmpl.New("solar_forge_html").Parse(`<!
 </td></tr>
 <tr><td style="background-color:#21201e;padding:16px 28px;border-top:1px solid #383530;font-size:12px;line-height:1.5;color:#9e9689;">
 Andrew Klapper // <a href="https://andrew-k.us" style="color:#ffd300;text-decoration:underline;">andrew-k.us</a><br>
-Reply directly to andrew@andrew-k.us. {{.FooterTagline}}
+{{.FooterLead}} {{.FooterTagline}}
 </td></tr>
 </table>
 </td></tr>
@@ -163,7 +168,7 @@ var brandTextTemplate = texttmpl.Must(texttmpl.New("solar_forge_text").Funcs(tex
 --
 Andrew Klapper // andrew-k.us
 https://andrew-k.us
-Reply directly to andrew@andrew-k.us. {{.FooterTagline}}`))
+{{.FooterLead}} {{.FooterTagline}}`))
 
 func resolveChromeConfig(cfg ThankYouTemplateConfig) ThankYouTemplateConfig {
 	defaults := DefaultThankYouTemplateConfig()
@@ -187,6 +192,10 @@ func resolveChromeConfig(cfg ThankYouTemplateConfig) ThankYouTemplateConfig {
 
 // RenderBlocksEmailWithTemplate renders typed content blocks into paired Solar Forge HTML and plain-text bodies using cfg.
 func RenderBlocksEmailWithTemplate(subject string, blocks []EmailBlock, cfg ThankYouTemplateConfig) (string, string, error) {
+	return renderBlocksEmailWithFooter(subject, blocks, cfg, defaultFooterLead)
+}
+
+func renderBlocksEmailWithFooter(subject string, blocks []EmailBlock, cfg ThankYouTemplateConfig, footerLead string) (string, string, error) {
 	if strings.TrimSpace(subject) == "" {
 		return "", "", errors.New("email subject is required")
 	}
@@ -194,10 +203,15 @@ func RenderBlocksEmailWithTemplate(subject string, blocks []EmailBlock, cfg Than
 		return "", "", errors.New("email blocks must not be empty")
 	}
 	resolved := resolveChromeConfig(cfg)
+	lead := strings.TrimSpace(footerLead)
+	if lead == "" {
+		lead = defaultFooterLead
+	}
 	model := templateModel{
 		Subject:        strings.TrimSpace(subject),
 		HeaderEyebrow:  resolved.HeaderEyebrow,
 		HeaderSubtitle: resolved.HeaderSubtitle,
+		FooterLead:     lead,
 		FooterTagline:  resolved.FooterTagline,
 		Blocks:         blocks,
 	}

@@ -27,11 +27,34 @@ const (
 	defaultContactEmailHorizon    = 20 * time.Hour
 	defaultContactEmailMaxAttempt = 6
 	defaultContactEmailAIMax      = 50
+	defaultContactEmailOwnerMax   = pg.DefaultContactEmailMaxOwnerPerDay
 	defaultContactEmailReplyTo    = "andrew@andrew-k.us"
+	defaultContactEmailOwnerTo    = "andrew@andrew-k.us"
+	defaultPublicAdminURL         = "https://admin.andrew-k.us"
 	detachedEmailCommitTimeout    = 5 * time.Second
 )
 
 var uuidV4FormatRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+var contactThankYouJSONSchema = &llm.JSONSchema{
+	Name:        "contact_thank_you_email",
+	Type:        "object",
+	Description: "Concise personalized thank-you email draft for a portfolio contact submission.",
+	Properties: map[string]*llm.JSONSchema{
+		"subject": {
+			Type:        "string",
+			Description: "Concise plain-text email subject line (<= 100 characters, no URLs or HTML).",
+		},
+		"paragraphs": {
+			Type:        "array",
+			Description: "2 to 3 concise plain-text paragraphs (<= 220 words total, no URLs, HTML, prices, or phones).",
+			Items: &llm.JSONSchema{
+				Type: "string",
+			},
+		},
+	},
+	Required: []string{"subject", "paragraphs"},
+}
 
 type contactEmailDeps struct {
 	store               *pg.Store
@@ -43,7 +66,10 @@ type contactEmailDeps struct {
 	policyDenylist      privacy.ParsedDenylist
 	fromAddress         string
 	replyToAddress      string
+	ownerToAddress      string
+	adminBaseURL        string
 	maxDailyAI          int
+	maxDailyOwner       int
 	llmMaxTokens        int
 	isProduction        bool
 	explicitSecret      string
@@ -97,6 +123,27 @@ func (d contactEmailDeps) effectiveMaxDailyAI() int {
 	return defaultContactEmailAIMax
 }
 
+func (d contactEmailDeps) effectiveMaxDailyOwner() int {
+	if d.maxDailyOwner > 0 {
+		return d.maxDailyOwner
+	}
+	return defaultContactEmailOwnerMax
+}
+
+func (d contactEmailDeps) effectiveOwnerTo() string {
+	if v := strings.TrimSpace(d.ownerToAddress); v != "" {
+		return v
+	}
+	return defaultContactEmailOwnerTo
+}
+
+func (d contactEmailDeps) effectiveAdminBaseURL() string {
+	if v := strings.TrimRight(strings.TrimSpace(d.adminBaseURL), "/"); v != "" {
+		return v
+	}
+	return defaultPublicAdminURL
+}
+
 func (d contactEmailDeps) effectiveLLMMaxTokens() int {
 	if d.llmMaxTokens > 0 {
 		return d.llmMaxTokens
@@ -138,8 +185,17 @@ func loadContactEmailDepsFromEnv(store *pg.Store, provider llm.Provider, vectorS
 	if replyTo == "" {
 		replyTo = defaultContactEmailReplyTo
 	}
+	ownerTo := strings.TrimSpace(os.Getenv("CONTACT_EMAIL_OWNER_TO"))
+	if ownerTo == "" {
+		ownerTo = defaultContactEmailOwnerTo
+	}
+	adminBaseURL := strings.TrimRight(strings.TrimSpace(os.Getenv("PUBLIC_ADMIN_URL")), "/")
+	if adminBaseURL == "" {
+		adminBaseURL = defaultPublicAdminURL
+	}
 
 	maxDailyAI := parsePositiveEnvInt("CONTACT_EMAIL_AI_DAILY_MAX", defaultContactEmailAIMax)
+	maxDailyOwner := parsePositiveEnvInt("CONTACT_EMAIL_OWNER_DAILY_MAX", defaultContactEmailOwnerMax)
 	llmMaxTokens := parsePositiveEnvInt("CONTACT_EMAIL_LLM_MAX_TOKENS", llm.DefaultStructuredMaxTokens)
 
 	return contactEmailDeps{
@@ -152,7 +208,10 @@ func loadContactEmailDepsFromEnv(store *pg.Store, provider llm.Provider, vectorS
 		policyDenylist:  policyDeny,
 		fromAddress:     fromAddr,
 		replyToAddress:  replyTo,
+		ownerToAddress:  ownerTo,
+		adminBaseURL:    adminBaseURL,
 		maxDailyAI:      maxDailyAI,
+		maxDailyOwner:   maxDailyOwner,
 		llmMaxTokens:    llmMaxTokens,
 		isProduction:    internalauth.IsProductionEnv(),
 	}
