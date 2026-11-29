@@ -119,6 +119,18 @@ const VALID_FIXTURES: Record<SiteContentKey, Record<string, unknown>> = {
     description: 'Send a direct message.',
     form: CONTACT_FORM_DEFINITION,
   },
+  [SITE_CONTENT_KEYS.portalContactEmail]: {
+    headerEyebrow: 'ANDREW KLAPPER',
+    headerSubtitle: 'andrew-k.us',
+    fallbackSubject: 'Thank you for reaching out',
+    fallbackParagraphs: [
+      'Thank you for taking the time to send a message through my portfolio site. I have received your inquiry and will review the details shortly.',
+      'I appreciate your interest and will follow up directly as soon as I have had a chance to look everything over.',
+    ],
+    signatureClosing: 'Best regards,',
+    signatureName: 'Andrew Klapper',
+    footerTagline: 'If you have additional details to share, just reply directly.',
+  },
   [SITE_CONTENT_KEYS.adminChrome]: {
     pageTitle: 'Admin Console',
     brandLabel: 'admin.andrew-k.us',
@@ -137,10 +149,11 @@ const VALID_FIXTURES: Record<SiteContentKey, Record<string, unknown>> = {
 };
 
 describe('@aklapper/core site_content registry', () => {
-  it('registers all 10 active site_content keys including portal-about without portal-maintenance', () => {
+  it('registers all 11 active site_content keys including portal-about and portal-contact-email without portal-maintenance', () => {
     const keys = Object.values(SITE_CONTENT_KEYS);
-    expect(keys).toHaveLength(10);
+    expect(keys).toHaveLength(11);
     expect(keys).toContain('portal-about');
+    expect(keys).toContain('portal-contact-email');
     expect(SITE_CONTENT_METADATA[SITE_CONTENT_KEYS.portalAbout].surface).toBe('portal');
     expect(keys).not.toContain('portal-maintenance');
     expect(isKnownSiteContentKey('portal-maintenance')).toBe(false);

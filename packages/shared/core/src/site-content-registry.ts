@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { PortalAboutContentSchema } from './about.ts';
+import { PortalContactEmailContentSchema } from './contact-email-template.ts';
 import {
   AdminAnalyticsContentSchema,
   AdminChromeContentSchema,
@@ -21,6 +22,7 @@ export const SITE_CONTENT_KEYS = {
   portalAsk: 'portal-ask',
   portalCadence: 'portal-cadence',
   portalContact: 'portal-contact',
+  portalContactEmail: 'portal-contact-email',
   adminChrome: 'admin-chrome',
   adminHome: 'admin-home',
   adminAnalytics: 'admin-analytics',
@@ -45,6 +47,7 @@ export const SITE_CONTENT_SCHEMA_BY_KEY: Readonly<
   [SITE_CONTENT_KEYS.portalAsk]: PortalAskContentSchema,
   [SITE_CONTENT_KEYS.portalCadence]: PortalCadenceContentSchema,
   [SITE_CONTENT_KEYS.portalContact]: PortalContactContentSchema,
+  [SITE_CONTENT_KEYS.portalContactEmail]: PortalContactEmailContentSchema,
   [SITE_CONTENT_KEYS.adminChrome]: AdminChromeContentSchema,
   [SITE_CONTENT_KEYS.adminHome]: AdminHomeContentSchema,
   [SITE_CONTENT_KEYS.adminAnalytics]: AdminAnalyticsContentSchema,
@@ -94,6 +97,13 @@ export const SITE_CONTENT_METADATA: Readonly<Record<SiteContentKey, SiteContentK
     key: SITE_CONTENT_KEYS.portalContact,
     label: 'Portal Contact',
     description: 'Contact page header and recursive form fieldsets/fields definition.',
+    surface: 'portal',
+  },
+  [SITE_CONTENT_KEYS.portalContactEmail]: {
+    key: SITE_CONTENT_KEYS.portalContactEmail,
+    label: 'Contact Thank-You Email',
+    description:
+      'Solar Forge contact thank-you email header, fallback copy, signature, and footer tagline.',
     surface: 'portal',
   },
   [SITE_CONTENT_KEYS.adminChrome]: {

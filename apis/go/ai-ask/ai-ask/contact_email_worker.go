@@ -116,6 +116,8 @@ func (d contactEmailDeps) processContactThankYou(ctx context.Context, submission
 		return http.StatusOK
 	}
 
+	templateCfg, _ := d.loadContactEmailTemplateConfig(ctx, corrID)
+
 	var draft mail.ValidatedDraft
 	deliveryMode := claim.DeliveryMode
 
@@ -136,7 +138,7 @@ func (d contactEmailDeps) processContactThankYou(ctx context.Context, submission
 		})
 	} else {
 		var branch string
-		draft, deliveryMode, branch = d.synthesizeThankYouDraft(ctx, sub, corrID, now)
+		draft, deliveryMode, branch = d.synthesizeThankYouDraft(ctx, sub, templateCfg, corrID, now)
 		logAskEvent("ai_ask.contact_email.generation_mode", map[string]any{
 			"seam_type":     "RULE_DIVERGENCE",
 			"submissionId":  submissionID,
@@ -181,7 +183,7 @@ func (d contactEmailDeps) processContactThankYou(ctx context.Context, submission
 		return http.StatusOK
 	}
 
-	htmlBody, textBody, renderErr := mail.RenderThankYouEmail(subCheck.Name, draft)
+	htmlBody, textBody, renderErr := mail.RenderThankYouEmailWithTemplate(subCheck.Name, draft, templateCfg)
 	if renderErr != nil {
 		commitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), detachedEmailCommitTimeout)
 		_, _ = d.store.MarkContactEmailFailedTx(commitCtx, submissionID, claim.AttemptCount, "render_failed", now)
@@ -271,6 +273,7 @@ func (d contactEmailDeps) processContactThankYou(ctx context.Context, submission
 func (d contactEmailDeps) synthesizeThankYouDraft(
 	ctx context.Context,
 	sub pg.ContactSubmissionForEmail,
+	templateCfg mail.ThankYouTemplateConfig,
 	corrID string,
 	now time.Time,
 ) (mail.ValidatedDraft, string, string) {
@@ -281,16 +284,16 @@ func (d contactEmailDeps) synthesizeThankYouDraft(
 			"correlationId": corrID,
 			"category":      "confidential_probe",
 		})
-		return mail.BuildDeterministicFallbackDraft(sub.Name), pg.ContactEmailModeFallback, "fallback_probe"
+		return mail.BuildDeterministicFallbackDraftWithTemplate(sub.Name, templateCfg), pg.ContactEmailModeFallback, "fallback_probe"
 	}
 
 	allowed, capErr := d.store.ConsumeContactEmailAICapTx(ctx, now.UTC().Format("2006-01-02"), d.effectiveMaxDailyAI(), now)
 	if capErr != nil || !allowed {
-		return mail.BuildDeterministicFallbackDraft(sub.Name), pg.ContactEmailModeFallback, "fallback_ai_cap"
+		return mail.BuildDeterministicFallbackDraftWithTemplate(sub.Name, templateCfg), pg.ContactEmailModeFallback, "fallback_ai_cap"
 	}
 
 	if d.provider == nil {
-		return mail.BuildDeterministicFallbackDraft(sub.Name), pg.ContactEmailModeFallback, "fallback_llm_error"
+		return mail.BuildDeterministicFallbackDraftWithTemplate(sub.Name, templateCfg), pg.ContactEmailModeFallback, "fallback_llm_error"
 	}
 
 	var chatSnippets []mail.ChatTurnSnippet
@@ -336,7 +339,7 @@ func (d contactEmailDeps) synthesizeThankYouDraft(
 		ResponseSchema: contactThankYouJSONSchema,
 	})
 	if err != nil {
-		return mail.BuildDeterministicFallbackDraft(sub.Name), pg.ContactEmailModeFallback, "fallback_llm_error"
+		return mail.BuildDeterministicFallbackDraftWithTemplate(sub.Name, templateCfg), pg.ContactEmailModeFallback, "fallback_llm_error"
 	}
 
 	validated, valErr := mail.ParseAndValidateThankYouJSON(comp.Text, d.policyDenylist, d.abortPrivacyCfg, corrID)
@@ -352,7 +355,7 @@ func (d contactEmailDeps) synthesizeThankYouDraft(
 			"correlationId": corrID,
 			"category":      category,
 		})
-		return mail.BuildDeterministicFallbackDraft(sub.Name), pg.ContactEmailModeFallback, "fallback_guardrail"
+		return mail.BuildDeterministicFallbackDraftWithTemplate(sub.Name, templateCfg), pg.ContactEmailModeFallback, "fallback_guardrail"
 	}
 
 	return validated, pg.ContactEmailModeAI, "ai_personalized"

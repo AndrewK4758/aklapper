@@ -11,6 +11,7 @@ export * from './cadence-artifacts.ts';
 export * from './cadence-sandbox.ts';
 export * from './cadence-stream.ts';
 export * from './career-dossiers.ts';
+export * from './contact-email-template.ts';
 export * from './errors.ts';
 export * from './forms.ts';
 export * from './loader-data.ts';
