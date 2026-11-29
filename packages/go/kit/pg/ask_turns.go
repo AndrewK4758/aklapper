@@ -87,7 +87,10 @@ func (s *Store) ReserveTurnTx(ctx context.Context, in ReserveTurnInput) (TurnRes
 	}
 	now := time.Now().UTC()
 
-	if s == nil || s.pool == nil {
+	if s == nil {
+		return NewMemoryStore().reserveTurnMemory(now, in, role, sessionID, reserveTokens)
+	}
+	if s.pool == nil {
 		return s.reserveTurnMemory(now, in, role, sessionID, reserveTokens)
 	}
 
@@ -259,7 +262,10 @@ func (s *Store) commitReadOnlyQuotaStatus(
 
 func (s *Store) ReconcileTurnTx(ctx context.Context, attemptID string, res contracts.AskResponse) (contracts.QuotaStatus, error) {
 	now := time.Now().UTC()
-	if s == nil || s.pool == nil {
+	if s == nil {
+		return NewMemoryStore().reconcileTurnMemory(now, attemptID, res)
+	}
+	if s.pool == nil {
 		return s.reconcileTurnMemory(now, attemptID, res)
 	}
 
@@ -356,7 +362,10 @@ func (s *Store) GetTurnByAttemptID(ctx context.Context, attemptID, sessionID str
 	now := time.Now().UTC()
 	sessionID = normalizeSessionID(sessionID)
 
-	if s == nil || s.pool == nil {
+	if s == nil {
+		return NewMemoryStore().getTurnMemory(now, attemptID, sessionID)
+	}
+	if s.pool == nil {
 		return s.getTurnMemory(now, attemptID, sessionID)
 	}
 

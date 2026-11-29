@@ -145,7 +145,7 @@ func hydrateWebAuthnCredential(
 	}
 
 	legacyHydrated := stored.BackupEligible == nil || stored.BackupState == nil
-	var rawFlags protocol.AuthenticatorFlags = protocol.FlagUserPresent
+	rawFlags := protocol.FlagUserPresent
 	if legacyHydrated {
 		if assertionFlags != nil {
 			if assertionFlags.HasBackupEligible() {

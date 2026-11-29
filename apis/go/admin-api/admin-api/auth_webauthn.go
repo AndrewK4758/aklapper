@@ -32,7 +32,7 @@ func beginPasskeyRegistration(
 		}
 		exclusions = append(exclusions, protocol.CredentialDescriptor{
 			Type:         protocol.PublicKeyCredentialType,
-			CredentialID: protocol.URLEncodedBase64(rawID),
+			CredentialID: rawID,
 			Transport:    toProtocolTransports(c.Transports),
 		})
 	}

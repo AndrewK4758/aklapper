@@ -26,7 +26,7 @@ const (
 
 var (
 	inputURLRe          = regexp.MustCompile(`(?i)\b(?:https?://|mailto:|www\.)[^\s<>()]+`)
-	inputMarkdownLinkRe = regexp.MustCompile(`!?\[([^\]]*)\]\([^)]*\)`)
+	inputMarkdownLinkRe = regexp.MustCompile(`!?\[([^]]*)]\([^)]*\)`)
 	inputHTMLTagRe      = regexp.MustCompile(`<[^>]+>`)
 	inputFenceTagRe     = regexp.MustCompile(`(?i)</?\s*untrusted_(?:visitor_data|chat_context)\s*>`)
 	multiSpaceRe        = regexp.MustCompile(`\s+`)

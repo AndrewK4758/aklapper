@@ -157,9 +157,15 @@ func FetchCreatorCatalog(ctx context.Context, cfg Config, opts FetchOptions) Fet
 			reqCtx, httpClient, targetURL, headers, cfg.AllowedOrigins, opts.CorrelationID,
 		)
 		if failRes != nil {
+			if resp != nil && resp.Body != nil {
+				_ = resp.Body.Close()
+			}
 			return *failRes
 		}
 		if doErr != nil {
+			if resp != nil && resp.Body != nil {
+				_ = resp.Body.Close()
+			}
 			if errors.Is(doErr, context.DeadlineExceeded) || errors.Is(reqCtx.Err(), context.DeadlineExceeded) {
 				return FetchResult{
 					ErrorCode: "AGENSI_TIMEOUT",

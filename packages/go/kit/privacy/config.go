@@ -32,7 +32,7 @@ var (
 	// ErrPrivacyAborted is returned when a fail-closed privacy rule halts stream emission.
 	ErrPrivacyAborted = errors.New("stream aborted by privacy guard")
 
-	unboundedQuantifierRe = regexp.MustCompile(`(^|[^\\])(?:\.\*|\.\+|\{\d+,\})`)
+	unboundedQuantifierRe = regexp.MustCompile(`(^|[^\\])(?:\.\*|\.\+|\{\d+,})`)
 
 	builtInSecretRules = []builtInSecretRule{
 		{
@@ -52,7 +52,7 @@ var (
 		},
 		{
 			name:        "github_token",
-			regex:       regexp.MustCompile(`(?:ghp_[0-9A-Za-z]{36}|github_pat_[0-9A-Za-z_]{22,82})`),
+			regex:       regexp.MustCompile(`ghp_[0-9A-Za-z]{36}|github_pat_[0-9A-Za-z_]{22,82}`),
 			fingerprint: ruleFingerprint("builtin", 3, "github_token"),
 		},
 		{

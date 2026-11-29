@@ -47,3 +47,7 @@ exclude:
     paths:
       - '**/*_test.go'
       - '**/testdata/**'
+  # Synthetic secret/credential redaction fixtures in Go unit/privacy tests
+  - name: HardcodedPasswords
+    paths:
+      - '**/*_test.go'

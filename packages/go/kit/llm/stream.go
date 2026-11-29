@@ -156,7 +156,7 @@ func IsDevUnlimitedEnabled() bool {
 		reason := "production_env"
 		if isVertex && !isProd {
 			reason = "vertex_provider"
-		} else if isVertex && isProd {
+		} else if isVertex {
 			reason = "production_and_vertex"
 		}
 		logLLMSeam("UNSOUND_CONDITION", "llm.config.dev_unlimited_refused", map[string]any{

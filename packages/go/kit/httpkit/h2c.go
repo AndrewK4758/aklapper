@@ -55,7 +55,7 @@ func NewH2CServer(addr string, handler http.Handler, baseCtx context.Context) *h
 // cancels BaseContext on ctx cancellation so active streams run detached cleanup, and drains cleanly.
 func ListenAndServeH2CGraceful(ctx context.Context, cfg H2CServerConfig) error {
 	if cfg.Handler == nil {
-		return errors.New("Handler is required")
+		return errors.New("handler is required")
 	}
 	if ctx == nil {
 		ctx = context.Background()

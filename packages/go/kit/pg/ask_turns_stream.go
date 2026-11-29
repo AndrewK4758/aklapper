@@ -92,7 +92,10 @@ func clampExtendedLease(now, createdAt, expiresAt time.Time, extension time.Dura
 // clamping strictly to min(created_at + 5m, expires_at) and failing closed if already expired.
 func (s *Store) ExtendTurnLeaseTx(ctx context.Context, attemptID string, extension time.Duration) (time.Time, error) {
 	now := time.Now().UTC()
-	if s == nil || s.pool == nil {
+	if s == nil {
+		return NewMemoryStore().extendTurnLeaseMemory(now, attemptID, extension)
+	}
+	if s.pool == nil {
 		return s.extendTurnLeaseMemory(now, attemptID, extension)
 	}
 
