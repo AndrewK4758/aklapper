@@ -73,6 +73,40 @@ function bindPerSecretAccess(
   }
 }
 
+function ensureServiceAccountExists(
+  projectId: string,
+  saEmail: string,
+  displayName: string,
+  dryRun: boolean,
+  execGcloud: GcloudExecRunner,
+): void {
+  const accountId = saEmail.split('@')[0]?.trim() ?? '';
+  if (!accountId || !saEmail.endsWith(`@${projectId}.iam.gserviceaccount.com`)) {
+    return;
+  }
+  if (dryRun) {
+    console.log(`[dry-run] Would ensure service account ${saEmail} exists in ${projectId}.`);
+    return;
+  }
+  try {
+    execGcloud(['iam', 'service-accounts', 'describe', saEmail, `--project=${projectId}`]);
+    return;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (!/NOT_FOUND|Unknown service account|does not exist/i.test(message)) {
+      throw err;
+    }
+  }
+  execGcloud([
+    'iam',
+    'service-accounts',
+    'create',
+    accountId,
+    `--project=${projectId}`,
+    `--display-name=${displayName}`,
+  ]);
+}
+
 export function ensureContactEmailAndAiAskBindings(context: ContactEmailTasksIamContext): void {
   const { projectId, region, deployerSa, dryRun, execGcloud } = context;
 
@@ -112,6 +146,13 @@ export function ensureContactEmailAndAiAskBindings(context: ContactEmailTasksIam
 
   const normalizedAiAskSa = context.aiAskSa?.trim();
   if (normalizedAiAskSa) {
+    ensureServiceAccountExists(
+      projectId,
+      normalizedAiAskSa,
+      'aklapper ai-ask Cloud Run runtime',
+      dryRun,
+      execGcloud,
+    );
     addServiceAccountBinding(
       projectId,
       normalizedAiAskSa,
@@ -138,6 +179,13 @@ export function ensureContactEmailAndAiAskBindings(context: ContactEmailTasksIam
   const normalizedTasksInvokerSa = context.tasksInvokerSa?.trim();
   const normalizedPortalApiSa = context.portalApiSa?.trim();
   if (normalizedTasksInvokerSa) {
+    ensureServiceAccountExists(
+      projectId,
+      normalizedTasksInvokerSa,
+      'aklapper Cloud Tasks OIDC invoker for ai-ask',
+      dryRun,
+      execGcloud,
+    );
     addCloudRunServiceBinding(
       projectId,
       region,
