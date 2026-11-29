@@ -58,6 +58,32 @@ export const AdminOverviewLoaderDataSchema = z.object({
 });
 export type AdminOverviewLoaderData = z.infer<typeof AdminOverviewLoaderDataSchema>;
 
+export const ContactEmailDeliveryStatusSchema = z.enum([
+  'pending',
+  'processing',
+  'sending',
+  'sent',
+  'fallback_sent',
+  'skipped_cap',
+  'skipped_unconfigured',
+  'failed',
+]);
+export type ContactEmailDeliveryStatus = z.infer<typeof ContactEmailDeliveryStatusSchema>;
+
+export const ContactEmailDeliveryModeSchema = z.enum(['pending', 'ai', 'fallback', 'none']);
+export type ContactEmailDeliveryMode = z.infer<typeof ContactEmailDeliveryModeSchema>;
+
+export const ContactEmailDeliverySummarySchema = z.object({
+  status: ContactEmailDeliveryStatusSchema,
+  deliveryMode: ContactEmailDeliveryModeSchema,
+  attemptCount: z.number().int().nonnegative(),
+  providerMessageId: z.string().nullable(),
+  lastErrorCode: z.string().nullable(),
+  sentAt: z.iso.datetime().nullable(),
+  updatedAt: z.iso.datetime(),
+});
+export type ContactEmailDeliverySummary = z.infer<typeof ContactEmailDeliverySummarySchema>;
+
 export const AdminInboxItemSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -69,6 +95,7 @@ export const AdminInboxItemSchema = z.object({
   attachmentSizeBytes: z.number().int().positive().nullable(),
   attachmentSha256: z.string().nullable(),
   visitorContext: InboxVisitorContextSchema.nullable().optional(),
+  emailDelivery: ContactEmailDeliverySummarySchema.nullable().optional(),
   createdAt: z.iso.datetime(),
 });
 export type AdminInboxItem = z.infer<typeof AdminInboxItemSchema>;

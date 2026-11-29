@@ -177,6 +177,12 @@ func newHandlerWithDeps(deps askStreamDeps, syncWait time.Duration) http.Handler
 	mux.HandleFunc("POST /v1/ask/stream", handleAskStreamPost(deps))
 	mux.HandleFunc("GET /v1/ask/turns/{attemptId}", handleTurnLookup(deps.store))
 
+	emailDeps := loadContactEmailDepsFromEnv(deps.store, deps.provider, deps.vectorStore)
+	if deps.contactEmail != nil {
+		emailDeps = *deps.contactEmail
+	}
+	mux.HandleFunc("POST /internal/tasks/contact-thank-you", handleContactThankYouTask(emailDeps))
+
 	grpcHealthPath, grpcHealthHandler := grpckit.NewHealthHandler("ai_ask.v1.AskService")
 	mux.Handle(grpcHealthPath, grpcHealthHandler)
 	askPath, askGRPCHandler := ai_askv1connect.NewAskServiceHandler(

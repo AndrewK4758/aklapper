@@ -9,6 +9,7 @@ import {
   ensureRunIamBinderRole,
   type GcloudExecRunner,
 } from './sync-gcp-iam-primitives.ts';
+import { ensureContactEmailAndAiAskBindings } from './sync-gcp-iam-tasks.ts';
 
 export {
   addProjectBinding,
@@ -18,6 +19,13 @@ export {
   RUN_IAM_BINDER_ROLE_ID,
   type GcloudExecRunner,
 } from './sync-gcp-iam-primitives.ts';
+export {
+  AI_ASK_SA_OPTIONAL_SECRETS,
+  AI_ASK_SA_REQUIRED_SECRETS,
+  CADENCE_DEMO_SA_OPTIONAL_SECRETS,
+  CADENCE_DEMO_SA_REQUIRED_SECRETS,
+  DEFAULT_CONTACT_EMAIL_TASKS_QUEUE,
+} from './sync-gcp-iam-tasks.ts';
 
 export const PORTAL_SA_ALLOWED_SECRETS = ['INTERNAL_AUTH_SECRET'] as const;
 export const PORTAL_API_SA_REQUIRED_SECRETS = [
@@ -54,6 +62,9 @@ export interface EnsureRuntimeServiceAccountBindingsOptions {
   readonly portalApiSa?: string;
   readonly adminSa?: string;
   readonly adminApiSa?: string;
+  readonly aiAskSa?: string;
+  readonly tasksInvokerSa?: string;
+  readonly cloudTasksQueue?: string;
   readonly migratorSa?: string;
   readonly pg19VmSa?: string;
   readonly pg19BackupBucket?: string;
@@ -136,6 +147,9 @@ export function ensureRuntimeServiceAccountBindings(
     portalApiSa,
     adminSa,
     adminApiSa,
+    aiAskSa,
+    tasksInvokerSa,
+    cloudTasksQueue,
     migratorSa,
     pg19VmSa,
     pg19BackupBucket,
@@ -180,40 +194,37 @@ export function ensureRuntimeServiceAccountBindings(
 
   const normalizedRegion = region.trim() || 'us-central1';
 
-  const saGrants: Array<{
-    sa?: string;
-    roles: readonly string[];
-    allowDeployerImpersonation: boolean;
-  }> = [
-    {
-      sa: runtimeSa,
-      roles: ['roles/run.invoker', 'roles/secretmanager.secretAccessor', 'roles/aiplatform.user'],
-      allowDeployerImpersonation: true,
-    },
-    {
-      sa: migratorSa,
-      roles: ['roles/secretmanager.secretAccessor'],
-      allowDeployerImpersonation: true,
-    },
-  ];
-
-  for (const grant of saGrants) {
-    const targetSa = grant.sa?.trim();
-    if (!targetSa) continue;
-    for (const role of grant.roles) {
-      addProjectBinding(normalizedProject, `serviceAccount:${targetSa}`, role, dryRun, execGcloud);
-    }
-    if (grant.allowDeployerImpersonation) {
-      addServiceAccountBinding(
-        normalizedProject,
-        targetSa,
-        'roles/iam.serviceAccountUser',
-        `serviceAccount:${normalizedDeployer}`,
-        dryRun,
-        execGcloud,
-      );
-    }
+  const normalizedMigratorSa = migratorSa?.trim();
+  if (normalizedMigratorSa) {
+    addProjectBinding(
+      normalizedProject,
+      `serviceAccount:${normalizedMigratorSa}`,
+      'roles/secretmanager.secretAccessor',
+      dryRun,
+      execGcloud,
+    );
+    addServiceAccountBinding(
+      normalizedProject,
+      normalizedMigratorSa,
+      'roles/iam.serviceAccountUser',
+      `serviceAccount:${normalizedDeployer}`,
+      dryRun,
+      execGcloud,
+    );
   }
+
+  ensureContactEmailAndAiAskBindings({
+    projectId: normalizedProject,
+    region: normalizedRegion,
+    deployerSa: normalizedDeployer,
+    runtimeSa,
+    aiAskSa,
+    tasksInvokerSa,
+    portalApiSa,
+    cloudTasksQueue,
+    dryRun,
+    execGcloud,
+  });
 
   const scopedContext = {
     projectId: normalizedProject,

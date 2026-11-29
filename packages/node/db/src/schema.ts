@@ -18,6 +18,11 @@ import {
 import { analyticsEvents, analyticsSessions } from './schema-analytics.ts';
 
 export { analyticsEvents, analyticsSessions };
+export {
+  type ContactEmailDeliveryMode,
+  type ContactEmailDeliveryStatus,
+  contactEmailDeliveries,
+} from './schema-contact-email.ts';
 export { careerDossiers } from './schema-dossiers.ts';
 export { sandboxRuns, sandboxTurns } from './schema-sandbox.ts';
 

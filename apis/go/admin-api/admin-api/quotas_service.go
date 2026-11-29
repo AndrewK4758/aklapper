@@ -10,6 +10,7 @@ import (
 	"github.com/AndrewK4758/aklapper/packages/go/kit/contracts"
 	adminv1 "github.com/AndrewK4758/aklapper/packages/go/kit/gen/admin/v1"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/gen/admin/v1/adminv1connect"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type adminQuotasServiceServer struct {
@@ -125,6 +126,55 @@ func (s *adminQuotasServiceServer) ResetRateLimitBucket(
 	return connect.NewResponse(&adminv1.ResetRateLimitBucketResponse{Reset_: tag.RowsAffected() > 0}), nil
 }
 
+type purgeStaleRateLimitArgs struct {
+	cutoff           time.Time
+	globalToday      string
+	emailDayToday    string
+	emailAIDayToday  string
+	rcptActiveCutoff time.Time
+}
+
+func buildPurgeStaleRateLimitBucketsArgs(now time.Time, olderThanHours int) purgeStaleRateLimitArgs {
+	hours := olderThanHours
+	if hours <= 0 {
+		hours = 24
+	}
+	if hours > 24*365 {
+		hours = 24 * 365
+	}
+	nowUTC := now.UTC()
+	today := nowUTC.Format("2006-01-02")
+	return purgeStaleRateLimitArgs{
+		cutoff:           nowUTC.Add(-time.Duration(hours) * time.Hour),
+		globalToday:      "global:" + today,
+		emailDayToday:    "contact_email:day:" + today,
+		emailAIDayToday:  "contact_email:ai_day:" + today,
+		rcptActiveCutoff: nowUTC.Add(-24 * time.Hour),
+	}
+}
+
+func purgeStaleRateLimitBuckets(ctx context.Context, execer interface {
+	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
+}, now time.Time, olderThanHours int) (int32, error) {
+	args := buildPurgeStaleRateLimitBucketsArgs(now, olderThanHours)
+	tag, err := execer.Exec(
+		ctx,
+		`DELETE FROM rate_limit_buckets
+		 WHERE window_start <= $1
+		   AND scope_key NOT IN ($2, $3, $4)
+		   AND NOT (scope_key LIKE 'contact_email:rcpt:%' AND window_start > $5)`,
+		args.cutoff,
+		args.globalToday,
+		args.emailDayToday,
+		args.emailAIDayToday,
+		args.rcptActiveCutoff,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return int32(tag.RowsAffected()), nil
+}
+
 func (s *adminQuotasServiceServer) PurgeStaleRateLimitBuckets(
 	ctx context.Context,
 	req *connect.Request[adminv1.PurgeStaleRateLimitBucketsRequest],
@@ -133,17 +183,9 @@ func (s *adminQuotasServiceServer) PurgeStaleRateLimitBuckets(
 	if _, err := s.deps.requireAdminAuth(ctx, req.Header(), ""); err != nil {
 		return nil, err
 	}
-	hours := int(req.Msg.GetOlderThanHours())
-	if hours <= 0 {
-		hours = 24
-	}
-	if hours > 24*365 {
-		hours = 24 * 365
-	}
-	cutoff := s.deps.now().UTC().Add(-time.Duration(hours) * time.Hour)
-	tag, err := s.deps.store.Pool().Exec(ctx, `DELETE FROM rate_limit_buckets WHERE window_start <= $1`, cutoff)
+	purgedCount, err := purgeStaleRateLimitBuckets(ctx, s.deps.store.Pool(), s.deps.now(), int(req.Msg.GetOlderThanHours()))
 	if err != nil {
 		return nil, mapAdminStoreError(err, corrID)
 	}
-	return connect.NewResponse(&adminv1.PurgeStaleRateLimitBucketsResponse{PurgedCount: int32(tag.RowsAffected())}), nil
+	return connect.NewResponse(&adminv1.PurgeStaleRateLimitBucketsResponse{PurgedCount: purgedCount}), nil
 }

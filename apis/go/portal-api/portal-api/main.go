@@ -30,6 +30,7 @@ type portalServiceDeps struct {
 	explicitDailySalt string
 	agensiHTTPClient  *http.Client
 	nowFn             func() time.Time
+	contactEmail      *contactEmailDispatcher
 }
 
 func (d portalServiceDeps) now() time.Time {
@@ -132,10 +133,14 @@ func main() {
 	geoReader := geoip.NewReader("", nil)
 	defer func() { _ = geoReader.Close() }()
 
+	emailDispatcher := newContactEmailDispatcherFromEnv(store, "")
+	defer emailDispatcher.Wait()
+
 	handler := newHandler(portalServiceDeps{
 		store:             store,
 		geoReader:         geoReader,
 		explicitDailySalt: dailySalt,
+		contactEmail:      emailDispatcher,
 	})
 
 	addr := httpkit.ListenAddr("8084")

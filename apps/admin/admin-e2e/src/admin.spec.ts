@@ -413,6 +413,54 @@ test.describe('admin SSR end-to-end journeys', () => {
 
         await page.getByRole('link', { name: 'Inbox', exact: true }).click();
         await expect(page).toHaveURL(/\/inbox$/);
+        if (HAS_DATABASE_URL) {
+          const emailSubId = randomUUID();
+          const legacySubId = randomUUID();
+          const emailTag = `e2e-email-${Date.now()}`;
+          const dbPool = createDbPool();
+          try {
+            await dbPool.query(
+              `INSERT INTO contact_submissions (id, name, email, message)
+               VALUES
+                 ($1::uuid, 'Ada Lovelace', $3, 'Testing thank-you email delivery strip rendering.'),
+                 ($2::uuid, 'Legacy Visitor', $4, 'Testing legacy submission without delivery record.')`,
+              [
+                emailSubId,
+                legacySubId,
+                `${emailTag}-sent@example.com`,
+                `${emailTag}-legacy@example.com`,
+              ],
+            );
+            await dbPool.query(
+              `INSERT INTO contact_email_deliveries (submission_id, status, delivery_mode, attempt_count, idempotency_key, sent_at)
+               VALUES ($1::uuid, 'sent', 'ai', 1, $2, NOW())`,
+              [emailSubId, `contact-thank-you/${emailSubId}`],
+            );
+
+            await page.getByLabel('Search Submissions').fill(`${emailTag}-sent@example.com`);
+            await page.getByRole('button', { name: 'Search' }).click();
+            await page.getByText(`${emailTag}-sent@example.com`).first().click();
+            const sentStrip = page.getByTestId('inbox-email-delivery');
+            await expect(sentStrip).toBeVisible();
+            await expect(sentStrip).toContainText('Thank-You Email');
+            await expect(sentStrip).toContainText('Sent');
+            await expect(sentStrip).toContainText('ai');
+
+            await page.getByLabel('Search Submissions').fill(`${emailTag}-legacy@example.com`);
+            await page.getByRole('button', { name: 'Search' }).click();
+            await page.getByText(`${emailTag}-legacy@example.com`).first().click();
+            const legacyStrip = page.getByTestId('inbox-email-delivery');
+            await expect(legacyStrip).toBeVisible();
+            await expect(legacyStrip).toContainText('Not recorded');
+          } finally {
+            await dbPool
+              .query('DELETE FROM contact_submissions WHERE id = ANY($1::uuid[])', [
+                [emailSubId, legacySubId],
+              ])
+              .catch(() => {});
+            await dbPool.end();
+          }
+        }
         await page.getByLabel('Search Submissions').fill('no-such-submission-99999');
         await page.getByRole('button', { name: 'Search' }).click();
         await expect(page).toHaveURL(/\/inbox\?q=no-such-submission-99999$/);

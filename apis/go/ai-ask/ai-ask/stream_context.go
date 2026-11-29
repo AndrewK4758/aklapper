@@ -32,6 +32,7 @@ type askStreamDeps struct {
 	leaseRenewInterval time.Duration
 	smallChatModel     string
 	preambleTimeout    time.Duration
+	contactEmail       *contactEmailDeps
 }
 
 type askStreamInput struct {

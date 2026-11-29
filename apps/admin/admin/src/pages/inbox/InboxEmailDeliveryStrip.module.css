@@ -1,0 +1,46 @@
+@layer component {
+  .strip {
+    display: grid;
+    gap: var(--sf-space-3);
+    padding: var(--sf-space-4);
+    background: var(--sf-bg-panel);
+    border: var(--sf-border-width) solid var(--sf-border);
+    border-radius: var(--sf-radius-sm);
+  }
+
+  .header {
+    display: flex;
+    align-items: var(--sf-align-center);
+    justify-content: var(--sf-justify-between);
+    flex-wrap: wrap;
+    gap: var(--sf-space-3);
+  }
+
+  .label {
+    display: block;
+    font-size: var(--sf-text-xs);
+    color: var(--sf-fg-cmt);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .empty {
+    margin: var(--sf-space-0);
+    font-size: var(--sf-text-xs);
+    color: var(--sf-fg-cmt);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: var(--sf-space-3);
+    font-size: var(--sf-text-xs);
+    color: var(--sf-fg-bone);
+  }
+
+  .errorCode {
+    font-family: var(--sf-font-mono);
+    color: var(--sf-fg-prop);
+    word-break: break-word;
+  }
+}
