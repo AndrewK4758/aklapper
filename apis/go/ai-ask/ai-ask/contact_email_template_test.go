@@ -66,6 +66,17 @@ func TestContactThankYouWorker_FreshCMSTemplatePropagationAndFallbacks(t *testin
 		if sender.count() != 1 || !strings.Contains(sender.sent[0].HTMLBody, "EDITION ONE") {
 			t.Fatalf("expected EDITION ONE in first email HTML")
 		}
+		if !strings.Contains(sender.sent[0].HTMLBody, `<meta name="color-scheme" content="dark">`) ||
+			!strings.Contains(sender.sent[0].HTMLBody, `#181716`) ||
+			!strings.Contains(sender.sent[0].HTMLBody, `#ffd300`) ||
+			!strings.Contains(sender.sent[0].HTMLBody, `href="https://github.com/AndrewK4758"`) ||
+			!strings.Contains(sender.sent[0].HTMLBody, `href="https://linkedin.com/in/andrew-klapper-a9204b23b/"`) {
+			t.Fatalf("expected dark Solar Forge theme and locked social links in worker HTML")
+		}
+		wantWorkerSig := "Best regards,\n\nAndrew Klapper\nGitHub:   https://github.com/AndrewK4758\nLinkedIn: https://linkedin.com/in/andrew-klapper-a9204b23b/"
+		if !strings.Contains(sender.sent[0].TextBody, wantWorkerSig) {
+			t.Fatalf("expected blank-line signature with aligned GitHub/LinkedIn links in worker plain text, got:\n%s", sender.sent[0].TextBody)
+		}
 
 		// Update CMS JSON in-place and process a second task immediately
 		cfg.HeaderEyebrow = "EDITION TWO"

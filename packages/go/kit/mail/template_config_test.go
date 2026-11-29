@@ -39,15 +39,18 @@ func TestThankYouTemplateConfig_RenderWithAutoEscapingAndLockedFooter(t *testing
 	if !strings.Contains(htmlBody, `href="https://andrew-k.us"`) || !strings.Contains(htmlBody, "andrew@andrew-k.us") {
 		t.Fatalf("expected locked brand URL and reply-to in HTML")
 	}
-	if !strings.Contains(htmlBody, "Warmly,") || !strings.Contains(htmlBody, "Andrew K.") {
-		t.Fatalf("expected custom signature in HTML")
+	if !strings.Contains(htmlBody, "Warmly,") || !strings.Contains(htmlBody, "Andrew K.") ||
+		!strings.Contains(htmlBody, `href="https://github.com/AndrewK4758"`) ||
+		!strings.Contains(htmlBody, `href="https://linkedin.com/in/andrew-klapper-a9204b23b/"`) {
+		t.Fatalf("expected custom signature and locked social links in HTML")
 	}
 
 	if !strings.Contains(textBody, "Hi Jordan,") {
 		t.Fatalf("expected greeting in plain text")
 	}
-	if !strings.Contains(textBody, "Warmly,\nAndrew K.") {
-		t.Fatalf("expected custom signature in plain text, got:\n%s", textBody)
+	wantSig := "Warmly,\n\nAndrew K.\nGitHub:   https://github.com/AndrewK4758\nLinkedIn: https://linkedin.com/in/andrew-klapper-a9204b23b/"
+	if !strings.Contains(textBody, wantSig) {
+		t.Fatalf("expected custom signature with locked social links in plain text, got:\n%s", textBody)
 	}
 	if !strings.Contains(textBody, "https://andrew-k.us") ||
 		!strings.Contains(textBody, "Reply directly to andrew@andrew-k.us. Custom tagline <tag> & notes.") {

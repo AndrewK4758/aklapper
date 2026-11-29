@@ -313,8 +313,8 @@ func TestBrandTemplateRendererParityEscapingAndFallback(t *testing.T) {
 		if err != nil {
 			t.Fatalf("RenderThankYouEmail failed: %v", err)
 		}
-		if !strings.Contains(htmlBody, "#0f172a") || !strings.Contains(htmlBody, "#f59e0b") || !strings.Contains(htmlBody, "andrew-k.us") {
-			t.Fatalf("HTML missing Solar Forge brand tokens or domain: %s", htmlBody)
+		if !strings.Contains(htmlBody, "#121110") || !strings.Contains(htmlBody, "#181716") || !strings.Contains(htmlBody, "#ffd300") || !strings.Contains(htmlBody, `<meta name="color-scheme" content="dark">`) || !strings.Contains(htmlBody, "andrew-k.us") {
+			t.Fatalf("HTML missing Solar Forge dark brand tokens or domain: %s", htmlBody)
 		}
 		if !strings.Contains(textBody, "Hi Ada,") || !strings.Contains(textBody, draft.Paragraphs[0]) || !strings.Contains(textBody, draft.Paragraphs[1]) {
 			t.Fatalf("plain-text body missing expected copy parity: %s", textBody)
