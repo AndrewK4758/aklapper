@@ -7,6 +7,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/contracts"
+	"github.com/AndrewK4758/aklapper/packages/go/kit/mail"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/privacy"
 )
 
@@ -103,7 +104,35 @@ func validateAndSanitizeSiteContent(
 		}
 	}
 
-	if trimmedKey == "portal-home" || trimmedKey == "portal-about" || trimmedKey == "portal-ask" {
+	if trimmedKey == "portal-contact-email" {
+		validatedCfg, vErr := mail.ValidateThankYouTemplateConfigJSON(metadataJSON)
+		if vErr != nil {
+			logAdminSeam("UNSOUND_CONDITION", "admin.cms.site_content_invalid_payload", map[string]any{
+				"surface":       "site_content.portal-contact-email",
+				"correlationId": corrID,
+			})
+			return "", newAdminError(
+				connect.CodeInvalidArgument,
+				contracts.ErrCodeValidation,
+				http.StatusBadRequest,
+				"Invalid portal-contact-email template metadata: "+vErr.Error(),
+				"Correct the contact thank-you email template fields and retry.",
+				corrID,
+				nil,
+			)
+		}
+		cfgBytes, mErr := json.Marshal(validatedCfg)
+		if mErr != nil {
+			return "", newAdminError(connect.CodeInvalidArgument, contracts.ErrCodeValidation, http.StatusBadRequest, "Failed to encode portal-contact-email metadata.", "Fix template fields and retry.", corrID, nil)
+		}
+		var normalizedMeta map[string]any
+		if uErr := json.Unmarshal(cfgBytes, &normalizedMeta); uErr != nil {
+			return "", newAdminError(connect.CodeInvalidArgument, contracts.ErrCodeValidation, http.StatusBadRequest, "Failed to normalize portal-contact-email metadata.", "Fix template fields and retry.", corrID, nil)
+		}
+		parsedMeta = normalizedMeta
+	}
+
+	if trimmedKey == "portal-home" || trimmedKey == "portal-about" || trimmedKey == "portal-ask" || trimmedKey == "portal-contact-email" {
 		denylist, dlErr := privacy.LoadPolicyDenylistFromEnv()
 		if dlErr != nil {
 			return "", newAdminError(connect.CodeInternal, contracts.ErrCodeInternal, http.StatusInternalServerError, "Privacy denylist configuration is invalid.", "Check DOSSIER_PRIVACY_DENYLIST.", corrID, nil)

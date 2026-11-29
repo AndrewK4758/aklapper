@@ -284,11 +284,12 @@ describe('@aklapper/db', () => {
       'spec-challenge-proof-ledger',
     ]);
     expect(DEFAULT_MENU_ITEMS.some(item => item.adminOnly)).toBe(true);
-    expect(Object.keys(SITE_CONTENT_KEYS)).toHaveLength(10);
+    expect(Object.keys(SITE_CONTENT_KEYS)).toHaveLength(11);
     expect(SITE_CONTENT_KEYS.portalAbout).toBe('portal-about');
     expect(SITE_CONTENT_KEYS.portalAgensi).toBe('portal-agensi');
     expect(SITE_CONTENT_KEYS.portalAsk).toBe('portal-ask');
     expect(SITE_CONTENT_KEYS.portalContact).toBe('portal-contact');
+    expect(SITE_CONTENT_KEYS.portalContactEmail).toBe('portal-contact-email');
     expect(TERMINAL_PROFILE_SLUGS.portalHome).toBe('portal-home');
     expect(TERMINAL_PROFILE_SLUGS.adminOps).toBe('admin-ops');
     expect('portalMaintenance' in TERMINAL_PROFILE_SLUGS).toBe(false);
