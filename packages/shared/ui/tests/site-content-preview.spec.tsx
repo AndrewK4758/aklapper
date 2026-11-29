@@ -321,6 +321,20 @@ describe('@aklapper/ui site-content preview primitives', () => {
 
     expect(screen.getByText('SOLAR FORGE STUDIO')).toBeTruthy();
     expect(screen.getByText('Thanks for connecting')).toBeTruthy();
+    expect(screen.getByText('Best regards,')).toBeTruthy();
+    expect(screen.getByText('Andrew Klapper')).toBeTruthy();
+    const githubLink = screen.getByRole('link', { name: 'https://github.com/AndrewK4758' });
+    expect(githubLink.getAttribute('href')).toBe('https://github.com/AndrewK4758');
+    expect(githubLink.getAttribute('target')).toBe('_blank');
+    expect(githubLink.getAttribute('rel')).toBe('noreferrer noopener');
+    const linkedInLink = screen.getByRole('link', {
+      name: 'https://linkedin.com/in/andrew-klapper-a9204b23b/',
+    });
+    expect(linkedInLink.getAttribute('href')).toBe(
+      'https://linkedin.com/in/andrew-klapper-a9204b23b/',
+    );
+    expect(linkedInLink.getAttribute('target')).toBe('_blank');
+    expect(linkedInLink.getAttribute('rel')).toBe('noreferrer noopener');
     const brandLink = screen.getByRole('link', { name: 'andrew-k.us' });
     expect(brandLink.getAttribute('href')).toBe('https://andrew-k.us');
     expect(screen.getByText(/Reply directly to andrew@andrew-k\.us\./)).toBeTruthy();
@@ -329,29 +343,45 @@ describe('@aklapper/ui site-content preview primitives', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Plain Text' }));
     const pre = screen.getByLabelText('Solar Forge plain-text email preview');
     expect(pre.textContent).toContain('Hi Alex,');
+    expect(pre.textContent).toContain(
+      'Best regards,\n\nAndrew Klapper\nGitHub:   https://github.com/AndrewK4758\nLinkedIn: https://linkedin.com/in/andrew-klapper-a9204b23b/',
+    );
     expect(pre.textContent).toContain('https://andrew-k.us');
     expect(pre.textContent).toContain('Reply directly to andrew@andrew-k.us.');
     expect(pre.textContent).toContain(
       'If you have additional details to share, just reply directly.',
     );
 
-    // Switch to Sample AI body mode and switch viewport to mobile while preserving tabs
+    // Switch to Sample AI body mode, update signature fields, and switch viewport to mobile
     fireEvent.click(screen.getByRole('button', { name: 'Sample AI' }));
+    const editedMetadata = {
+      ...initialMetadata,
+      signatureClosing: 'Thanks again,',
+      signatureName: 'Andrew K.',
+    };
     rerender(
       <SiteContentPreviewCanvas
         contentKey={SITE_CONTENT_KEYS.portalContactEmail}
-        metadata={initialMetadata}
+        metadata={editedMetadata}
         viewport='mobile'
       />,
     );
     expect(container.querySelector('[data-preview-viewport="mobile"]')).not.toBeNull();
     expect(container.querySelector('[data-email-preview-body="ai-sample"]')).not.toBeNull();
     expect(container.querySelector('[data-email-preview-format="text"]')).not.toBeNull();
+    expect(screen.getByLabelText('Solar Forge plain-text email preview').textContent).toContain(
+      'Thanks again,\n\nAndrew K.\nGitHub:   https://github.com/AndrewK4758\nLinkedIn: https://linkedin.com/in/andrew-klapper-a9204b23b/',
+    );
 
-    // Switch back to HTML and verify CMS chrome stays live in Sample AI mode
+    // Switch back to HTML and verify live signature edits + locked URLs stay intact in Sample AI mode
     fireEvent.click(screen.getByRole('button', { name: 'HTML' }));
     expect(screen.getByText('SOLAR FORGE STUDIO')).toBeTruthy();
     expect(screen.getByText('Thanks for reaching out about platform engineering')).toBeTruthy();
+    expect(screen.getByText('Thanks again,')).toBeTruthy();
+    expect(screen.getByText('Andrew K.')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'https://github.com/AndrewK4758' }).getAttribute('href'),
+    ).toBe('https://github.com/AndrewK4758');
 
     // Invalid HTML markup in draft fails schema parse cleanly without injecting DOM elements
     rerender(

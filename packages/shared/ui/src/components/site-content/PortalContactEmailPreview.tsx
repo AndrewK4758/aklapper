@@ -20,16 +20,24 @@ const SAMPLE_AI_PARAGRAPHS: readonly string[] = [
 const LOCKED_BRAND_URL = 'https://andrew-k.us';
 const LOCKED_BRAND_HOST = 'andrew-k.us';
 const LOCKED_REPLY_TO = 'andrew@andrew-k.us';
+const LOCKED_GITHUB_URL = 'https://github.com/AndrewK4758';
+const LOCKED_LINKEDIN_URL = 'https://linkedin.com/in/andrew-klapper-a9204b23b/';
+
+const LOCKED_SOCIAL_LINKS = [
+  { label: 'GitHub', url: LOCKED_GITHUB_URL },
+  { label: 'LinkedIn', url: LOCKED_LINKEDIN_URL },
+] as const;
 
 function buildPlainTextPreview(
   paragraphs: readonly string[],
   content: PortalContactEmailContent,
 ): string {
-  const blocks: string[] = [
-    SAMPLE_VISITOR_GREETING,
-    ...paragraphs,
-    `${content.signatureClosing}\n${content.signatureName}`,
-  ];
+  const signatureText = [
+    `${content.signatureClosing}\n\n${content.signatureName}`,
+    `GitHub:   ${LOCKED_GITHUB_URL}`,
+    `LinkedIn: ${LOCKED_LINKEDIN_URL}`,
+  ].join('\n');
+  const blocks: string[] = [SAMPLE_VISITOR_GREETING, ...paragraphs, signatureText];
   const footerLines = [
     '--',
     `Andrew Klapper // ${LOCKED_BRAND_HOST}`,
@@ -46,7 +54,6 @@ export function PortalContactEmailPreview({ content }: PortalContactEmailPreview
   const activeSubject = bodyMode === 'fallback' ? content.fallbackSubject : SAMPLE_AI_SUBJECT;
   const activeParagraphs =
     bodyMode === 'fallback' ? content.fallbackParagraphs : SAMPLE_AI_PARAGRAPHS;
-  const signatureBlock = `${content.signatureClosing}\n${content.signatureName}`;
   const plainTextBody = buildPlainTextPreview(activeParagraphs, content);
 
   return (
@@ -115,7 +122,25 @@ export function PortalContactEmailPreview({ content }: PortalContactEmailPreview
                   {paragraph}
                 </p>
               ))}
-              <p className={styles.emailParagraph}>{signatureBlock}</p>
+              <div className={styles.emailSignature}>
+                <p className={styles.emailSignatureClosing}>{content.signatureClosing}</p>
+                <p className={styles.emailSignatureName}>{content.signatureName}</p>
+                <div className={styles.emailSocialList}>
+                  {LOCKED_SOCIAL_LINKS.map(link => (
+                    <div key={link.label} className={styles.emailSocialRow}>
+                      <span className={styles.emailSocialLabel}>{link.label}:</span>
+                      <a
+                        href={link.url}
+                        target='_blank'
+                        rel='noreferrer noopener'
+                        className={styles.emailSocialLink}
+                      >
+                        {link.url}
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
             <footer className={styles.emailFooter}>
               <div>

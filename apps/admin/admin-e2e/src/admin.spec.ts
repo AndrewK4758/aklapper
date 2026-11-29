@@ -349,8 +349,21 @@ test.describe('admin SSR end-to-end journeys', () => {
         await expect(previewAside).toContainText('SOLAR FORGE STUDIO');
         await expect(previewAside).toContainText('andrew@andrew-k.us');
         await expect(previewAside.locator('a[href="https://andrew-k.us"]')).toBeVisible();
+        await expect(
+          previewAside.locator('a[href="https://github.com/AndrewK4758"]'),
+        ).toBeVisible();
+        await expect(
+          previewAside.locator('a[href="https://linkedin.com/in/andrew-klapper-a9204b23b/"]'),
+        ).toBeVisible();
+        const cardBg = await previewAside
+          .locator('article[aria-label="Solar Forge HTML email preview"]')
+          .evaluate(el => getComputedStyle(el).backgroundColor);
+        expect(cardBg).not.toBe('rgb(248, 250, 252)');
 
         await previewAside.getByRole('button', { name: 'Plain Text', exact: true }).click();
+        await expect(previewAside.locator('pre')).toContainText(
+          'Best regards,\n\nAndrew Klapper\nGitHub:   https://github.com/AndrewK4758\nLinkedIn: https://linkedin.com/in/andrew-klapper-a9204b23b/',
+        );
         await expect(previewAside.locator('pre')).toContainText('https://andrew-k.us');
         await expect(previewAside.locator('pre')).toContainText(
           'Reply directly to andrew@andrew-k.us.',

@@ -74,7 +74,7 @@
   }
 
   .emailBackdrop {
-    background-color: oklch(0.208 0.042 265.755);
+    background-color: var(--sf-bg-frame);
     padding: var(--sf-space-4) var(--sf-space-3);
     border-radius: var(--sf-radius-md);
     border: var(--sf-border-width) solid var(--sf-border);
@@ -83,16 +83,16 @@
   .emailCard {
     max-width: calc(var(--sf-size-unit) * 37.5);
     margin-inline: auto;
-    background-color: oklch(0.984 0.003 247.858);
-    color: oklch(0.279 0.041 260.031);
+    background-color: var(--sf-bg-editor);
+    color: var(--sf-fg-prop);
     border-radius: var(--sf-radius-md);
     overflow: hidden;
-    border: var(--sf-border-width) solid oklch(0.372 0.044 257.287);
+    border: var(--sf-border-width) solid var(--sf-border);
     font-family: var(--sf-font-sans);
   }
 
   .emailHeader {
-    background-color: oklch(0.208 0.042 265.755);
+    background-color: var(--sf-bg-frame);
     padding: var(--sf-space-4) var(--sf-space-5);
     border-bottom: calc(var(--sf-border-width) * 3) solid var(--sf-gold);
   }
@@ -101,7 +101,7 @@
     font-size: var(--sf-text-md);
     font-weight: var(--sf-weight-bold);
     letter-spacing: 0.04em;
-    color: oklch(0.984 0.003 247.858);
+    color: var(--sf-fg-bone);
     word-break: break-word;
   }
 
@@ -123,23 +123,70 @@
     margin: 0;
     font-size: var(--sf-text-sm);
     line-height: 1.6;
-    color: oklch(0.279 0.041 260.031);
+    color: var(--sf-fg-prop);
     white-space: pre-line;
     word-break: break-word;
   }
 
+  .emailSignature {
+    margin-top: var(--sf-space-2);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .emailSignatureClosing {
+    margin: 0 0 var(--sf-space-4) 0;
+    font-size: var(--sf-text-sm);
+    line-height: 1.6;
+    color: var(--sf-fg-prop);
+    word-break: break-word;
+  }
+
+  .emailSignatureName {
+    margin: 0 0 var(--sf-space-2) 0;
+    font-size: var(--sf-text-sm);
+    line-height: 1.6;
+    font-weight: var(--sf-weight-semibold);
+    color: var(--sf-fg-bone);
+    word-break: break-word;
+  }
+
+  .emailSocialList {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--sf-space-3);
+    font-family: var(--sf-font-mono);
+    font-size: var(--sf-text-xs);
+    line-height: 1.6;
+  }
+
+  .emailSocialRow {
+    display: contents;
+  }
+
+  .emailSocialLabel {
+    color: var(--sf-fg-op);
+    white-space: nowrap;
+  }
+
+  .emailSocialLink {
+    color: var(--sf-gold);
+    text-decoration: underline;
+    word-break: break-all;
+  }
+
   .emailFooter {
-    background-color: oklch(0.968 0.007 247.896);
+    background-color: var(--sf-bg-panel);
     padding: var(--sf-space-3) var(--sf-space-5);
-    border-top: var(--sf-border-width) solid oklch(0.929 0.013 255.508);
+    border-top: var(--sf-border-width) solid var(--sf-border);
     font-size: var(--sf-text-xs);
     line-height: 1.5;
-    color: oklch(0.446 0.043 257.281);
+    color: var(--sf-fg-op);
     word-break: break-word;
   }
 
   .emailFooterLink {
-    color: oklch(0.208 0.042 265.755);
+    color: var(--sf-gold);
     text-decoration: underline;
   }
 
