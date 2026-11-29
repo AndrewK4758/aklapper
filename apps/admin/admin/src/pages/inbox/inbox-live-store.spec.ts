@@ -281,4 +281,125 @@ describe('mergeLiveInboxData non-disruptive render-time merge', () => {
     expect(stale.items[0]!.emailDelivery?.status).toBe('sending');
     expect(stale.selectedItem?.emailDelivery?.status).toBe('sending');
   });
+
+  it('evicts deleted SSE submissions so loader revalidation never resurrects them and resets on unmount', () => {
+    FakeEventSource.instances = [];
+    const doc = new FakeDoc();
+    const store = createInboxLiveStore({
+      endpoint: '/api/inbox/stream',
+      EventSourceCtor: FakeEventSource as unknown as typeof EventSource,
+      doc: doc as unknown as Document,
+    });
+
+    const unsub = store.subscribe(() => undefined);
+    const created = makeItem({
+      id: '55555555-5555-4555-8555-555555555555',
+      name: 'Ephemeral Submission',
+      createdAt: '2026-11-29T05:10:00.000Z',
+    });
+    FakeEventSource.instances[0]!.emit('submission_created', created, 'v1|c1');
+    FakeEventSource.instances[0]!.emit(
+      'email_delivery_updated',
+      {
+        submissionId: created.id,
+        emailDelivery: {
+          status: 'sent',
+          deliveryMode: 'ai',
+          attemptCount: 1,
+          providerMessageId: 're_evict',
+          lastErrorCode: null,
+          sentAt: '2026-11-29T05:10:01.000Z',
+          updatedAt: '2026-11-29T05:10:01.000Z',
+        },
+      },
+      'v1|c2',
+    );
+    expect(store.getSnapshot().createdItems).toHaveLength(1);
+    expect(store.getSnapshot().deliveryUpdatesById[created.id]?.status).toBe('sent');
+
+    // Simulate single/bulk delete eviction followed by loader revalidation (server omits deleted row).
+    store.evictSubmissions([created.id]);
+    const revalidated: AdminInboxLoaderData = {
+      items: [],
+      totalCount: 0,
+      page: 1,
+      pageSize: 20,
+      query: '',
+      selectedId: null,
+      selectedItem: null,
+    };
+    const mergedAfterDelete = mergeLiveInboxData(revalidated, store.getSnapshot());
+    expect(mergedAfterDelete.items).toEqual([]);
+    expect(mergedAfterDelete.totalCount).toBe(0);
+    expect(store.getSnapshot().deliveryUpdatesById[created.id]).toBeUndefined();
+
+    // Another SSE item arrives, then component unmounts -> transient buffer resets cleanly.
+    const another = makeItem({
+      id: '66666666-6666-4666-8666-666666666666',
+      name: 'Pre-Unmount Item',
+      createdAt: '2026-11-29T05:11:00.000Z',
+    });
+    FakeEventSource.instances[0]!.emit('submission_created', another, 'v1|c3');
+    expect(store.getSnapshot().createdItems).toHaveLength(1);
+
+    unsub();
+    expect(store.getSnapshot().createdItems).toEqual([]);
+    expect(store.getSnapshot().deliveryUpdatesById).toEqual({});
+  });
+
+  it('does not double-count totalCount on page > 1 or re-prepend out-of-window items on full page 1', () => {
+    const newest = makeItem({
+      id: '77777777-7777-4777-8777-777777777777',
+      name: 'Newest On Page 1',
+      createdAt: '2026-11-29T05:20:00.000Z',
+    });
+    const olderPage1 = makeItem({
+      id: '88888888-8888-4888-8888-888888888888',
+      name: 'Oldest On Page 1',
+      createdAt: '2026-11-29T05:15:00.000Z',
+    });
+    const pushedOffPage1 = makeItem({
+      id: '99999999-9999-4999-8999-999999999999',
+      name: 'Pushed Off Page 1',
+      createdAt: '2026-11-29T05:10:00.000Z',
+    });
+
+    // Navigating to page 2 with buffered createdItems must not inflate totalCount or fabricate pages.
+    const page2Data: AdminInboxLoaderData = {
+      items: [pushedOffPage1],
+      totalCount: 3,
+      page: 2,
+      pageSize: 2,
+      query: '',
+      selectedId: null,
+      selectedItem: null,
+    };
+    const mergedPage2 = mergeLiveInboxData(page2Data, {
+      status: 'live',
+      lastCursor: 'v1|c',
+      createdItems: [newest],
+      deliveryUpdatesById: {},
+    });
+    expect(mergedPage2.items.map(i => i.id)).toEqual([pushedOffPage1.id]);
+    expect(mergedPage2.totalCount).toBe(3);
+
+    // Full page 1 (items.length >= pageSize) must exclude buffered items older than oldest page-1 row.
+    const fullPage1Data: AdminInboxLoaderData = {
+      items: [newest, olderPage1],
+      totalCount: 3,
+      page: 1,
+      pageSize: 2,
+      query: '',
+      selectedId: null,
+      selectedItem: null,
+    };
+    const mergedFullPage1 = mergeLiveInboxData(fullPage1Data, {
+      status: 'live',
+      lastCursor: 'v1|c',
+      createdItems: [pushedOffPage1],
+      deliveryUpdatesById: {},
+    });
+    expect(mergedFullPage1.items.map(i => i.id)).toEqual([newest.id, olderPage1.id]);
+    expect(mergedFullPage1.totalCount).toBe(3);
+  });
 });

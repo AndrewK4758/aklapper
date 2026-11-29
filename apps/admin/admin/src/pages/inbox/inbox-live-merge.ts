@@ -51,6 +51,15 @@ function applyDeliveryUpdate(
   };
 }
 
+function isNewerThanOldestPageItem(item: AdminInboxItem, oldest: AdminInboxItem): boolean {
+  const itemMs = Date.parse(item.createdAt);
+  const oldestMs = Date.parse(oldest.createdAt);
+  if (Number.isFinite(itemMs) && Number.isFinite(oldestMs)) {
+    return itemMs > oldestMs;
+  }
+  return item.createdAt > oldest.createdAt;
+}
+
 export function mergeLiveInboxData(
   data: AdminInboxLoaderData,
   live: InboxLiveSnapshot,
@@ -61,12 +70,30 @@ export function mergeLiveInboxData(
     return data;
   }
 
+  const updatedBaseItems = data.items.map(item =>
+    applyDeliveryUpdate(item, live.deliveryUpdatesById),
+  );
+  const mergedSelectedItem = data.selectedItem
+    ? applyDeliveryUpdate(data.selectedItem, live.deliveryUpdatesById)
+    : null;
+
+  if (data.page !== 1) {
+    return {
+      ...data,
+      items: updatedBaseItems,
+      selectedItem: mergedSelectedItem,
+    };
+  }
+
   const baseIds = new Set(data.items.map(item => item.id));
+  const fullPageOldest =
+    data.items.length >= data.pageSize ? data.items[data.items.length - 1] : undefined;
+
   const dedupedNewById = new Map<string, AdminInboxItem>();
   for (const created of live.createdItems) {
-    if (!baseIds.has(created.id)) {
-      dedupedNewById.set(created.id, created);
-    }
+    if (baseIds.has(created.id)) continue;
+    if (fullPageOldest && !isNewerThanOldestPageItem(created, fullPageOldest)) continue;
+    dedupedNewById.set(created.id, created);
   }
 
   const netNewMatching = Array.from(dedupedNewById.values())
@@ -78,18 +105,9 @@ export function mergeLiveInboxData(
       return b.id.localeCompare(a.id);
     });
 
-  const updatedBaseItems = data.items.map(item =>
-    applyDeliveryUpdate(item, live.deliveryUpdatesById),
-  );
-  const mergedItems = data.page === 1 ? [...netNewMatching, ...updatedBaseItems] : updatedBaseItems;
-
-  const mergedSelectedItem = data.selectedItem
-    ? applyDeliveryUpdate(data.selectedItem, live.deliveryUpdatesById)
-    : null;
-
   return {
     ...data,
-    items: mergedItems,
+    items: [...netNewMatching, ...updatedBaseItems],
     totalCount: data.totalCount + netNewMatching.length,
     selectedItem: mergedSelectedItem,
   };

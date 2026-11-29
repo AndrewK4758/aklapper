@@ -16,6 +16,7 @@ const (
 	defaultMaxActiveInboxStreams   = 8
 	defaultInboxStreamPollInterval = 2 * time.Second
 	defaultInboxStreamMaxLifetime  = 240 * time.Second
+	inboxStreamQueryTimeout        = 5 * time.Second
 	maxInboxCursorLen              = 256
 	inboxCursorBatchLimit          = 50
 	zeroInboxCursorUUID            = "00000000-0000-0000-0000-000000000000"
@@ -82,11 +83,11 @@ func parseInboxStreamCursor(raw string) (inboxStreamCursor, bool) {
 }
 
 func (s *adminInboxServiceServer) resolveInitialInboxCursor(ctx context.Context) (inboxStreamCursor, error) {
-	now := time.Now().UTC()
+	epoch := time.Unix(0, 0).UTC()
 	cursor := inboxStreamCursor{
-		subTime: now,
+		subTime: epoch,
 		subID:   zeroInboxCursorUUID,
-		delTime: now,
+		delTime: epoch,
 		delID:   zeroInboxCursorUUID,
 	}
 	if s.deps.store == nil || s.deps.store.Pool() == nil {
@@ -94,10 +95,13 @@ func (s *adminInboxServiceServer) resolveInitialInboxCursor(ctx context.Context)
 	}
 	pool := s.deps.store.Pool()
 
+	qCtx, cancel := context.WithTimeout(ctx, inboxStreamQueryTimeout)
+	defer cancel()
+
 	var subTime time.Time
 	var subID string
 	err := pool.QueryRow(
-		ctx,
+		qCtx,
 		`SELECT created_at, id::text FROM contact_submissions ORDER BY created_at DESC, id DESC LIMIT 1`,
 	).Scan(&subTime, &subID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -111,7 +115,7 @@ func (s *adminInboxServiceServer) resolveInitialInboxCursor(ctx context.Context)
 	var delTime time.Time
 	var delID string
 	err = pool.QueryRow(
-		ctx,
+		qCtx,
 		`SELECT updated_at, submission_id::text FROM contact_email_deliveries ORDER BY updated_at DESC, submission_id DESC LIMIT 1`,
 	).Scan(&delTime, &delID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -141,11 +145,12 @@ func (s *adminInboxServiceServer) pollInboxSubmissions(
 	cursor inboxStreamCursor,
 ) ([]polledSubmissionRow, error) {
 	pool := s.deps.store.Pool()
-	rows, err := pool.Query(ctx, inboxStreamSubmissionsPollSQL, cursor.subTime, cursor.subID, inboxCursorBatchLimit)
+	qCtx, cancel := context.WithTimeout(ctx, inboxStreamQueryTimeout)
+	rows, err := pool.Query(qCtx, inboxStreamSubmissionsPollSQL, cursor.subTime, cursor.subID, inboxCursorBatchLimit)
 	if err != nil {
+		cancel()
 		return nil, err
 	}
-	defer rows.Close()
 
 	out := make([]polledSubmissionRow, 0)
 	ids := make([]string, 0)
@@ -157,24 +162,32 @@ func (s *adminInboxServiceServer) pollInboxSubmissions(
 			&item.AttachmentName, &item.AttachmentMimeType, &item.AttachmentSizeBytes, &item.AttachmentSha256,
 			&createdAt,
 		); scanErr != nil {
+			rows.Close()
+			cancel()
 			return nil, scanErr
 		}
 		item.CreatedAt = createdAt.UTC().Format(time.RFC3339Nano)
 		out = append(out, polledSubmissionRow{item: &item, createdAt: createdAt.UTC()})
 		ids = append(ids, item.Id)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
+	rowsErr := rows.Err()
+	rows.Close()
+	cancel()
+	if rowsErr != nil {
+		return nil, rowsErr
 	}
 	if len(ids) == 0 {
 		return out, nil
 	}
 
-	visitorMap, err := s.loadVisitorContextMap(ctx, ids)
+	enrichCtx, enrichCancel := context.WithTimeout(ctx, inboxStreamQueryTimeout)
+	defer enrichCancel()
+
+	visitorMap, err := s.loadVisitorContextMap(enrichCtx, ids)
 	if err != nil {
 		return nil, err
 	}
-	deliveryMap, err := s.loadEmailDeliveryMap(ctx, ids)
+	deliveryMap, err := s.loadEmailDeliveryMap(enrichCtx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -194,7 +207,10 @@ func (s *adminInboxServiceServer) pollInboxDeliveries(
 	cursor inboxStreamCursor,
 ) ([]polledDeliveryRow, error) {
 	pool := s.deps.store.Pool()
-	rows, err := pool.Query(ctx, inboxStreamDeliveriesPollSQL, cursor.delTime, cursor.delID, inboxCursorBatchLimit)
+	qCtx, cancel := context.WithTimeout(ctx, inboxStreamQueryTimeout)
+	defer cancel()
+
+	rows, err := pool.Query(qCtx, inboxStreamDeliveriesPollSQL, cursor.delTime, cursor.delID, inboxCursorBatchLimit)
 	if err != nil {
 		return nil, err
 	}

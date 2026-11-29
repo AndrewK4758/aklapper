@@ -23,6 +23,7 @@ export interface InboxLiveStore {
   readonly subscribe: (listener: () => void) => () => void;
   readonly getSnapshot: () => InboxLiveSnapshot;
   readonly getServerSnapshot: () => InboxLiveSnapshot;
+  readonly evictSubmissions: (ids: readonly string[]) => void;
 }
 
 const SERVER_SNAPSHOT: InboxLiveSnapshot = {
@@ -94,7 +95,7 @@ export function createInboxLiveStore(options: InboxLiveStoreOptions = {}): Inbox
     }
   };
 
-  const openStream = (isReconnect: boolean): void => {
+  const openStream = (): void => {
     const doc = resolveDoc();
     const EventSourceCtor = resolveEventSourceCtor();
     if (!doc || !EventSourceCtor || doc.visibilityState !== 'visible') {
@@ -104,7 +105,7 @@ export function createInboxLiveStore(options: InboxLiveStoreOptions = {}): Inbox
     }
 
     closeStream();
-    updateStatus(isReconnect ? 'reconnecting' : 'reconnecting');
+    updateStatus('reconnecting');
 
     const url = snapshot.lastCursor
       ? `${endpoint}?cursor=${encodeURIComponent(snapshot.lastCursor)}`
@@ -187,7 +188,7 @@ export function createInboxLiveStore(options: InboxLiveStoreOptions = {}): Inbox
         lastCursor: cursor ?? null,
       });
       if (listeners.size > 0 && resolveDoc()?.visibilityState === 'visible') {
-        openStream(true);
+        openStream();
       } else {
         closeStream();
         updateStatus('paused');
@@ -207,7 +208,7 @@ export function createInboxLiveStore(options: InboxLiveStoreOptions = {}): Inbox
       reconnectTimer = setTimeout(() => {
         reconnectTimer = null;
         if (listeners.size > 0 && resolveDoc()?.visibilityState === 'visible') {
-          openStream(true);
+          openStream();
         }
       }, delayMs);
     };
@@ -221,8 +222,31 @@ export function createInboxLiveStore(options: InboxLiveStoreOptions = {}): Inbox
       updateStatus('paused');
     } else if (doc.visibilityState === 'visible' && listeners.size > 0) {
       backoffAttempt = 0;
-      openStream(true);
+      openStream();
     }
+  };
+
+  const evictSubmissions = (ids: readonly string[]): void => {
+    if (ids.length === 0) return;
+    const evicted = new Set(ids);
+    const nextCreated = snapshot.createdItems.filter(item => !evicted.has(item.id));
+    let deliveryChanged = false;
+    const nextDeliveries: Record<string, ContactEmailDeliverySummary> = {};
+    for (const [key, value] of Object.entries(snapshot.deliveryUpdatesById)) {
+      if (evicted.has(key)) {
+        deliveryChanged = true;
+      } else {
+        nextDeliveries[key] = value;
+      }
+    }
+    if (nextCreated.length === snapshot.createdItems.length && !deliveryChanged) {
+      return;
+    }
+    setSnapshot({
+      ...snapshot,
+      createdItems: nextCreated,
+      deliveryUpdatesById: deliveryChanged ? nextDeliveries : snapshot.deliveryUpdatesById,
+    });
   };
 
   return {
@@ -232,7 +256,7 @@ export function createInboxLiveStore(options: InboxLiveStoreOptions = {}): Inbox
       if (listeners.size === 1 && doc) {
         doc.addEventListener('visibilitychange', handleVisibilityChange);
         if (doc.visibilityState === 'visible') {
-          openStream(false);
+          openStream();
         } else {
           updateStatus('paused');
         }
@@ -242,11 +266,13 @@ export function createInboxLiveStore(options: InboxLiveStoreOptions = {}): Inbox
         if (listeners.size === 0) {
           doc?.removeEventListener('visibilitychange', handleVisibilityChange);
           closeStream();
+          snapshot = SERVER_SNAPSHOT;
         }
       };
     },
     getSnapshot: () => snapshot,
     getServerSnapshot: () => SERVER_SNAPSHOT,
+    evictSubmissions,
   };
 }
 

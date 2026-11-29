@@ -64,8 +64,8 @@ function applyExtraHeaders(target: Headers, extra?: HeadersInit): void {
 }
 
 export function encodeSseFrame(event: string, data: unknown, id?: string): Uint8Array {
-  const safeEvent = event.replace(/[\r\n]/g, '');
-  const safeId = id !== undefined ? id.replace(/[\r\n]/g, '') : '';
+  const safeEvent = event.replace(/[\r\n\0]/g, '');
+  const safeId = id !== undefined ? id.replace(/[\r\n\0]/g, '') : '';
   const idPrefix = safeId.length > 0 ? `id: ${safeId}\n` : '';
   return new TextEncoder().encode(
     `${idPrefix}event: ${safeEvent}\ndata: ${JSON.stringify(data)}\n\n`,

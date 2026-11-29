@@ -199,6 +199,7 @@ export function AdminInboxPage({ data, actionData }: AdminInboxPageProps) {
                             <Form
                               method='post'
                               onSubmit={() => {
+                                adminInboxLiveStore.evictSubmissions(orderedSelectedIds);
                                 setBulkDeleteDialogOpen(false);
                                 setRawSelectedIds(new Set());
                               }}
@@ -279,6 +280,7 @@ export function AdminInboxPage({ data, actionData }: AdminInboxPageProps) {
                             <Form
                               method='post'
                               onSubmit={() => {
+                                adminInboxLiveStore.evictSubmissions([selectedItem.id]);
                                 setDeleteDialogOpen(false);
                               }}
                             >

@@ -32,8 +32,12 @@ async function readStreamText(res: Response): Promise<string> {
 }
 
 describe('SSE bridge id framing and Cache-Control no-transform', () => {
-  it('strips CR/LF from id and event fields when encoding SSE frames', () => {
-    const bytes = encodeSseFrame('connected\n', { ok: true }, 'v1|2026-11-29T05:00:00Z|0001\r\n');
+  it('strips CR/LF and NUL from id and event fields when encoding SSE frames', () => {
+    const bytes = encodeSseFrame(
+      'connected\n\0',
+      { ok: true },
+      'v1|2026-11-29T05:00:00Z|0001\r\n\0',
+    );
     const text = new TextDecoder().decode(bytes);
     expect(text).toBe('id: v1|2026-11-29T05:00:00Z|0001\nevent: connected\ndata: {"ok":true}\n\n');
   });
