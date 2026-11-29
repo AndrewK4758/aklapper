@@ -280,6 +280,7 @@ export function removeProjectIamBinding(
       projectId,
       `--member=${member}`,
       `--role=${role}`,
+      '--condition=None',
     ]);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
