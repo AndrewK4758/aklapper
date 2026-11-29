@@ -61,8 +61,10 @@ func TestLocalClientChatAndEmbed(t *testing.T) {
 	if len(vec) != 3 {
 		t.Fatalf("expected 3 dims, got %d", len(vec))
 	}
-	if got := DefaultLocalEmbedModel; got != "embedding" {
-		t.Fatalf("expected DefaultLocalEmbedModel=embedding, got %q", got)
+	for _, tc := range []struct{ got, want string }{{DefaultLocalEmbedModel, "embedding"}} {
+		if tc.got != tc.want {
+			t.Fatalf("expected DefaultLocalEmbedModel=%s, got %q", tc.want, tc.got)
+		}
 	}
 	if capturedEmbedModel != "embedding" {
 		t.Fatalf("expected default embed model %q, got %q", "embedding", capturedEmbedModel)

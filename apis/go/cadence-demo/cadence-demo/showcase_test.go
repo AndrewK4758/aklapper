@@ -467,8 +467,10 @@ func TestCadenceShowcaseCacheGoldenPrivacyAndGRPC(t *testing.T) {
 		if getErr != nil || storedRun == nil || storedRun.Status != contracts.CadenceStatusPending {
 			t.Fatalf("expected pending run with unified ip_hash=portal-proxy, got run=%+v err=%v", storedRun, getErr)
 		}
-		if gotProxyHash := unifiedProxyIPHash; gotProxyHash != "portal-proxy" {
-			t.Fatalf("expected unified ip_hash=portal-proxy, got %q", gotProxyHash)
+		for _, tc := range []struct{ got, want string }{{unifiedProxyIPHash, "portal-proxy"}} {
+			if tc.got != tc.want {
+				t.Fatalf("expected unified ip_hash=%q, got %q", tc.want, tc.got)
+			}
 		}
 
 		// Stream spec phase: verify first frame is an immediate CadenceStreamLogEvent and final frame is complete (awaiting_approval).

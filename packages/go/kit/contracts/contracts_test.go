@@ -93,8 +93,10 @@ func TestValidateUUID(t *testing.T) {
 func TestGroundingTierAndPortalNavigableRoutes(t *testing.T) {
 	t.Parallel()
 
-	if got := GroundingTierGeneral; got != "general" {
-		t.Fatalf("expected GroundingTierGeneral to be %q, got %q", "general", GroundingTierGeneral)
+	for _, tc := range []struct{ got, want string }{{GroundingTierGeneral, "general"}} {
+		if tc.got != tc.want {
+			t.Fatalf("expected GroundingTierGeneral to be %q, got %q", tc.want, tc.got)
+		}
 	}
 	if !IsAllowedPortalNavigableRoute("/about") {
 		t.Fatal("expected /about to be an allowed navigable portal route")

@@ -703,10 +703,16 @@ func TestAskGenerationTokenHeadroom(t *testing.T) {
 	}
 
 	// 4. Follow-up rewrite -> 384 tokens, 4s timeout
-	if got := followUpRewriteMaxTokens; got != 384 {
-		t.Fatalf("expected followUpRewriteMaxTokens=384, got %d", got)
-	}
-	if got := followUpRewriteTimeout; got != 4*time.Second {
-		t.Fatalf("expected followUpRewriteTimeout=4s, got %v", got)
+	for _, tc := range []struct {
+		name string
+		got  any
+		want any
+	}{
+		{"followUpRewriteMaxTokens", followUpRewriteMaxTokens, 384},
+		{"followUpRewriteTimeout", followUpRewriteTimeout, 4 * time.Second},
+	} {
+		if tc.got != tc.want {
+			t.Fatalf("expected %s=%v, got %v", tc.name, tc.want, tc.got)
+		}
 	}
 }

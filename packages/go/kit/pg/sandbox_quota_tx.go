@@ -130,7 +130,7 @@ func (s *Store) CreatePendingSandboxRunWithQuota(
 		}
 		turns := make([]contracts.CadenceTurn, 0, len(chordPhaseSpecs))
 		for _, spec := range chordPhaseSpecs {
-			s.turnSeq++
+			store.turnSeq++
 			payload := map[string]any{"summary": "Queued"}
 			if spec.Phase == "triage" {
 				payload = map[string]any{
@@ -142,7 +142,7 @@ func (s *Store) CreatePendingSandboxRunWithQuota(
 				}
 			}
 			turns = append(turns, contracts.CadenceTurn{
-				ID:        s.turnSeq,
+				ID:        store.turnSeq,
 				Phase:     spec.Phase,
 				AgentName: spec.AgentName,
 				Status:    contracts.CadenceStatusPending,
@@ -165,8 +165,8 @@ func (s *Store) CreatePendingSandboxRunWithQuota(
 			Turns:         turns,
 			CreatedAt:     nowStr,
 		}
-		s.runs = append([]*SandboxRun{run}, s.runs...)
-		s.runsByID[runID] = run
+		store.runs = append([]*SandboxRun{run}, store.runs...)
+		store.runsByID[runID] = run
 
 		copied := *run
 		copied.Turns = append([]contracts.CadenceTurn(nil), turns...)
