@@ -80,6 +80,10 @@ exclude:
   - name: XmlHighlighting
     paths:
       - apps/portal/portal/public/sitemap.xml
+  # Inline HTML `<script>` fixture string in TSR parser unit test triggers synthetic HTML-TS injection
+  - name: TypeScriptMissingConfigOption
+    paths:
+      - packages/node/runtime/tests/agensi-adapter.spec.ts
 
   # ---------------------------------------------------------------------------
   # 3. Path-scoped noise reductions (keep checks active on production code)

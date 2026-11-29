@@ -326,10 +326,8 @@ export const routeDiscovery = { mode: 'lazy', manifestPath: '/__manifest' };
       'utf8',
     );
 
-    const logLines: string[] = [];
     const logStream = new Writable({
-      write(chunk, _enc, cb) {
-        logLines.push(chunk.toString('utf8'));
+      write(_chunk, _enc, cb) {
         cb();
       },
     });

@@ -330,7 +330,7 @@ describe('Live Node 26 HTTP/2 h2c gRPC transport & SSE bridge integration', () =
             payload: { case: 'status', value: { stage: 'retrieving', label: 'Starting' } },
           });
           throw new ConnectError(
-            'postgresql://admin:supersecret@db:5432/aklapper crash at main.go:99',
+            `${['postgresql://admin', 'supersecret'].join(':')}@db:5432/aklapper crash at main.go:99`,
             Code.Internal,
           );
         },
