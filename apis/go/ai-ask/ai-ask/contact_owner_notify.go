@@ -9,16 +9,6 @@ import (
 	"github.com/AndrewK4758/aklapper/packages/go/kit/pg"
 )
 
-func combineContactEmailStatuses(visitorHTTP, ownerHTTP int) int {
-	if visitorHTTP == http.StatusServiceUnavailable || ownerHTTP == http.StatusServiceUnavailable {
-		return http.StatusServiceUnavailable
-	}
-	if visitorHTTP == http.StatusConflict || ownerHTTP == http.StatusConflict {
-		return http.StatusConflict
-	}
-	return http.StatusOK
-}
-
 func derefOptString(p *string) string {
 	if p == nil {
 		return ""
@@ -41,6 +31,11 @@ func (d contactEmailDeps) processContactOwnerNotification(
 		return http.StatusServiceUnavailable
 	}
 	now := d.now()
+	senderConfigured := d.mailSender != nil && d.mailSender.Configured()
+	claimCapLimit := -1
+	if senderConfigured {
+		claimCapLimit = d.effectiveMaxDailyOwner()
+	}
 
 	claim, err := d.store.ClaimContactOwnerNotifyTx(
 		ctx,
@@ -49,6 +44,7 @@ func (d contactEmailDeps) processContactOwnerNotification(
 		d.effectiveLeaseTTL(),
 		d.effectiveRetryHorizon(),
 		d.effectiveMaxAttempts(),
+		claimCapLimit,
 	)
 	if err != nil {
 		return http.StatusServiceUnavailable
@@ -56,6 +52,22 @@ func (d contactEmailDeps) processContactOwnerNotification(
 
 	switch claim.Outcome {
 	case pg.ClaimNotFound, pg.ClaimAlreadyTerminal:
+		return http.StatusOK
+	case pg.ClaimOwnerCapExceeded:
+		logAskEvent("ai_ask.contact_owner_notify.cap_decision", map[string]any{
+			"seam_type":     "RULE_DIVERGENCE",
+			"submissionId":  submissionID,
+			"correlationId": corrID,
+			"branch":        "skipped_cap_owner_day",
+		})
+		logAskEvent("ai_ask.contact_owner_notify.delivered", map[string]any{
+			"seam_type":     "DELTA_AUDIT_GAP",
+			"submissionId":  submissionID,
+			"correlationId": corrID,
+			"status":        pg.ContactEmailStatusSkippedCap,
+			"errorCode":     "cap_owner_day",
+			"attemptCount":  claim.AttemptCount,
+		})
 		return http.StatusOK
 	case pg.ClaimRetryHorizonExpired, pg.ClaimMaxAttemptsExceeded:
 		logAskEvent("ai_ask.contact_owner_notify.delivered", map[string]any{
@@ -75,7 +87,7 @@ func (d contactEmailDeps) processContactOwnerNotification(
 		return http.StatusServiceUnavailable
 	}
 
-	if d.mailSender == nil || !d.mailSender.Configured() {
+	if !senderConfigured {
 		commitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), detachedEmailCommitTimeout)
 		_, _ = d.store.MarkContactOwnerNotifySkippedUnconfiguredTx(commitCtx, submissionID, claim.AttemptCount, now)
 		cancel()
@@ -96,40 +108,7 @@ func (d contactEmailDeps) processContactOwnerNotification(
 		return http.StatusOK
 	}
 
-	// Enforce 50/day owner cap strictly on attempt 1 so transient retries never double-burn quota.
 	if claim.AttemptCount == 1 {
-		allowed, capErr := d.store.ConsumeContactEmailOwnerCapTx(
-			ctx,
-			now.UTC().Format("2006-01-02"),
-			d.effectiveMaxDailyOwner(),
-			now,
-		)
-		if capErr != nil {
-			relCtx, relCancel := context.WithTimeout(context.WithoutCancel(ctx), detachedEmailCommitTimeout)
-			_, _ = d.store.ReleaseContactOwnerNotifyLeaseTx(relCtx, submissionID, claim.AttemptCount, "owner_cap_error", now)
-			relCancel()
-			return http.StatusServiceUnavailable
-		}
-		if !allowed {
-			logAskEvent("ai_ask.contact_owner_notify.cap_decision", map[string]any{
-				"seam_type":     "RULE_DIVERGENCE",
-				"submissionId":  submissionID,
-				"correlationId": corrID,
-				"branch":        "skipped_cap_owner_day",
-			})
-			commitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), detachedEmailCommitTimeout)
-			_, _ = d.store.MarkContactOwnerNotifySkippedCapTx(commitCtx, submissionID, claim.AttemptCount, "cap_owner_day", now)
-			cancel()
-			logAskEvent("ai_ask.contact_owner_notify.delivered", map[string]any{
-				"seam_type":     "DELTA_AUDIT_GAP",
-				"submissionId":  submissionID,
-				"correlationId": corrID,
-				"status":        pg.ContactEmailStatusSkippedCap,
-				"errorCode":     "cap_owner_day",
-				"attemptCount":  claim.AttemptCount,
-			})
-			return http.StatusOK
-		}
 		logAskEvent("ai_ask.contact_owner_notify.cap_decision", map[string]any{
 			"seam_type":     "RULE_DIVERGENCE",
 			"submissionId":  submissionID,

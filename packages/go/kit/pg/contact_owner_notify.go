@@ -53,13 +53,15 @@ func (s *Store) SeedContactEmailBucketForTest(key string, count int, windowStart
 }
 
 // ClaimContactOwnerNotifyTx atomically claims an owner notification lease on contact_email_deliveries,
-// incrementing owner_notify_attempt_count as an optimistic fencing token.
+// enforcing the UTC-day owner cap on attempt 0 -> 1 inside the same transaction so transient errors
+// roll back both the cap increment and attempt_count without allowing a cap bypass on retry.
+// Pass maxDailyOwner > 0 for an explicit cap, 0 for DefaultContactEmailMaxOwnerPerDay, or < 0 to skip cap checks.
 func (s *Store) ClaimContactOwnerNotifyTx(
 	ctx context.Context,
 	submissionID string,
 	now time.Time,
 	leaseTTL, retryHorizon time.Duration,
-	maxAttempts int,
+	maxAttempts, maxDailyOwner int,
 ) (ClaimContactOwnerNotifyResult, error) {
 	if s == nil {
 		return ClaimContactOwnerNotifyResult{}, errors.New("store is nil")
@@ -68,7 +70,7 @@ func (s *Store) ClaimContactOwnerNotifyTx(
 		now = time.Now().UTC()
 	}
 	if s.pool == nil {
-		return s.claimContactOwnerNotifyMem(submissionID, now, leaseTTL, retryHorizon, maxAttempts), nil
+		return s.claimContactOwnerNotifyMem(submissionID, now, leaseTTL, retryHorizon, maxAttempts, maxDailyOwner), nil
 	}
 
 	tx, err := s.pool.Begin(ctx)
@@ -101,14 +103,13 @@ func (s *Store) ClaimContactOwnerNotifyTx(
 		return ClaimContactOwnerNotifyResult{Outcome: ClaimAlreadyTerminal, SubmissionID: submissionID, AttemptCount: attemptCount}, nil
 	}
 	if retryHorizon > 0 && now.Sub(createdAt) >= retryHorizon {
-		_, err = tx.Exec(ctx,
+		if _, err = tx.Exec(ctx,
 			`UPDATE contact_email_deliveries
 			 SET owner_notify_status = 'failed', owner_notify_last_error_code = 'retry_horizon_expired',
 			     owner_notify_lease_expires_at = NULL, updated_at = $2
 			 WHERE submission_id = $1::uuid`,
 			submissionID, now,
-		)
-		if err != nil {
+		); err != nil {
 			return ClaimContactOwnerNotifyResult{}, err
 		}
 		if err := tx.Commit(ctx); err != nil {
@@ -120,14 +121,13 @@ func (s *Store) ClaimContactOwnerNotifyTx(
 		return ClaimContactOwnerNotifyResult{Outcome: ClaimLeaseActive, SubmissionID: submissionID, AttemptCount: attemptCount}, nil
 	}
 	if maxAttempts > 0 && attemptCount >= maxAttempts {
-		_, err = tx.Exec(ctx,
+		if _, err = tx.Exec(ctx,
 			`UPDATE contact_email_deliveries
 			 SET owner_notify_status = 'failed', owner_notify_last_error_code = 'max_attempts_exceeded',
 			     owner_notify_lease_expires_at = NULL, updated_at = $2
 			 WHERE submission_id = $1::uuid`,
 			submissionID, now,
-		)
-		if err != nil {
+		); err != nil {
 			return ClaimContactOwnerNotifyResult{}, err
 		}
 		if err := tx.Commit(ctx); err != nil {
@@ -136,34 +136,66 @@ func (s *Store) ClaimContactOwnerNotifyTx(
 		return ClaimContactOwnerNotifyResult{Outcome: ClaimMaxAttemptsExceeded, SubmissionID: submissionID, AttemptCount: attemptCount}, nil
 	}
 
+	if attemptCount == 0 && maxDailyOwner >= 0 {
+		capLimit := maxDailyOwner
+		if capLimit == 0 {
+			capLimit = DefaultContactEmailMaxOwnerPerDay
+		}
+		capKey := "contact_email:owner_day:" + now.UTC().Format("2006-01-02")
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO rate_limit_buckets (scope_key, window_start, turns_used, tokens_used)
+			 VALUES ($1, $2, 0, 0)
+			 ON CONFLICT (scope_key) DO NOTHING`,
+			capKey, now,
+		); err != nil {
+			return ClaimContactOwnerNotifyResult{}, err
+		}
+		var used int
+		if err := tx.QueryRow(ctx, `SELECT turns_used FROM rate_limit_buckets WHERE scope_key = $1 FOR UPDATE`, capKey).Scan(&used); err != nil {
+			return ClaimContactOwnerNotifyResult{}, err
+		}
+		if used >= capLimit {
+			if _, err = tx.Exec(ctx,
+				`UPDATE contact_email_deliveries
+				 SET owner_notify_status = 'skipped_cap', owner_notify_last_error_code = 'cap_owner_day',
+				     owner_notify_lease_expires_at = NULL, updated_at = $2
+				 WHERE submission_id = $1::uuid`,
+				submissionID, now,
+			); err != nil {
+				return ClaimContactOwnerNotifyResult{}, err
+			}
+			if err := tx.Commit(ctx); err != nil {
+				return ClaimContactOwnerNotifyResult{}, err
+			}
+			return ClaimContactOwnerNotifyResult{Outcome: ClaimOwnerCapExceeded, SubmissionID: submissionID, AttemptCount: attemptCount}, nil
+		}
+		if _, err := tx.Exec(ctx, `UPDATE rate_limit_buckets SET turns_used = turns_used + 1 WHERE scope_key = $1`, capKey); err != nil {
+			return ClaimContactOwnerNotifyResult{}, err
+		}
+	}
+
 	nextAttempt := attemptCount + 1
 	leaseUntil := now.Add(leaseTTL)
-	_, err = tx.Exec(ctx,
+	if _, err = tx.Exec(ctx,
 		`UPDATE contact_email_deliveries
 		 SET owner_notify_status = 'processing', owner_notify_attempt_count = $2,
 		     owner_notify_lease_expires_at = $3, updated_at = $4
 		 WHERE submission_id = $1::uuid`,
 		submissionID, nextAttempt, leaseUntil, now,
-	)
-	if err != nil {
+	); err != nil {
 		return ClaimContactOwnerNotifyResult{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return ClaimContactOwnerNotifyResult{}, err
 	}
-	return ClaimContactOwnerNotifyResult{
-		Outcome:      ClaimClaimed,
-		SubmissionID: submissionID,
-		AttemptCount: nextAttempt,
-		CreatedAt:    createdAt,
-	}, nil
+	return ClaimContactOwnerNotifyResult{Outcome: ClaimClaimed, SubmissionID: submissionID, AttemptCount: nextAttempt, CreatedAt: createdAt}, nil
 }
 
 func (s *Store) claimContactOwnerNotifyMem(
 	submissionID string,
 	now time.Time,
 	leaseTTL, retryHorizon time.Duration,
-	maxAttempts int,
+	maxAttempts, maxDailyOwner int,
 ) ClaimContactOwnerNotifyResult {
 	m := s.contactEmailMem()
 	m.mu.Lock()
@@ -197,17 +229,32 @@ func (s *Store) claimContactOwnerNotifyMem(
 		rec.UpdatedAt = now
 		return ClaimContactOwnerNotifyResult{Outcome: ClaimMaxAttemptsExceeded, SubmissionID: submissionID, AttemptCount: rec.OwnerNotifyAttemptCount}
 	}
+	if rec.OwnerNotifyAttemptCount == 0 && maxDailyOwner >= 0 {
+		capLimit := maxDailyOwner
+		if capLimit == 0 {
+			capLimit = DefaultContactEmailMaxOwnerPerDay
+		}
+		capKey := "contact_email:owner_day:" + now.UTC().Format("2006-01-02")
+		b, exists := m.buckets[capKey]
+		if !exists {
+			m.buckets[capKey] = &memEmailWindowBucket{windowStart: now, count: 1}
+		} else if b.count >= capLimit {
+			code := "cap_owner_day"
+			rec.OwnerNotifyStatus = ContactEmailStatusSkippedCap
+			rec.OwnerNotifyLastErrorCode = &code
+			rec.OwnerNotifyLeaseExpiresAt = nil
+			rec.UpdatedAt = now
+			return ClaimContactOwnerNotifyResult{Outcome: ClaimOwnerCapExceeded, SubmissionID: submissionID, AttemptCount: rec.OwnerNotifyAttemptCount}
+		} else {
+			b.count++
+		}
+	}
 	rec.OwnerNotifyAttemptCount++
 	leaseUntil := now.Add(leaseTTL)
 	rec.OwnerNotifyStatus = ContactEmailStatusProcessing
 	rec.OwnerNotifyLeaseExpiresAt = &leaseUntil
 	rec.UpdatedAt = now
-	return ClaimContactOwnerNotifyResult{
-		Outcome:      ClaimClaimed,
-		SubmissionID: submissionID,
-		AttemptCount: rec.OwnerNotifyAttemptCount,
-		CreatedAt:    rec.CreatedAt,
-	}
+	return ClaimContactOwnerNotifyResult{Outcome: ClaimClaimed, SubmissionID: submissionID, AttemptCount: rec.OwnerNotifyAttemptCount, CreatedAt: rec.CreatedAt}
 }
 
 // CompleteContactOwnerNotifyTx commits terminal owner_notify_status='sent' fenced by owner_notify_attempt_count.
@@ -314,69 +361,4 @@ func (s *Store) transitionOwnerNotifyTx(ctx context.Context, submissionID string
 		return false, err
 	}
 	return tag.RowsAffected() > 0, nil
-}
-
-// ConsumeContactEmailOwnerCapTx atomically checks and increments the UTC-day owner notification cap (default 50/day).
-func (s *Store) ConsumeContactEmailOwnerCapTx(ctx context.Context, utcDay string, maxDaily int, now time.Time) (bool, error) {
-	if s == nil {
-		return false, errors.New("store is nil")
-	}
-	if maxDaily <= 0 {
-		maxDaily = DefaultContactEmailMaxOwnerPerDay
-	}
-	if now.IsZero() {
-		now = time.Now().UTC()
-	}
-	key := "contact_email:owner_day:" + strings.TrimSpace(utcDay)
-
-	if s.pool == nil {
-		m := s.contactEmailMem()
-		m.mu.Lock()
-		defer m.mu.Unlock()
-		b, ok := m.buckets[key]
-		if !ok {
-			m.buckets[key] = &memEmailWindowBucket{windowStart: now, count: 1}
-			return true, nil
-		}
-		if b.count >= maxDaily {
-			return false, nil
-		}
-		b.count++
-		return true, nil
-	}
-
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return false, err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO rate_limit_buckets (scope_key, window_start, turns_used, tokens_used)
-		 VALUES ($1, $2, 0, 0)
-		 ON CONFLICT (scope_key) DO NOTHING`,
-		key, now,
-	); err != nil {
-		return false, err
-	}
-	var used int
-	if err := tx.QueryRow(ctx,
-		`SELECT turns_used FROM rate_limit_buckets WHERE scope_key = $1 FOR UPDATE`,
-		key,
-	).Scan(&used); err != nil {
-		return false, err
-	}
-	if used >= maxDaily {
-		return false, nil
-	}
-	if _, err := tx.Exec(ctx,
-		`UPDATE rate_limit_buckets SET turns_used = turns_used + 1 WHERE scope_key = $1`,
-		key,
-	); err != nil {
-		return false, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return false, err
-	}
-	return true, nil
 }

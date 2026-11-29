@@ -28,8 +28,10 @@ func (d contactEmailDeps) processContactThankYou(ctx context.Context, submission
 	if deleted {
 		return http.StatusOK
 	}
-	ownerHTTP := d.processContactOwnerNotification(ctx, submissionID, corrID, visitorStatus, visitorErrCode)
-	return combineContactEmailStatuses(visitorHTTP, ownerHTTP)
+	if visitorHTTP != http.StatusOK {
+		return visitorHTTP
+	}
+	return d.processContactOwnerNotification(ctx, submissionID, corrID, visitorStatus, visitorErrCode)
 }
 
 func (d contactEmailDeps) processVisitorThankYou(ctx context.Context, submissionID, corrID string) (int, string, string, bool) {

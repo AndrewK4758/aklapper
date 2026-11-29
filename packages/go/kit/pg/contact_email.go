@@ -36,6 +36,7 @@ const (
 	ClaimNotFound            ClaimContactEmailOutcome = "not_found"
 	ClaimRetryHorizonExpired ClaimContactEmailOutcome = "retry_horizon_expired"
 	ClaimMaxAttemptsExceeded ClaimContactEmailOutcome = "max_attempts_exceeded"
+	ClaimOwnerCapExceeded    ClaimContactEmailOutcome = "owner_cap_exceeded"
 )
 
 // ContactEmailDeliveryRecord mirrors a row in contact_email_deliveries.

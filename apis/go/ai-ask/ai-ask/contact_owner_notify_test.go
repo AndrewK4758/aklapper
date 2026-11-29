@@ -386,3 +386,101 @@ func TestContactOwnerNotifyHeaderInjectionCapAndUnconfiguredSeams(t *testing.T) 
 		}
 	})
 }
+
+func TestContactOwnerNotifyDefersPhase2UntilVisitorPhaseIsTerminal(t *testing.T) {
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+
+	t.Run("transient 503 visitor failure defers owner notification until visitor completes", func(t *testing.T) {
+		store := pg.NewMemoryStore()
+		subID := "99999999-aaaa-4bbb-8ccc-dddddddddddd"
+		seedSubmissionAndPendingDelivery(t, store, pg.ContactSubmissionForEmail{
+			ID:        subID,
+			Name:      "Heidi",
+			Email:     "heidi@example.com",
+			Message:   "Transient visitor retry parity test",
+			CreatedAt: now,
+		}, now)
+
+		visitorAttempts := 0
+		sender := &selectiveMailSender{
+			failFunc: func(msg mail.Message, _ int) error {
+				if strings.HasPrefix(msg.IdempotencyKey, "contact-thank-you/") && visitorAttempts == 0 {
+					visitorAttempts++
+					return &mail.SendError{Err: mail.ErrTransient, Code: "provider_503", StatusCode: 503}
+				}
+				return nil
+			},
+		}
+		deps := contactEmailDeps{
+			store:          store,
+			mailSender:     sender,
+			ownerToAddress: "andrew@andrew-k.us",
+			maxDailyOwner:  50,
+			nowFn:          func() time.Time { return now },
+		}
+
+		// Attempt 1: visitor fails transiently (503) -> owner notification MUST NOT execute yet.
+		if got := deps.processContactThankYou(context.Background(), subID, "corr-v503-1"); got != http.StatusServiceUnavailable {
+			t.Fatalf("expected 503 on visitor transient failure, got %d", got)
+		}
+		if len(sender.messages()) != 0 {
+			t.Fatalf("expected 0 successful sends while visitor is non-terminal, got %d", len(sender.messages()))
+		}
+		rec1, _ := store.GetContactEmailDeliveryForTest(subID)
+		if rec1.OwnerNotifyStatus != pg.ContactEmailStatusPending || rec1.OwnerNotifyAttemptCount != 0 {
+			t.Fatalf("expected owner notification untouched (pending, attempt 0), got %+v", rec1)
+		}
+
+		// Attempt 2: visitor succeeds -> owner notification runs once with terminal visitor status.
+		if got := deps.processContactThankYou(context.Background(), subID, "corr-v503-2"); got != http.StatusOK {
+			t.Fatalf("expected 200 on retry, got %d", got)
+		}
+		msgs := sender.messages()
+		if len(msgs) != 2 {
+			t.Fatalf("expected 2 sends (visitor + owner) after terminal completion, got %d", len(msgs))
+		}
+		ownerMsg := msgs[1]
+		if !strings.HasPrefix(ownerMsg.IdempotencyKey, "contact-owner-notify/") {
+			t.Fatalf("expected second email to be owner notification, got key %q", ownerMsg.IdempotencyKey)
+		}
+		if strings.Contains(ownerMsg.TextBody, "sending") || strings.Contains(ownerMsg.TextBody, "processing") {
+			t.Fatalf("owner email leaked non-terminal visitor status: %s", ownerMsg.TextBody)
+		}
+	})
+
+	t.Run("active 409 visitor lease defers owner notification", func(t *testing.T) {
+		store := pg.NewMemoryStore()
+		subID := "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+		seedSubmissionAndPendingDelivery(t, store, pg.ContactSubmissionForEmail{
+			ID:        subID,
+			Name:      "Ivan",
+			Email:     "ivan@example.com",
+			Message:   "Concurrent 409 lease test",
+			CreatedAt: now,
+		}, now)
+		// Hold active visitor lease.
+		claim, err := store.ClaimContactEmailDeliveryTx(context.Background(), subID, now, 90*time.Second, 20*time.Hour, 6)
+		if err != nil || claim.Outcome != pg.ClaimClaimed {
+			t.Fatalf("expected visitor lease claim, got %+v err=%v", claim, err)
+		}
+
+		sender := &selectiveMailSender{}
+		deps := contactEmailDeps{
+			store:          store,
+			mailSender:     sender,
+			ownerToAddress: "andrew@andrew-k.us",
+			maxDailyOwner:  50,
+			nowFn:          func() time.Time { return now.Add(10 * time.Second) },
+		}
+		if got := deps.processContactThankYou(context.Background(), subID, "corr-v409"); got != http.StatusConflict {
+			t.Fatalf("expected 409 while visitor lease active, got %d", got)
+		}
+		if len(sender.messages()) != 0 {
+			t.Fatalf("expected 0 emails sent while visitor lease active, got %d", len(sender.messages()))
+		}
+		rec, _ := store.GetContactEmailDeliveryForTest(subID)
+		if rec.OwnerNotifyStatus != pg.ContactEmailStatusPending || rec.OwnerNotifyAttemptCount != 0 {
+			t.Fatalf("expected owner untouched during 409 visitor conflict, got %+v", rec)
+		}
+	})
+}
