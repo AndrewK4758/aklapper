@@ -446,6 +446,30 @@ func TestAdminAPIEndToEndLivePG19(t *testing.T) {
 		if err != nil {
 			t.Fatalf("seed 5 MiB contact submission: %v", err)
 		}
+		if _, err := ownerConn.Exec(ctx, `
+			INSERT INTO contact_email_deliveries (submission_id, status, delivery_mode, attempt_count, idempotency_key, sent_at)
+			VALUES ($1::uuid, 'fallback_sent', 'fallback', 2, $2, NOW())`,
+			subID, "contact-thank-you/"+subID,
+		); err != nil {
+			t.Fatalf("seed contact_email_deliveries: %v", err)
+		}
+
+		listInboxReq := connect.NewRequest(&adminv1.ListContactSubmissionsRequest{Query: "sender@example.com", Page: 1, PageSize: 10})
+		signHeader(t, listInboxReq.Header(), internalauth.RoleAdmin, "admin-session:"+activeSessionID, adminSecret, activeSessionID, "")
+		listInboxRes, err := inboxClient.ListContactSubmissions(ctx, listInboxReq)
+		if err != nil {
+			t.Fatalf("ListContactSubmissions failed: %v", err)
+		}
+		var foundEmailDelivery *adminv1.ContactEmailDeliverySummary
+		for _, item := range listInboxRes.Msg.GetItems() {
+			if item.GetId() == subID {
+				foundEmailDelivery = item.GetEmailDelivery()
+				break
+			}
+		}
+		if foundEmailDelivery == nil || foundEmailDelivery.GetStatus() != "fallback_sent" || foundEmailDelivery.GetDeliveryMode() != "fallback" || foundEmailDelivery.GetAttemptCount() != 2 || foundEmailDelivery.GetSentAt() == "" {
+			t.Fatalf("expected populated email_delivery metadata on AdminInboxItem, got %+v", foundEmailDelivery)
+		}
 
 		streamReq := connect.NewRequest(&adminv1.StreamContactAttachmentRequest{SubmissionId: subID})
 		signHeader(t, streamReq.Header(), internalauth.RoleAdmin, "admin-session:"+activeSessionID, adminSecret, activeSessionID, "")
@@ -487,6 +511,10 @@ func TestAdminAPIEndToEndLivePG19(t *testing.T) {
 		if delRes, err := inboxClient.DeleteContactSubmission(ctx, delReq); err != nil || !delRes.Msg.GetDeleted() {
 			t.Fatalf("DeleteContactSubmission failed: res=%v err=%v", delRes, err)
 		}
+		var remainingDeliveries int
+		if err := ownerConn.QueryRow(ctx, `SELECT COUNT(*) FROM contact_email_deliveries WHERE submission_id = $1::uuid`, subID).Scan(&remainingDeliveries); err != nil || remainingDeliveries != 0 {
+			t.Fatalf("expected ON DELETE CASCADE to remove contact_email_deliveries, got count=%d err=%v", remainingDeliveries, err)
+		}
 	})
 
 	// 5. Analytics overview, summary, breakdowns, authenticated IngestAdminAnalytics + Quotas + Ops (golden 409 + Qdrant).
@@ -520,6 +548,38 @@ func TestAdminAPIEndToEndLivePG19(t *testing.T) {
 		signHeader(t, qListReq.Header(), internalauth.RoleAdmin, "admin-session:"+activeSessionID, adminSecret, activeSessionID, "")
 		if _, err := quotasClient.ListQuotasAndBuckets(ctx, qListReq); err != nil {
 			t.Fatalf("ListQuotasAndBuckets failed: %v", err)
+		}
+
+		// Verify PurgeStaleRateLimitBuckets preserves active contact_email day/rcpt buckets while purging stale buckets.
+		todayUTC := time.Now().UTC().Format("2006-01-02")
+		activeDayKey := "contact_email:day:" + todayUTC
+		activeRcptKey := "contact_email:rcpt:e2e-active-rcpt"
+		staleIPKey := "contact_email:ip:e2e-stale-ip"
+		if _, err := ownerConn.Exec(ctx, `
+			INSERT INTO rate_limit_buckets (scope_key, turns_used, window_start)
+			VALUES
+			  ($1, 3, NOW() - INTERVAL '48 hours'),
+			  ($2, 1, NOW() - INTERVAL '6 hours'),
+			  ($3, 2, NOW() - INTERVAL '48 hours')
+			ON CONFLICT (scope_key) DO UPDATE SET window_start = EXCLUDED.window_start`,
+			activeDayKey, activeRcptKey, staleIPKey,
+		); err != nil {
+			t.Fatalf("seed contact_email rate_limit_buckets: %v", err)
+		}
+		defer func() {
+			_, _ = ownerConn.Exec(ctx, `DELETE FROM rate_limit_buckets WHERE scope_key = ANY($1)`, []string{activeDayKey, activeRcptKey, staleIPKey})
+		}()
+		purgeReq := connect.NewRequest(&adminv1.PurgeStaleRateLimitBucketsRequest{OlderThanHours: 1})
+		signHeader(t, purgeReq.Header(), internalauth.RoleAdmin, "admin-session:"+activeSessionID, adminSecret, activeSessionID, "")
+		if _, err := quotasClient.PurgeStaleRateLimitBuckets(ctx, purgeReq); err != nil {
+			t.Fatalf("PurgeStaleRateLimitBuckets failed: %v", err)
+		}
+		var keptActive, keptStale int
+		if err := ownerConn.QueryRow(ctx, `SELECT COUNT(*) FROM rate_limit_buckets WHERE scope_key = ANY($1)`, []string{activeDayKey, activeRcptKey}).Scan(&keptActive); err != nil || keptActive != 2 {
+			t.Fatalf("expected active contact_email day/rcpt buckets preserved, got kept=%d err=%v", keptActive, err)
+		}
+		if err := ownerConn.QueryRow(ctx, `SELECT COUNT(*) FROM rate_limit_buckets WHERE scope_key = $1`, staleIPKey).Scan(&keptStale); err != nil || keptStale != 0 {
+			t.Fatalf("expected stale contact_email ip bucket purged, got kept=%d err=%v", keptStale, err)
 		}
 
 		// Golden sandbox run immutability (HTTP 409 ERR_CONSTRAINT).

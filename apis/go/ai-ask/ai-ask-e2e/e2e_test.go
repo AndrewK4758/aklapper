@@ -504,5 +504,84 @@ func TestAiAskEndToEnd(t *testing.T) {
 		if res.StatusCode != http.StatusOK || !health.OK {
 			t.Fatalf("expected single-port Cloud Run mode healthy, got %d %+v", res.StatusCode, health)
 		}
+
+		// Production Cloud Run binary must fail closed (401) on unauthenticated contact-thank-you task callbacks.
+		resUnauthTask, _ := e2etest.DoRequest(
+			t,
+			http.MethodPost,
+			singleURL+"/internal/tasks/contact-thank-you",
+			[]byte(`{"submissionId":"00000000-0000-4000-8000-000000000001","correlationId":"e2e-prod-unauth"}`),
+			map[string]string{"Content-Type": "application/json"},
+		)
+		if resUnauthTask.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("expected 401 on unauthenticated production /internal/tasks/contact-thank-you, got %d", resUnauthTask.StatusCode)
+		}
+	})
+
+	t.Run("POST /internal/tasks/contact-thank-you transitions seeded delivery to skipped_unconfigured when Resend is unset", func(t *testing.T) {
+		ctx := context.Background()
+		store, err := pg.OpenFromEnvStrict(ctx)
+		if err != nil {
+			t.Fatalf("pg.OpenFromEnvStrict: %v", err)
+		}
+		defer store.Close()
+
+		subRec, _, err := store.InsertContactSubmissionNoReturning(ctx, pg.ContactSubmissionInsertInput{
+			Name:    "Ada Lovelace",
+			Email:   "ada.e2e@example.com",
+			Message: "Testing end-to-end contact thank-you callback on live ai-ask binary.",
+		})
+		if err != nil {
+			t.Fatalf("seed contact_submissions: %v", err)
+		}
+		subID := subRec.ID
+		resSlot, err := store.ReserveContactEmailSlotTx(ctx, pg.ReserveContactEmailInput{
+			SubmissionID:   subID,
+			IdempotencyKey: "contact-thank-you/" + subID,
+			IPKey:          "contact_email:ip:e2e-ai-ask-" + subID,
+			RecipientKey:   "contact_email:rcpt:e2e-ai-ask-" + subID,
+			DayKey:         "contact_email:day:" + time.Now().UTC().Format("2006-01-02"),
+			Now:            time.Now().UTC(),
+		})
+		if err != nil || !resSlot.Allowed {
+			t.Fatalf("ReserveContactEmailSlotTx failed: res=%+v err=%v", resSlot, err)
+		}
+
+		devURL := e2etest.StartBinary(
+			t,
+			"../ai-ask",
+			"APP_ENV=development",
+			"AI_PROVIDER=local",
+			"INTERNAL_AUTH_SECRET="+secret,
+			"GRPC_PORT=",
+			"DOSSIER_PRIVACY_DENYLIST=",
+			"LOCAL_LLM_BASE_URL="+llmServer.URL+"/v1",
+			"QDRANT_URL="+qdrantServer.URL,
+		)
+		serviceTok, err := internalauth.Sign(internalauth.RoleService, "e2e-portal", time.Minute, secret)
+		if err != nil {
+			t.Fatalf("sign service token: %v", err)
+		}
+		payload := fmt.Sprintf(`{"submissionId":%q,"correlationId":"e2e-task-corr"}`, subID)
+		resTask, body := e2etest.DoRequest(
+			t,
+			http.MethodPost,
+			devURL+"/internal/tasks/contact-thank-you",
+			[]byte(payload),
+			map[string]string{
+				"Content-Type":          "application/json",
+				internalauth.HeaderName: serviceTok,
+			},
+		)
+		if resTask.StatusCode != http.StatusOK {
+			t.Fatalf("expected 200 on non-prod unconfigured contact-thank-you callback, got %d: %s", resTask.StatusCode, string(body))
+		}
+		var gotStatus, gotMode string
+		if err := store.Pool().QueryRow(ctx, `SELECT status, delivery_mode FROM contact_email_deliveries WHERE submission_id = $1::uuid`, subID).Scan(&gotStatus, &gotMode); err != nil {
+			t.Fatalf("query contact_email_deliveries: %v", err)
+		}
+		if gotStatus != pg.ContactEmailStatusSkippedUnconfigured || gotMode != pg.ContactEmailModeNone {
+			t.Fatalf("expected skipped_unconfigured/none after unconfigured callback, got status=%q mode=%q", gotStatus, gotMode)
+		}
 	})
 }
