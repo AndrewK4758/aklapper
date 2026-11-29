@@ -301,7 +301,7 @@ test.describe('admin SSR end-to-end journeys', () => {
         await page.getByRole('button', { name: 'Raw JSON', exact: true }).click();
         await expect(page.getByLabel('Raw Metadata JSON')).toBeVisible();
         await page.getByRole('button', { name: 'Form', exact: true }).click();
-        await page.getByRole('button', { name: /portal-contact/i }).click();
+        await page.getByRole('button', { name: /portal-contact(?!-email)/i }).click();
         await expect(page.getByText('Contact Form Builder')).toBeVisible();
 
         // Verify AdminRootShell isolation (no portal /about nav link) and portal-about structured editor + live preview + 422 privacy gate
@@ -338,6 +338,73 @@ test.describe('admin SSR end-to-end journeys', () => {
         await markdownTextarea.fill(originalMarkdown);
         await page.getByRole('button', { name: 'Save Site Content' }).click();
         await expect(page.getByText(/Saved site_content key "portal-about"/i)).toBeVisible();
+
+        // Verify portal-contact-email structured editor, live multi-mode preview, 422 privacy gate, and reload persistence
+        await page.getByRole('button', { name: /portal-contact-email/i }).click();
+        const emailEyebrowInput = page.getByLabel('Header Eyebrow');
+        await expect(emailEyebrowInput).toBeVisible();
+        const originalEyebrow = await emailEyebrowInput.inputValue();
+        await emailEyebrowInput.fill('SOLAR FORGE STUDIO');
+
+        await expect(previewAside).toContainText('SOLAR FORGE STUDIO');
+        await expect(previewAside).toContainText('andrew@andrew-k.us');
+        await expect(previewAside.locator('a[href="https://andrew-k.us"]')).toBeVisible();
+        await expect(
+          previewAside.locator('a[href="https://github.com/AndrewK4758"]'),
+        ).toBeVisible();
+        await expect(
+          previewAside.locator('a[href="https://linkedin.com/in/andrew-klapper-a9204b23b/"]'),
+        ).toBeVisible();
+        const cardBg = await previewAside
+          .locator('article[aria-label="Solar Forge HTML email preview"]')
+          .evaluate(el => getComputedStyle(el).backgroundColor);
+        expect(cardBg).not.toBe('rgb(248, 250, 252)');
+
+        await previewAside.getByRole('button', { name: 'Plain Text', exact: true }).click();
+        await expect(previewAside.locator('pre')).toContainText(
+          'Best regards,\n\nAndrew Klapper\nGitHub:   https://github.com/AndrewK4758\nLinkedIn: https://linkedin.com/in/andrew-klapper-a9204b23b/',
+        );
+        await expect(previewAside.locator('pre')).toContainText('https://andrew-k.us');
+        await expect(previewAside.locator('pre')).toContainText(
+          'Reply directly to andrew@andrew-k.us.',
+        );
+
+        await previewAside.getByRole('button', { name: 'Sample AI', exact: true }).click();
+        await page.getByRole('button', { name: 'Mobile', exact: true }).click();
+        await expect(previewAside.locator('[data-preview-viewport="mobile"]')).toBeVisible();
+        await expect(previewAside.locator('[data-email-preview-body="ai-sample"]')).toBeVisible();
+        await expect(previewAside.locator('[data-email-preview-format="text"]')).toBeVisible();
+        await page.getByRole('button', { name: 'Desktop', exact: true }).click();
+        await previewAside.getByRole('button', { name: 'HTML', exact: true }).click();
+        await expect(previewAside).toContainText('SOLAR FORGE STUDIO');
+
+        // Trigger HTTP 422 ERR_CONSTRAINT privacy rejection and verify rejected draft does not persist
+        const emailMarkdownTextarea = page.getByLabel('Qdrant RAG Corpus Note (Markdown)');
+        const originalEmailMarkdown = await emailMarkdownTextarea.inputValue();
+        await emailMarkdownTextarea.fill('Synthetic blocked phone (555) 010-1234');
+        await page.getByRole('button', { name: 'Save Site Content' }).click();
+        await expect(page.getByRole('alert')).toContainText('ERR_CONSTRAINT');
+        await expect(page.getByRole('alert')).toContainText(
+          /Contact Thank-You Email content failed privacy sanitization policy/i,
+        );
+
+        // Save valid update, reload /cms, and verify persistence
+        await emailMarkdownTextarea.fill(originalEmailMarkdown);
+        await page.getByRole('button', { name: 'Save Site Content' }).click();
+        await expect(
+          page.getByText(/Saved site_content key "portal-contact-email"/i),
+        ).toBeVisible();
+
+        await gotoStreamedPage(page, '/cms');
+        await page.getByRole('button', { name: /portal-contact-email/i }).click();
+        await expect(page.getByLabel('Header Eyebrow')).toHaveValue('SOLAR FORGE STUDIO');
+
+        // Restore default eyebrow
+        await page.getByLabel('Header Eyebrow').fill(originalEyebrow);
+        await page.getByRole('button', { name: 'Save Site Content' }).click();
+        await expect(
+          page.getByText(/Saved site_content key "portal-contact-email"/i),
+        ).toBeVisible();
 
         // Verify retired maintenance/roadmap controls are removed while Qdrant Re-Index remains intact
         await expect(page.getByRole('tab', { name: 'Site Content', exact: true })).toBeVisible();

@@ -9,6 +9,7 @@ import {
   PortalCadenceContentSchema,
   PortalChromeContentSchema,
   PortalContactContentSchema,
+  PortalContactEmailContentSchema,
   PortalHomeContentSchema,
   SITE_CONTENT_KEYS,
 } from '@aklapper/core';
@@ -20,6 +21,7 @@ import { RecursiveTuiForm } from '../RecursiveTuiForm';
 import { TuiWindow } from '../TuiWindow';
 import { ViewportProvider } from '../ViewportProvider';
 import { PortalAboutPreview } from './PortalAboutPreview';
+import { PortalContactEmailPreview } from './PortalContactEmailPreview';
 import { PortalHomeTerminalIntro } from './PortalHomeTerminalIntro';
 import { SiteChromePreviewBar } from './SiteChromePreviewBar';
 import { SiteContentWindowHeader } from './SiteContentWindowHeader';
@@ -255,6 +257,12 @@ function renderKeyPreview(
           />
         </SiteContentWindowHeader>
       );
+    }
+
+    case SITE_CONTENT_KEYS.portalContactEmail: {
+      const parsed = PortalContactEmailContentSchema.safeParse(metadata);
+      if (!parsed.success) return null;
+      return <PortalContactEmailPreview content={parsed.data} />;
     }
 
     case SITE_CONTENT_KEYS.adminAnalytics: {

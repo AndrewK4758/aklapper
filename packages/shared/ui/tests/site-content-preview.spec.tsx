@@ -4,7 +4,7 @@ import {
   SITE_CONTENT_KEYS,
   type SiteContentKey,
 } from '@aklapper/core';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 import * as uiExports from '../src/index';
 import { SF_LAYOUT_TOKENS, SiteContentPreviewCanvas, TuiHeroCard } from '../src/index';
@@ -94,6 +94,18 @@ const PREVIEW_FIXTURES: Record<SiteContentKey, Record<string, unknown>> = {
     description: 'Send a direct message.',
     form: CONTACT_FORM_DEFINITION,
   },
+  [SITE_CONTENT_KEYS.portalContactEmail]: {
+    headerEyebrow: 'ANDREW KLAPPER',
+    headerSubtitle: 'andrew-k.us',
+    fallbackSubject: 'Thank you for reaching out',
+    fallbackParagraphs: [
+      'Thank you for taking the time to send a message through my portfolio site. I have received your inquiry and will review the details shortly.',
+      'I appreciate your interest and will follow up directly as soon as I have had a chance to look everything over.',
+    ],
+    signatureClosing: 'Best regards,',
+    signatureName: 'Andrew Klapper',
+    footerTagline: 'If you have additional details to share, just reply directly.',
+  },
   [SITE_CONTENT_KEYS.adminChrome]: {
     pageTitle: 'Admin Console',
     brandLabel: 'admin.andrew-k.us',
@@ -117,7 +129,7 @@ describe('@aklapper/ui site-content preview primitives', () => {
     expect('MaintenanceProgressCard' in uiExports).toBe(false);
   });
 
-  it('renders all 10 known site_content keys across desktop and mobile viewports without nested forms or iframes', () => {
+  it('renders all 11 known site_content keys across desktop and mobile viewports without nested forms or iframes', () => {
     for (const key of Object.values(SITE_CONTENT_KEYS)) {
       const { container, unmount } = render(
         <SiteContentPreviewCanvas
@@ -291,5 +303,95 @@ describe('@aklapper/ui site-content preview primitives', () => {
     );
     expect(screen.getByRole('heading', { name: 'Hero Title' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Launch' })).toBeTruthy();
+  });
+
+  it('renders portal-contact-email live preview across Fallback/Sample AI, HTML/Plain Text, and Desktop/Mobile toggles without raw HTML injection', () => {
+    const initialMetadata = {
+      ...PREVIEW_FIXTURES[SITE_CONTENT_KEYS.portalContactEmail],
+      headerEyebrow: 'SOLAR FORGE STUDIO',
+      fallbackSubject: 'Thanks for connecting',
+    };
+    const { container, rerender } = render(
+      <SiteContentPreviewCanvas
+        contentKey={SITE_CONTENT_KEYS.portalContactEmail}
+        metadata={initialMetadata}
+        viewport='desktop'
+      />,
+    );
+
+    expect(screen.getByText('SOLAR FORGE STUDIO')).toBeTruthy();
+    expect(screen.getByText('Thanks for connecting')).toBeTruthy();
+    expect(screen.getByText('Best regards,')).toBeTruthy();
+    expect(screen.getByText('Andrew Klapper')).toBeTruthy();
+    const githubLink = screen.getByRole('link', { name: 'https://github.com/AndrewK4758' });
+    expect(githubLink.getAttribute('href')).toBe('https://github.com/AndrewK4758');
+    expect(githubLink.getAttribute('target')).toBe('_blank');
+    expect(githubLink.getAttribute('rel')).toBe('noreferrer noopener');
+    const linkedInLink = screen.getByRole('link', {
+      name: 'https://linkedin.com/in/andrew-klapper-a9204b23b/',
+    });
+    expect(linkedInLink.getAttribute('href')).toBe(
+      'https://linkedin.com/in/andrew-klapper-a9204b23b/',
+    );
+    expect(linkedInLink.getAttribute('target')).toBe('_blank');
+    expect(linkedInLink.getAttribute('rel')).toBe('noreferrer noopener');
+    const brandLink = screen.getByRole('link', { name: 'andrew-k.us' });
+    expect(brandLink.getAttribute('href')).toBe('https://andrew-k.us');
+    expect(screen.getByText(/Reply directly to andrew@andrew-k\.us\./)).toBeTruthy();
+
+    // Switch to Plain Text format tab
+    fireEvent.click(screen.getByRole('button', { name: 'Plain Text' }));
+    const pre = screen.getByLabelText('Solar Forge plain-text email preview');
+    expect(pre.textContent).toContain('Hi Alex,');
+    expect(pre.textContent).toContain(
+      'Best regards,\n\nAndrew Klapper\nGitHub:   https://github.com/AndrewK4758\nLinkedIn: https://linkedin.com/in/andrew-klapper-a9204b23b/',
+    );
+    expect(pre.textContent).toContain('https://andrew-k.us');
+    expect(pre.textContent).toContain('Reply directly to andrew@andrew-k.us.');
+    expect(pre.textContent).toContain(
+      'If you have additional details to share, just reply directly.',
+    );
+
+    // Switch to Sample AI body mode, update signature fields, and switch viewport to mobile
+    fireEvent.click(screen.getByRole('button', { name: 'Sample AI' }));
+    const editedMetadata = {
+      ...initialMetadata,
+      signatureClosing: 'Thanks again,',
+      signatureName: 'Andrew K.',
+    };
+    rerender(
+      <SiteContentPreviewCanvas
+        contentKey={SITE_CONTENT_KEYS.portalContactEmail}
+        metadata={editedMetadata}
+        viewport='mobile'
+      />,
+    );
+    expect(container.querySelector('[data-preview-viewport="mobile"]')).not.toBeNull();
+    expect(container.querySelector('[data-email-preview-body="ai-sample"]')).not.toBeNull();
+    expect(container.querySelector('[data-email-preview-format="text"]')).not.toBeNull();
+    expect(screen.getByLabelText('Solar Forge plain-text email preview').textContent).toContain(
+      'Thanks again,\n\nAndrew K.\nGitHub:   https://github.com/AndrewK4758\nLinkedIn: https://linkedin.com/in/andrew-klapper-a9204b23b/',
+    );
+
+    // Switch back to HTML and verify live signature edits + locked URLs stay intact in Sample AI mode
+    fireEvent.click(screen.getByRole('button', { name: 'HTML' }));
+    expect(screen.getByText('SOLAR FORGE STUDIO')).toBeTruthy();
+    expect(screen.getByText('Thanks for reaching out about platform engineering')).toBeTruthy();
+    expect(screen.getByText('Thanks again,')).toBeTruthy();
+    expect(screen.getByText('Andrew K.')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'https://github.com/AndrewK4758' }).getAttribute('href'),
+    ).toBe('https://github.com/AndrewK4758');
+
+    // Invalid HTML markup in draft fails schema parse cleanly without injecting DOM elements
+    rerender(
+      <SiteContentPreviewCanvas
+        contentKey={SITE_CONTENT_KEYS.portalContactEmail}
+        metadata={{ ...initialMetadata, footerTagline: '<b>NotBold</b>' }}
+        viewport='desktop'
+      />,
+    );
+    expect(container.querySelector('b')).toBeNull();
+    expect(screen.getByText(/Preview waiting for valid metadata/i)).toBeTruthy();
   });
 });

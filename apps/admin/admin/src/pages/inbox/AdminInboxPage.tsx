@@ -7,14 +7,16 @@ import {
   Field,
   OscStatusBadge,
   pruneSelectedIds,
-  SelectionCheckbox,
   Separator,
   TuiWindow,
 } from '@aklapper/ui';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Form, Link } from 'react-router';
 
+import { mergeLiveInboxData, type InboxLiveStatus } from './inbox-live-merge';
+import { adminInboxLiveStore } from './inbox-live-store';
 import { InboxEmailDeliveryStrip } from './InboxEmailDeliveryStrip';
+import { InboxSubmissionRow } from './InboxSubmissionRow';
 import { InboxVisitorContextStrip } from './InboxVisitorContextStrip';
 
 import styles from './AdminInboxPage.module.css';
@@ -40,10 +42,25 @@ function isValidSha256Hex(value: string | null): boolean {
   return Boolean(value && /^[a-f0-9]{64}$/i.test(value));
 }
 
+const LIVE_BADGE_BY_STATUS: Readonly<
+  Record<InboxLiveStatus, { readonly state: 'ready' | 'idle' | 'scaling'; readonly label: string }>
+> = {
+  live: { state: 'ready', label: 'Live' },
+  paused: { state: 'idle', label: 'Paused' },
+  reconnecting: { state: 'scaling', label: 'Reconnecting' },
+};
+
 export function AdminInboxPage({ data, actionData }: AdminInboxPageProps) {
-  const { items, totalCount, page, pageSize, query } = data;
-  const routeSelectedId = data.selectedId ?? null;
-  const pinnedItem = data.selectedItem ?? null;
+  const liveSnapshot = useSyncExternalStore(
+    adminInboxLiveStore.subscribe,
+    adminInboxLiveStore.getSnapshot,
+    adminInboxLiveStore.getServerSnapshot,
+  );
+  const mergedData = mergeLiveInboxData(data, liveSnapshot);
+  const { items, totalCount, page, pageSize, query } = mergedData;
+  const routeSelectedId = mergedData.selectedId ?? null;
+  const pinnedItem = mergedData.selectedItem ?? null;
+  const liveBadge = LIVE_BADGE_BY_STATUS[liveSnapshot.status];
   const [prevRouteSelectedId, setPrevRouteSelectedId] = useState<string | null>(routeSelectedId);
   const [manualSelectedId, setManualSelectedId] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -131,9 +148,14 @@ export function AdminInboxPage({ data, actionData }: AdminInboxPageProps) {
             ) : null}
           </Form>
 
-          <span className={styles.metaCount}>
-            {totalCount} submission{totalCount === 1 ? '' : 's'} · Page {page} of {totalPages}
-          </span>
+          <div className={styles.headerMeta}>
+            <span data-testid='inbox-live-status'>
+              <OscStatusBadge source='sse' state={liveBadge.state} label={liveBadge.label} />
+            </span>
+            <span className={styles.metaCount}>
+              {totalCount} submission{totalCount === 1 ? '' : 's'} · Page {page} of {totalPages}
+            </span>
+          </div>
         </div>
 
         <Separator.Root />
@@ -177,6 +199,7 @@ export function AdminInboxPage({ data, actionData }: AdminInboxPageProps) {
                             <Form
                               method='post'
                               onSubmit={() => {
+                                adminInboxLiveStore.evictSubmissions(orderedSelectedIds);
                                 setBulkDeleteDialogOpen(false);
                                 setRawSelectedIds(new Set());
                               }}
@@ -197,43 +220,16 @@ export function AdminInboxPage({ data, actionData }: AdminInboxPageProps) {
                 }
               />
 
-              {items.map(item => {
-                const isSelected = selectedItem?.id === item.id;
-                const isChecked = activeSelectedIds.has(item.id);
-                return (
-                  <div
-                    key={item.id}
-                    className={styles.itemRow}
-                    data-checked={isChecked ? 'true' : 'false'}
-                  >
-                    <SelectionCheckbox
-                      aria-label={`Select submission from ${item.name}`}
-                      checked={isChecked}
-                      onCheckedChange={checked => {
-                        handleToggleItem(item.id, checked);
-                      }}
-                    />
-                    <button
-                      type='button'
-                      aria-pressed={isSelected}
-                      data-selected={isSelected ? 'true' : 'false'}
-                      className={styles.itemButton}
-                      onClick={() => {
-                        setManualSelectedId(item.id);
-                      }}
-                    >
-                      <div className={styles.itemHeader}>
-                        <strong>{item.name}</strong>
-                        {item.attachmentName ? (
-                          <OscStatusBadge source='file' state='ready' label='Attachment' />
-                        ) : null}
-                      </div>
-                      <span className={styles.itemSub}>{item.email}</span>
-                      <span className={styles.itemSnippet}>{item.message}</span>
-                    </button>
-                  </div>
-                );
-              })}
+              {items.map(item => (
+                <InboxSubmissionRow
+                  key={item.id}
+                  item={item}
+                  isSelected={selectedItem?.id === item.id}
+                  isChecked={activeSelectedIds.has(item.id)}
+                  onToggle={handleToggleItem}
+                  onSelect={setManualSelectedId}
+                />
+              ))}
 
               <div className={styles.pager}>
                 {prevPage ? (
@@ -284,6 +280,7 @@ export function AdminInboxPage({ data, actionData }: AdminInboxPageProps) {
                             <Form
                               method='post'
                               onSubmit={() => {
+                                adminInboxLiveStore.evictSubmissions([selectedItem.id]);
                                 setDeleteDialogOpen(false);
                               }}
                             >

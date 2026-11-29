@@ -193,7 +193,9 @@ export async function startAdminApiService(options: {
       process.env['DOSSIER_PRIVACY_DENYLIST']?.trim() || DEFAULT_E2E_DOSSIER_DENYLIST_B64,
     WEBAUTHN_RP_ID: process.env['WEBAUTHN_RP_ID']?.trim() || 'localhost',
     WEBAUTHN_RP_NAME: process.env['WEBAUTHN_RP_NAME']?.trim() || 'andrew-k.us Admin',
-    WEBAUTHN_ORIGIN: process.env['WEBAUTHN_ORIGIN']?.trim() || adminOrigin,
+    // Always bind WEBAUTHN_ORIGIN to the harness's ephemeral adminOrigin so local .env overrides
+    // (e.g. http://localhost:4201) never cause passkey origin rejections on ephemeral ports.
+    WEBAUTHN_ORIGIN: adminOrigin,
     AGENSI_SYNC_DISABLED: 'true',
   };
   delete env['DATABASE_URL'];

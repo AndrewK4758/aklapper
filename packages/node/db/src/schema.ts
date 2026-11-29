@@ -21,6 +21,7 @@ export { analyticsEvents, analyticsSessions };
 export {
   type ContactEmailDeliveryMode,
   type ContactEmailDeliveryStatus,
+  type ContactOwnerNotifyStatus,
   contactEmailDeliveries,
 } from './schema-contact-email.ts';
 export { careerDossiers } from './schema-dossiers.ts';
@@ -308,6 +309,7 @@ export const contactSubmissions = pgTable(
     index('contact_submissions_guest_session_idx')
       .on(table.guestSessionId)
       .where(sql`${table.guestSessionId} IS NOT NULL`),
+    index('contact_submissions_created_at_id_idx').on(table.createdAt, table.id),
     check(
       'contact_name_length_check',
       sql`char_length(btrim(${table.name})) >= 2 AND char_length(btrim(${table.name})) <= 120`,

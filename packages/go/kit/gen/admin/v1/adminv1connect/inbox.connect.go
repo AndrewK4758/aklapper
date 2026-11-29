@@ -45,6 +45,9 @@ const (
 	// AdminInboxServiceStreamContactAttachmentProcedure is the fully-qualified name of the
 	// AdminInboxService's StreamContactAttachment RPC.
 	AdminInboxServiceStreamContactAttachmentProcedure = "/admin.v1.AdminInboxService/StreamContactAttachment"
+	// AdminInboxServiceStreamInboxEventsProcedure is the fully-qualified name of the
+	// AdminInboxService's StreamInboxEvents RPC.
+	AdminInboxServiceStreamInboxEventsProcedure = "/admin.v1.AdminInboxService/StreamInboxEvents"
 )
 
 // AdminInboxServiceClient is a client for the admin.v1.AdminInboxService service.
@@ -53,6 +56,7 @@ type AdminInboxServiceClient interface {
 	DeleteContactSubmission(context.Context, *connect.Request[v1.DeleteContactSubmissionRequest]) (*connect.Response[v1.DeleteContactSubmissionResponse], error)
 	DeleteContactSubmissions(context.Context, *connect.Request[v1.DeleteContactSubmissionsRequest]) (*connect.Response[v1.DeleteContactSubmissionsResponse], error)
 	StreamContactAttachment(context.Context, *connect.Request[v1.StreamContactAttachmentRequest]) (*connect.ServerStreamForClient[v1.StreamContactAttachmentResponse], error)
+	StreamInboxEvents(context.Context, *connect.Request[v1.StreamInboxEventsRequest]) (*connect.ServerStreamForClient[v1.StreamInboxEventsResponse], error)
 }
 
 // NewAdminInboxServiceClient constructs a client for the admin.v1.AdminInboxService service. By
@@ -90,6 +94,12 @@ func NewAdminInboxServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(adminInboxServiceMethods.ByName("StreamContactAttachment")),
 			connect.WithClientOptions(opts...),
 		),
+		streamInboxEvents: connect.NewClient[v1.StreamInboxEventsRequest, v1.StreamInboxEventsResponse](
+			httpClient,
+			baseURL+AdminInboxServiceStreamInboxEventsProcedure,
+			connect.WithSchema(adminInboxServiceMethods.ByName("StreamInboxEvents")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -99,6 +109,7 @@ type adminInboxServiceClient struct {
 	deleteContactSubmission  *connect.Client[v1.DeleteContactSubmissionRequest, v1.DeleteContactSubmissionResponse]
 	deleteContactSubmissions *connect.Client[v1.DeleteContactSubmissionsRequest, v1.DeleteContactSubmissionsResponse]
 	streamContactAttachment  *connect.Client[v1.StreamContactAttachmentRequest, v1.StreamContactAttachmentResponse]
+	streamInboxEvents        *connect.Client[v1.StreamInboxEventsRequest, v1.StreamInboxEventsResponse]
 }
 
 // ListContactSubmissions calls admin.v1.AdminInboxService.ListContactSubmissions.
@@ -121,12 +132,18 @@ func (c *adminInboxServiceClient) StreamContactAttachment(ctx context.Context, r
 	return c.streamContactAttachment.CallServerStream(ctx, req)
 }
 
+// StreamInboxEvents calls admin.v1.AdminInboxService.StreamInboxEvents.
+func (c *adminInboxServiceClient) StreamInboxEvents(ctx context.Context, req *connect.Request[v1.StreamInboxEventsRequest]) (*connect.ServerStreamForClient[v1.StreamInboxEventsResponse], error) {
+	return c.streamInboxEvents.CallServerStream(ctx, req)
+}
+
 // AdminInboxServiceHandler is an implementation of the admin.v1.AdminInboxService service.
 type AdminInboxServiceHandler interface {
 	ListContactSubmissions(context.Context, *connect.Request[v1.ListContactSubmissionsRequest]) (*connect.Response[v1.ListContactSubmissionsResponse], error)
 	DeleteContactSubmission(context.Context, *connect.Request[v1.DeleteContactSubmissionRequest]) (*connect.Response[v1.DeleteContactSubmissionResponse], error)
 	DeleteContactSubmissions(context.Context, *connect.Request[v1.DeleteContactSubmissionsRequest]) (*connect.Response[v1.DeleteContactSubmissionsResponse], error)
 	StreamContactAttachment(context.Context, *connect.Request[v1.StreamContactAttachmentRequest], *connect.ServerStream[v1.StreamContactAttachmentResponse]) error
+	StreamInboxEvents(context.Context, *connect.Request[v1.StreamInboxEventsRequest], *connect.ServerStream[v1.StreamInboxEventsResponse]) error
 }
 
 // NewAdminInboxServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -160,6 +177,12 @@ func NewAdminInboxServiceHandler(svc AdminInboxServiceHandler, opts ...connect.H
 		connect.WithSchema(adminInboxServiceMethods.ByName("StreamContactAttachment")),
 		connect.WithHandlerOptions(opts...),
 	)
+	adminInboxServiceStreamInboxEventsHandler := connect.NewServerStreamHandler(
+		AdminInboxServiceStreamInboxEventsProcedure,
+		svc.StreamInboxEvents,
+		connect.WithSchema(adminInboxServiceMethods.ByName("StreamInboxEvents")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/admin.v1.AdminInboxService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AdminInboxServiceListContactSubmissionsProcedure:
@@ -170,6 +193,8 @@ func NewAdminInboxServiceHandler(svc AdminInboxServiceHandler, opts ...connect.H
 			adminInboxServiceDeleteContactSubmissionsHandler.ServeHTTP(w, r)
 		case AdminInboxServiceStreamContactAttachmentProcedure:
 			adminInboxServiceStreamContactAttachmentHandler.ServeHTTP(w, r)
+		case AdminInboxServiceStreamInboxEventsProcedure:
+			adminInboxServiceStreamInboxEventsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -193,4 +218,8 @@ func (UnimplementedAdminInboxServiceHandler) DeleteContactSubmissions(context.Co
 
 func (UnimplementedAdminInboxServiceHandler) StreamContactAttachment(context.Context, *connect.Request[v1.StreamContactAttachmentRequest], *connect.ServerStream[v1.StreamContactAttachmentResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminInboxService.StreamContactAttachment is not implemented"))
+}
+
+func (UnimplementedAdminInboxServiceHandler) StreamInboxEvents(context.Context, *connect.Request[v1.StreamInboxEventsRequest], *connect.ServerStream[v1.StreamInboxEventsResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminInboxService.StreamInboxEvents is not implemented"))
 }

@@ -219,8 +219,8 @@ func TestContactEmailHandlerOIDCAndPoisonPayloads(t *testing.T) {
 	req4.Header.Set("Authorization", "Bearer "+validJWT)
 	rec4 := httptest.NewRecorder()
 	h.ServeHTTP(rec4, req4)
-	if rec4.Code != http.StatusOK || sender.count() != 1 {
-		t.Fatalf("expected 200 + 1 send, got code=%d sends=%d", rec4.Code, sender.count())
+	if rec4.Code != http.StatusOK || sender.count() != 2 {
+		t.Fatalf("expected 200 + 2 sends (visitor + owner), got code=%d sends=%d", rec4.Code, sender.count())
 	}
 }
 
@@ -252,8 +252,8 @@ func TestContactEmailWorkerPersonalizationFallbacksAndLogs(t *testing.T) {
 			maxDailyAI: 50, nowFn: func() time.Time { return now },
 		}
 		code := deps.processContactThankYou(context.Background(), subID, "corr-ai")
-		if code != http.StatusOK || sender.count() != 1 {
-			t.Fatalf("expected 200 + 1 send, got code=%d sends=%d", code, sender.count())
+		if code != http.StatusOK || sender.count() != 2 {
+			t.Fatalf("expected 200 + 2 sends (visitor + owner), got code=%d sends=%d", code, sender.count())
 		}
 		rec, _ := store.GetContactEmailDeliveryForTest(subID)
 		if rec.Status != pg.ContactEmailStatusSent || rec.DeliveryMode != pg.ContactEmailModeAI || rec.DraftSubject != nil || rec.DraftParagraphs != nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -55,7 +56,13 @@ func TestContactEmailWorkerResend409IdempotencyAndSIGTERM(t *testing.T) {
 		if llmStub.callCount() != 1 {
 			t.Fatalf("expected exactly 1 LLM call across retry, got %d", llmStub.callCount())
 		}
-		if sender.sent[0].IdempotencyKey != sender.sent[1].IdempotencyKey || sender.sent[0].TextBody != sender.sent[1].TextBody {
+		var visitorMsgs []mail.Message
+		for _, m := range sender.sent {
+			if strings.HasPrefix(m.IdempotencyKey, "contact-thank-you/") {
+				visitorMsgs = append(visitorMsgs, m)
+			}
+		}
+		if len(visitorMsgs) != 2 || visitorMsgs[0].IdempotencyKey != visitorMsgs[1].IdempotencyKey || visitorMsgs[0].TextBody != visitorMsgs[1].TextBody {
 			t.Fatal("expected byte-identical payload and idempotency key on retry")
 		}
 		rec2, _ := store.GetContactEmailDeliveryForTest(subID)
@@ -208,8 +215,8 @@ func TestContactEmailWorkerResend409IdempotencyAndSIGTERM(t *testing.T) {
 			fromAddress: mail.DefaultFromAddress, replyToAddress: "andrew@andrew-k.us",
 			maxDailyAI: 50, nowFn: func() time.Time { return now },
 		}
-		if code := deps.processContactThankYou(context.Background(), subID, "c-llmerr"); code != http.StatusOK || sender.count() != 1 {
-			t.Fatalf("expected 200 + 1 fallback send, got code=%d sends=%d", code, sender.count())
+		if code := deps.processContactThankYou(context.Background(), subID, "c-llmerr"); code != http.StatusOK || sender.count() != 2 {
+			t.Fatalf("expected 200 + 2 sends (visitor fallback + owner), got code=%d sends=%d", code, sender.count())
 		}
 		rec, _ := store.GetContactEmailDeliveryForTest(subID)
 		if rec.Status != pg.ContactEmailStatusFallbackSent {

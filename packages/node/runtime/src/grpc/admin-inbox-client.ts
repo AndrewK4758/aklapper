@@ -35,7 +35,7 @@ import {
   openServerStreamWithAuth,
 } from './transport.ts';
 
-function createInboxClient(sessionId: string, ctx: AdminGrpcCallContext = {}) {
+export function createInboxClient(sessionId: string, ctx: AdminGrpcCallContext = {}) {
   const meta = buildAdminGrpcCallMeta({ ...ctx, sessionId, role: 'admin' });
   return {
     client: createClient(AdminInboxService, getOrCreateGoGrpcTransport(meta.baseUrl)),
@@ -72,7 +72,7 @@ function mapProtoVisitorContext(
   });
 }
 
-function mapProtoEmailDelivery(
+export function mapProtoEmailDelivery(
   proto: ProtoEmailDeliverySummary | undefined,
 ): ContactEmailDeliverySummary | null {
   if (!proto) return null;
@@ -87,7 +87,7 @@ function mapProtoEmailDelivery(
   });
 }
 
-function mapProtoInboxItem(proto: ProtoInboxItem): AdminInboxItem {
+export function mapProtoInboxItem(proto: ProtoInboxItem): AdminInboxItem {
   return AdminInboxItemSchema.parse({
     id: proto.id,
     name: proto.name,

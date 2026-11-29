@@ -9,6 +9,7 @@ service AdminInboxService {
   rpc DeleteContactSubmission(DeleteContactSubmissionRequest) returns (DeleteContactSubmissionResponse);
   rpc DeleteContactSubmissions(DeleteContactSubmissionsRequest) returns (DeleteContactSubmissionsResponse);
   rpc StreamContactAttachment(StreamContactAttachmentRequest) returns (stream StreamContactAttachmentResponse);
+  rpc StreamInboxEvents(StreamInboxEventsRequest) returns (stream StreamInboxEventsResponse);
 }
 
 message InboxVisitorContext {
@@ -109,5 +110,34 @@ message StreamContactAttachmentResponse {
   oneof chunk {
     ContactAttachmentMetadata metadata = 1;
     bytes data = 2;
+  }
+}
+
+message StreamInboxEventsRequest {
+  optional string cursor = 1;
+}
+
+message InboxStreamConnected {
+  string cursor = 1;
+  string server_time = 2;
+}
+
+message InboxEmailDeliveryUpdated {
+  string submission_id = 1;
+  ContactEmailDeliverySummary email_delivery = 2;
+}
+
+message InboxStreamRotate {
+  string cursor = 1;
+  string reason = 2;
+}
+
+message StreamInboxEventsResponse {
+  string cursor = 1;
+  oneof event {
+    InboxStreamConnected connected = 2;
+    AdminInboxItem submission_created = 3;
+    InboxEmailDeliveryUpdated email_delivery_updated = 4;
+    InboxStreamRotate rotate = 5;
   }
 }

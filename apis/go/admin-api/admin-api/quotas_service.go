@@ -127,11 +127,12 @@ func (s *adminQuotasServiceServer) ResetRateLimitBucket(
 }
 
 type purgeStaleRateLimitArgs struct {
-	cutoff           time.Time
-	globalToday      string
-	emailDayToday    string
-	emailAIDayToday  string
-	rcptActiveCutoff time.Time
+	cutoff             time.Time
+	globalToday        string
+	emailDayToday      string
+	emailAIDayToday    string
+	emailOwnerDayToday string
+	rcptActiveCutoff   time.Time
 }
 
 func buildPurgeStaleRateLimitBucketsArgs(now time.Time, olderThanHours int) purgeStaleRateLimitArgs {
@@ -145,11 +146,12 @@ func buildPurgeStaleRateLimitBucketsArgs(now time.Time, olderThanHours int) purg
 	nowUTC := now.UTC()
 	today := nowUTC.Format("2006-01-02")
 	return purgeStaleRateLimitArgs{
-		cutoff:           nowUTC.Add(-time.Duration(hours) * time.Hour),
-		globalToday:      "global:" + today,
-		emailDayToday:    "contact_email:day:" + today,
-		emailAIDayToday:  "contact_email:ai_day:" + today,
-		rcptActiveCutoff: nowUTC.Add(-24 * time.Hour),
+		cutoff:             nowUTC.Add(-time.Duration(hours) * time.Hour),
+		globalToday:        "global:" + today,
+		emailDayToday:      "contact_email:day:" + today,
+		emailAIDayToday:    "contact_email:ai_day:" + today,
+		emailOwnerDayToday: "contact_email:owner_day:" + today,
+		rcptActiveCutoff:   nowUTC.Add(-24 * time.Hour),
 	}
 }
 
@@ -161,12 +163,13 @@ func purgeStaleRateLimitBuckets(ctx context.Context, execer interface {
 		ctx,
 		`DELETE FROM rate_limit_buckets
 		 WHERE window_start <= $1
-		   AND scope_key NOT IN ($2, $3, $4)
-		   AND NOT (scope_key LIKE 'contact_email:rcpt:%' AND window_start > $5)`,
+		   AND scope_key NOT IN ($2, $3, $4, $5)
+		   AND NOT (scope_key LIKE 'contact_email:rcpt:%' AND window_start > $6)`,
 		args.cutoff,
 		args.globalToday,
 		args.emailDayToday,
 		args.emailAIDayToday,
+		args.emailOwnerDayToday,
 		args.rcptActiveCutoff,
 	)
 	if err != nil {

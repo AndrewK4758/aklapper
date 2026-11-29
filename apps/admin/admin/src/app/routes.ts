@@ -11,5 +11,6 @@ export default [
   route('ops', 'routes/ops.tsx'),
   route('api/auth/*', 'routes/api.auth.$.ts'),
   route('api/analytics/ingest', 'routes/api.analytics.ingest.ts'),
+  route('api/inbox/stream', 'routes/api.inbox.stream.ts'),
   route('api/ops/runtime/status', 'routes/api.ops.runtime.status.ts'),
 ] satisfies RouteConfig;

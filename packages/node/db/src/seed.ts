@@ -18,6 +18,7 @@ import {
   PORTAL_ASK_SEED,
   PORTAL_CADENCE_SEED,
   PORTAL_CHROME_SEED,
+  PORTAL_CONTACT_EMAIL_SEED,
   PORTAL_CONTACT_SEED,
   PORTAL_HOME_ABOUT_ACTION,
   PORTAL_HOME_SEED,
@@ -168,6 +169,11 @@ const SITE_CONTENT_SEEDS: ReadonlyArray<{
     key: SITE_CONTENT_KEYS.portalContact,
     markdownBody: 'Portal contact form TUI content and recursive JSON schema.',
     metadataJson: PORTAL_CONTACT_SEED,
+  },
+  {
+    key: SITE_CONTENT_KEYS.portalContactEmail,
+    markdownBody: 'Solar Forge contact thank-you email header, fallback copy, and signature.',
+    metadataJson: PORTAL_CONTACT_EMAIL_SEED,
   },
   {
     key: SITE_CONTENT_KEYS.adminChrome,
@@ -369,7 +375,8 @@ export async function seedDatabase(
     if (
       content.key === SITE_CONTENT_KEYS.portalAbout ||
       content.key === SITE_CONTENT_KEYS.portalHome ||
-      content.key === SITE_CONTENT_KEYS.portalAsk
+      content.key === SITE_CONTENT_KEYS.portalAsk ||
+      content.key === SITE_CONTENT_KEYS.portalContactEmail
     ) {
       sanitizeSiteContentViaGoCli(content.key, content.markdownBody, content.metadataJson, {
         env,

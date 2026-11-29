@@ -1,4 +1,5 @@
 export { PORTAL_ABOUT_SEED } from './prerender/prerender-about.ts';
+export { PORTAL_CONTACT_EMAIL_SEED } from './prerender/prerender-contact-email.ts';
 export {
   CAREER_DOSSIER_SEEDS,
   type CareerDossierSeedEntry,

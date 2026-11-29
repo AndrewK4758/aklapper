@@ -36,39 +36,51 @@ const (
 	ClaimNotFound            ClaimContactEmailOutcome = "not_found"
 	ClaimRetryHorizonExpired ClaimContactEmailOutcome = "retry_horizon_expired"
 	ClaimMaxAttemptsExceeded ClaimContactEmailOutcome = "max_attempts_exceeded"
+	ClaimOwnerCapExceeded    ClaimContactEmailOutcome = "owner_cap_exceeded"
 )
 
 // ContactEmailDeliveryRecord mirrors a row in contact_email_deliveries.
 type ContactEmailDeliveryRecord struct {
-	SubmissionID      string
-	Status            string
-	DeliveryMode      string
-	AttemptCount      int
-	IdempotencyKey    string
-	ProviderMessageID *string
-	LastErrorCode     *string
-	DraftSubject      *string
-	DraftParagraphs   []string
-	LeaseExpiresAt    *time.Time
-	SentAt            *time.Time
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
+	SubmissionID                 string
+	Status                       string
+	DeliveryMode                 string
+	AttemptCount                 int
+	IdempotencyKey               string
+	ProviderMessageID            *string
+	LastErrorCode                *string
+	DraftSubject                 *string
+	DraftParagraphs              []string
+	LeaseExpiresAt               *time.Time
+	SentAt                       *time.Time
+	OwnerNotifyStatus            string
+	OwnerNotifyAttemptCount      int
+	OwnerNotifyProviderMessageID *string
+	OwnerNotifyLastErrorCode     *string
+	OwnerNotifyLeaseExpiresAt    *time.Time
+	OwnerNotifySentAt            *time.Time
+	CreatedAt                    time.Time
+	UpdatedAt                    time.Time
 }
 
 // ContactSubmissionForEmail holds non-attachment contact_submissions fields needed for email synthesis.
 type ContactSubmissionForEmail struct {
-	ID             string
-	Name           string
-	Email          string
-	Message        string
-	GuestSessionID *string
-	CreatedAt      time.Time
+	ID                  string
+	Name                string
+	Email               string
+	Phone               *string
+	Message             string
+	AttachmentName      *string
+	AttachmentSizeBytes *int64
+	GuestSessionID      *string
+	CreatedAt           time.Time
 }
 
 // ClaimContactEmailResult carries the optimistic attempt_count fencing token and any persisted draft.
 type ClaimContactEmailResult struct {
 	Outcome           ClaimContactEmailOutcome
 	SubmissionID      string
+	VisitorStatus     string
+	LastErrorCode     string
 	AttemptCount      int
 	IdempotencyKey    string
 	DeliveryMode      string
@@ -176,28 +188,30 @@ func (s *Store) ClaimContactEmailDeliveryTx(
 		deliveryMode string
 		attemptCount int
 		idemKey      string
+		lastErrCode  *string
 		draftSubject *string
 		draftParaRaw []byte
 		leaseExpires *time.Time
 		createdAt    time.Time
 	)
 	err = tx.QueryRow(ctx,
-		`SELECT status, delivery_mode, attempt_count, idempotency_key,
+		`SELECT status, delivery_mode, attempt_count, idempotency_key, last_error_code,
 		        draft_subject, draft_paragraphs_json, lease_expires_at, created_at
 		 FROM contact_email_deliveries
 		 WHERE submission_id = $1::uuid
 		 FOR UPDATE`,
 		submissionID,
-	).Scan(&status, &deliveryMode, &attemptCount, &idemKey, &draftSubject, &draftParaRaw, &leaseExpires, &createdAt)
+	).Scan(&status, &deliveryMode, &attemptCount, &idemKey, &lastErrCode, &draftSubject, &draftParaRaw, &leaseExpires, &createdAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ClaimContactEmailResult{Outcome: ClaimNotFound, SubmissionID: submissionID}, nil
 		}
 		return ClaimContactEmailResult{}, err
 	}
+	errCodeVal := derefString(lastErrCode)
 
 	if isTerminalContactEmailStatus(status) {
-		return ClaimContactEmailResult{Outcome: ClaimAlreadyTerminal, SubmissionID: submissionID, AttemptCount: attemptCount}, nil
+		return ClaimContactEmailResult{Outcome: ClaimAlreadyTerminal, SubmissionID: submissionID, VisitorStatus: status, LastErrorCode: errCodeVal, AttemptCount: attemptCount}, nil
 	}
 	if retryHorizon > 0 && now.Sub(createdAt) >= retryHorizon {
 		_, err = tx.Exec(ctx,
@@ -214,10 +228,10 @@ func (s *Store) ClaimContactEmailDeliveryTx(
 		if err := tx.Commit(ctx); err != nil {
 			return ClaimContactEmailResult{}, err
 		}
-		return ClaimContactEmailResult{Outcome: ClaimRetryHorizonExpired, SubmissionID: submissionID, AttemptCount: attemptCount}, nil
+		return ClaimContactEmailResult{Outcome: ClaimRetryHorizonExpired, SubmissionID: submissionID, VisitorStatus: ContactEmailStatusFailed, LastErrorCode: "retry_horizon_expired", AttemptCount: attemptCount}, nil
 	}
 	if (status == ContactEmailStatusProcessing || status == ContactEmailStatusSending) && leaseExpires != nil && leaseExpires.After(now) {
-		return ClaimContactEmailResult{Outcome: ClaimLeaseActive, SubmissionID: submissionID, AttemptCount: attemptCount}, nil
+		return ClaimContactEmailResult{Outcome: ClaimLeaseActive, SubmissionID: submissionID, VisitorStatus: status, LastErrorCode: errCodeVal, AttemptCount: attemptCount}, nil
 	}
 	if maxAttempts > 0 && attemptCount >= maxAttempts {
 		_, err = tx.Exec(ctx,
@@ -234,7 +248,7 @@ func (s *Store) ClaimContactEmailDeliveryTx(
 		if err := tx.Commit(ctx); err != nil {
 			return ClaimContactEmailResult{}, err
 		}
-		return ClaimContactEmailResult{Outcome: ClaimMaxAttemptsExceeded, SubmissionID: submissionID, AttemptCount: attemptCount}, nil
+		return ClaimContactEmailResult{Outcome: ClaimMaxAttemptsExceeded, SubmissionID: submissionID, VisitorStatus: ContactEmailStatusFailed, LastErrorCode: "max_attempts_exceeded", AttemptCount: attemptCount}, nil
 	}
 
 	nextAttempt := attemptCount + 1
@@ -290,7 +304,13 @@ func (s *Store) claimContactEmailMem(
 		return ClaimContactEmailResult{Outcome: ClaimNotFound, SubmissionID: submissionID}
 	}
 	if isTerminalContactEmailStatus(rec.Status) {
-		return ClaimContactEmailResult{Outcome: ClaimAlreadyTerminal, SubmissionID: submissionID, AttemptCount: rec.AttemptCount}
+		return ClaimContactEmailResult{
+			Outcome:       ClaimAlreadyTerminal,
+			SubmissionID:  submissionID,
+			VisitorStatus: rec.Status,
+			LastErrorCode: derefString(rec.LastErrorCode),
+			AttemptCount:  rec.AttemptCount,
+		}
 	}
 	if retryHorizon > 0 && now.Sub(rec.CreatedAt) >= retryHorizon {
 		code := "retry_horizon_expired"
@@ -300,10 +320,10 @@ func (s *Store) claimContactEmailMem(
 		rec.DraftParagraphs = nil
 		rec.LeaseExpiresAt = nil
 		rec.UpdatedAt = now
-		return ClaimContactEmailResult{Outcome: ClaimRetryHorizonExpired, SubmissionID: submissionID, AttemptCount: rec.AttemptCount}
+		return ClaimContactEmailResult{Outcome: ClaimRetryHorizonExpired, SubmissionID: submissionID, VisitorStatus: ContactEmailStatusFailed, LastErrorCode: code, AttemptCount: rec.AttemptCount}
 	}
 	if (rec.Status == ContactEmailStatusProcessing || rec.Status == ContactEmailStatusSending) && rec.LeaseExpiresAt != nil && rec.LeaseExpiresAt.After(now) {
-		return ClaimContactEmailResult{Outcome: ClaimLeaseActive, SubmissionID: submissionID, AttemptCount: rec.AttemptCount}
+		return ClaimContactEmailResult{Outcome: ClaimLeaseActive, SubmissionID: submissionID, VisitorStatus: rec.Status, LastErrorCode: derefString(rec.LastErrorCode), AttemptCount: rec.AttemptCount}
 	}
 	if maxAttempts > 0 && rec.AttemptCount >= maxAttempts {
 		code := "max_attempts_exceeded"
@@ -313,7 +333,7 @@ func (s *Store) claimContactEmailMem(
 		rec.DraftParagraphs = nil
 		rec.LeaseExpiresAt = nil
 		rec.UpdatedAt = now
-		return ClaimContactEmailResult{Outcome: ClaimMaxAttemptsExceeded, SubmissionID: submissionID, AttemptCount: rec.AttemptCount}
+		return ClaimContactEmailResult{Outcome: ClaimMaxAttemptsExceeded, SubmissionID: submissionID, VisitorStatus: ContactEmailStatusFailed, LastErrorCode: code, AttemptCount: rec.AttemptCount}
 	}
 	rec.AttemptCount++
 	leaseUntil := now.Add(leaseTTL)
@@ -353,11 +373,11 @@ func (s *Store) LoadContactSubmissionForEmail(ctx context.Context, submissionID 
 	}
 	var out ContactSubmissionForEmail
 	err := s.pool.QueryRow(ctx,
-		`SELECT id::text, name, email, message, guest_session_id, created_at
+		`SELECT id::text, name, email, phone, message, attachment_name, attachment_size_bytes, guest_session_id, created_at
 		 FROM contact_submissions
 		 WHERE id = $1::uuid`,
 		submissionID,
-	).Scan(&out.ID, &out.Name, &out.Email, &out.Message, &out.GuestSessionID, &out.CreatedAt)
+	).Scan(&out.ID, &out.Name, &out.Email, &out.Phone, &out.Message, &out.AttachmentName, &out.AttachmentSizeBytes, &out.GuestSessionID, &out.CreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ContactSubmissionForEmail{}, false, nil

@@ -26,6 +26,9 @@ func TestBuildPurgeStaleRateLimitBucketsArgs(t *testing.T) {
 	if args.emailAIDayToday != "contact_email:ai_day:2026-11-28" {
 		t.Fatalf("unexpected emailAIDayToday: %q", args.emailAIDayToday)
 	}
+	if args.emailOwnerDayToday != "contact_email:owner_day:2026-11-28" {
+		t.Fatalf("unexpected emailOwnerDayToday: %q", args.emailOwnerDayToday)
+	}
 	if !args.rcptActiveCutoff.Equal(now.Add(-24 * time.Hour)) {
 		t.Fatalf("unexpected rcptActiveCutoff: %v", args.rcptActiveCutoff)
 	}
@@ -46,14 +49,17 @@ func TestPurgeStaleRateLimitBucketsPreservesActiveCapsLivePG(t *testing.T) {
 	pool := store.Pool()
 	now := time.Now().UTC().Truncate(time.Second)
 	today := now.Format("2006-01-02")
+	yesterday := now.Add(-24 * time.Hour).Format("2006-01-02")
 
 	dayKey := "contact_email:day:" + today
 	aiDayKey := "contact_email:ai_day:" + today
+	ownerDayKey := "contact_email:owner_day:" + today
+	staleOwnerDayKey := "contact_email:owner_day:" + yesterday
 	globalKey := "global:" + today
 	rcptActiveKey := "contact_email:rcpt:purge-guard-active-6h"
 	staleIPKey := "contact:ip:purge-guard-stale-48h"
 
-	allKeys := []string{dayKey, aiDayKey, globalKey, rcptActiveKey, staleIPKey}
+	allKeys := []string{dayKey, aiDayKey, ownerDayKey, staleOwnerDayKey, globalKey, rcptActiveKey, staleIPKey}
 	t.Cleanup(func() {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM rate_limit_buckets WHERE scope_key = ANY($1::text[])`, allKeys)
 	})
@@ -64,6 +70,8 @@ func TestPurgeStaleRateLimitBucketsPreservesActiveCapsLivePG(t *testing.T) {
 	}{
 		{dayKey, now.Add(-6 * time.Hour)},
 		{aiDayKey, now.Add(-6 * time.Hour)},
+		{ownerDayKey, now.Add(-6 * time.Hour)},
+		{staleOwnerDayKey, now.Add(-26 * time.Hour)},
 		{globalKey, now.Add(-6 * time.Hour)},
 		{rcptActiveKey, now.Add(-6 * time.Hour)},
 		{staleIPKey, now.Add(-48 * time.Hour)},
@@ -88,17 +96,19 @@ func TestPurgeStaleRateLimitBucketsPreservesActiveCapsLivePG(t *testing.T) {
 		t.Fatalf("expected at least 1 purged stale bucket, got %d", purged)
 	}
 
-	// Verify stale 48h contact:ip bucket was deleted.
-	var staleCount int
-	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM rate_limit_buckets WHERE scope_key = $1`, staleIPKey).Scan(&staleCount); err != nil {
-		t.Fatalf("check stale bucket: %v", err)
-	}
-	if staleCount != 0 {
-		t.Fatalf("expected stale 48h contact:ip bucket to be purged, got count=%d", staleCount)
+	// Verify stale buckets (48h contact:ip and prior-day owner_day) were deleted.
+	for _, purgedKey := range []string{staleIPKey, staleOwnerDayKey} {
+		var staleCount int
+		if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM rate_limit_buckets WHERE scope_key = $1`, purgedKey).Scan(&staleCount); err != nil {
+			t.Fatalf("check stale bucket %q: %v", purgedKey, err)
+		}
+		if staleCount != 0 {
+			t.Fatalf("expected stale bucket %q to be purged, got count=%d", purgedKey, staleCount)
+		}
 	}
 
-	// Verify all 4 active buckets remain intact.
-	for _, kept := range []string{dayKey, aiDayKey, globalKey, rcptActiveKey} {
+	// Verify all 5 active buckets remain intact.
+	for _, kept := range []string{dayKey, aiDayKey, ownerDayKey, globalKey, rcptActiveKey} {
 		var count int
 		if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM rate_limit_buckets WHERE scope_key = $1`, kept).Scan(&count); err != nil {
 			t.Fatalf("check kept bucket %q: %v", kept, err)

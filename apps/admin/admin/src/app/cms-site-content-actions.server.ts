@@ -25,6 +25,7 @@ const PRIVACY_ENFORCED_KEYS = new Set<string>([
   SITE_CONTENT_KEYS.portalAsk,
   SITE_CONTENT_KEYS.portalHome,
   SITE_CONTENT_KEYS.portalAbout,
+  SITE_CONTENT_KEYS.portalContactEmail,
 ]);
 
 function failSiteContent(
@@ -46,6 +47,9 @@ function privacyRejectionMessage(key: string): string {
   }
   if (key === SITE_CONTENT_KEYS.portalAbout) {
     return 'Portal About content failed privacy sanitization policy.';
+  }
+  if (key === SITE_CONTENT_KEYS.portalContactEmail) {
+    return 'Contact Thank-You Email content failed privacy sanitization policy.';
   }
   return `Site content "${key}" failed privacy sanitization policy.`;
 }

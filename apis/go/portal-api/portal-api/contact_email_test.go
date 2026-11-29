@@ -261,22 +261,22 @@ func TestContactEmailDisabledAndCapsAndConcurrency(t *testing.T) {
 		subID := contracts.NewUUIDv4()
 		dispatcher.dispatchContactThankYou(context.Background(), subID, "198.51.100.20", "grace@example.com", "corr-off", fixedNow)
 		rec, ok := store.GetContactEmailDeliveryForTest(subID)
-		if !ok || rec.Status != pg.ContactEmailStatusSkippedUnconfigured || rec.DeliveryMode != pg.ContactEmailModeNone {
-			t.Fatalf("expected skipped_unconfigured/none, got %+v", rec)
+		if !ok || rec.Status != pg.ContactEmailStatusSkippedUnconfigured || rec.DeliveryMode != pg.ContactEmailModeNone || rec.OwnerNotifyStatus != pg.ContactEmailStatusSkippedUnconfigured {
+			t.Fatalf("expected skipped_unconfigured/none for visitor and owner, got %+v", rec)
 		}
 		if enq.count() != 0 {
 			t.Fatalf("expected 0 enqueues when disabled, got %d", enq.count())
 		}
 	})
 
-	t.Run("recipient plus-tag cap suppresses 3rd send", func(t *testing.T) {
+	t.Run("recipient plus-tag cap suppresses 3rd visitor thank-you but still enqueues owner notification", func(t *testing.T) {
 		store := pg.NewMemoryStore()
 		enq := &stubContactEnqueuer{}
 		dispatcher := newContactEmailDispatcher(store, contactEmailConfig{
 			Enabled:         true,
 			MaxPerIP:        3,
 			MaxPerRecipient: 2,
-			MaxPerDay:       80,
+			MaxPerDay:       45,
 		}, enq, secret)
 		dispatcher.dispatchContactThankYou(context.Background(), contracts.NewUUIDv4(), "198.51.100.21", "victim+1@example.com", "c1", fixedNow)
 		dispatcher.dispatchContactThankYou(context.Background(), contracts.NewUUIDv4(), "198.51.100.22", "victim+2@example.com", "c2", fixedNow)
@@ -287,12 +287,15 @@ func TestContactEmailDisabledAndCapsAndConcurrency(t *testing.T) {
 		if rec3.Status != pg.ContactEmailStatusSkippedCap || rec3.LastErrorCode == nil || *rec3.LastErrorCode != "cap_rcpt" {
 			t.Fatalf("expected skipped_cap/cap_rcpt, got %+v", rec3)
 		}
-		if enq.count() != 2 {
-			t.Fatalf("expected 2 enqueues total, got %d", enq.count())
+		if rec3.OwnerNotifyStatus != pg.ContactEmailStatusPending {
+			t.Fatalf("expected owner_notify_status=pending, got %+v", rec3)
+		}
+		if enq.count() != 3 {
+			t.Fatalf("expected 3 enqueues total (including owner notification on cap_rcpt), got %d", enq.count())
 		}
 	})
 
-	t.Run("daily cap suppresses excess send", func(t *testing.T) {
+	t.Run("daily cap suppresses excess visitor send but still enqueues owner notification", func(t *testing.T) {
 		store := pg.NewMemoryStore()
 		enq := &stubContactEnqueuer{}
 		dispatcher := newContactEmailDispatcher(store, contactEmailConfig{
@@ -307,6 +310,31 @@ func TestContactEmailDisabledAndCapsAndConcurrency(t *testing.T) {
 		rec2, _ := store.GetContactEmailDeliveryForTest(sub2)
 		if rec2.Status != pg.ContactEmailStatusSkippedCap || rec2.LastErrorCode == nil || *rec2.LastErrorCode != "cap_day" {
 			t.Fatalf("expected skipped_cap/cap_day, got %+v", rec2)
+		}
+		if enq.count() != 2 {
+			t.Fatalf("expected 2 enqueues total (including owner notification on cap_day), got %d", enq.count())
+		}
+	})
+
+	t.Run("enqueue failure after visitor skipped_cap preserves visitor cap status and fails owner", func(t *testing.T) {
+		store := pg.NewMemoryStore()
+		enq := &stubContactEnqueuer{}
+		dispatcher := newContactEmailDispatcher(store, contactEmailConfig{
+			Enabled:         true,
+			MaxPerIP:        1,
+			MaxPerRecipient: 2,
+			MaxPerDay:       45,
+		}, enq, secret)
+		dispatcher.dispatchContactThankYou(context.Background(), contracts.NewUUIDv4(), "198.51.100.41", "first@example.com", "f1", fixedNow)
+		enq.err = errors.New("cloud tasks unavailable")
+		sub2 := contracts.NewUUIDv4()
+		dispatcher.dispatchContactThankYou(context.Background(), sub2, "198.51.100.41", "second@example.com", "f2", fixedNow)
+		rec2, _ := store.GetContactEmailDeliveryForTest(sub2)
+		if rec2.Status != pg.ContactEmailStatusSkippedCap || rec2.LastErrorCode == nil || *rec2.LastErrorCode != "cap_ip" {
+			t.Fatalf("expected visitor skipped_cap/cap_ip preserved, got %+v", rec2)
+		}
+		if rec2.OwnerNotifyStatus != pg.ContactEmailStatusFailed || rec2.OwnerNotifyLastErrorCode == nil || *rec2.OwnerNotifyLastErrorCode != "enqueue_failed" {
+			t.Fatalf("expected owner failed/enqueue_failed, got %+v", rec2)
 		}
 	})
 

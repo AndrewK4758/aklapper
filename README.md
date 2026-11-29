@@ -10,22 +10,27 @@ Built as a polyglot **Nx 24** monorepo combining **React 19 / React Router 8 Str
 
 ```mermaid
 flowchart LR
-    Visitor["Public Visitor\n(andrew-k.us)"] --> Portal["portal (Cloud Run SSR)\nReact 19 + RR8 + Fastify 5\nIn-process GeoLite2 MMDB"]
-    Operator["Admin Operator\n(admin.andrew-k.us)"] --> IAP["Cloud Run Direct IAP"] --> Admin["admin (Cloud Run SSR)\nWebAuthn Passkey + Argon2id + TOTP"]
+    Visitor["Public Visitor\n(andrew-k.us)"] --> Portal["portal (Cloud Run SSR)\nZero-DB / Zero-VPC\nReact 19 + RR8 + Fastify 5"]
+    Operator["Admin Operator\n(admin.andrew-k.us)"] --> IAP["Cloud Run Direct IAP"] --> Admin["admin (Cloud Run SSR)\nZero-DB / Zero-VPC\nLayer-2 Passkey + Argon2id + TOTP"]
 
-    Portal -- "OIDC + X-Internal-Auth" --> AiAsk["ai-ask (Go 1.27)\nHybrid RAG + JD Match SSE"]
-    Portal -- "OIDC + X-Internal-Auth" --> Cadence["cadence-demo (Go 1.27)\nInteractive Workbench SSE"]
-    Admin -- "OIDC + X-Internal-Auth" --> AiAsk
-    Admin -- "OIDC + X-Internal-Auth" --> Cadence
+    Portal -- "OIDC + X-Internal-Auth (h2c gRPC)" --> PortalAPI["portal-api (Go 1.27)\nportal_app RBAC/RLS + GeoLite2"]
+    Portal -- "OIDC + X-Internal-Auth (h2c gRPC)" --> AiAsk["ai-ask (Go 1.27)\nHybrid RAG + JD Match + Thank-You Mail"]
+    Portal -- "OIDC + X-Internal-Auth (h2c gRPC)" --> Cadence["cadence-demo (Go 1.27)\nInteractive Workbench SSE"]
+    Admin -- "OIDC + X-Internal-Auth (h2c gRPC)" --> AdminAPI["admin-api (Go 1.27)\nadmin_app RBAC + Auth/CMS/Inbox/Ops"]
+    Admin -- "OIDC + X-Internal-Auth (h2c gRPC)" --> AiAsk
+    Admin -- "OIDC + X-Internal-Auth (h2c gRPC)" --> Cadence
 
-    Portal -- "Direct VPC Egress" --> PG19[("PostgreSQL 19\n10.128.0.10:5432")]
-    Admin -- "Direct VPC Egress" --> PG19
+    PortalAPI -- "Cloud Tasks (PII-free OIDC)" --> AiAsk
+    AiAsk -- "Resend HTTPS API" --> Email["Visitor Thank-You Email\n(andrew@andrew-k.us)"]
+
+    PortalAPI -- "Direct VPC Egress" --> PG19[("PostgreSQL 19\n10.128.0.10:5432")]
+    AdminAPI -- "Direct VPC Egress" --> PG19
     AiAsk -- "Direct VPC Egress" --> PG19
     Cadence -- "Direct VPC Egress" --> PG19
 
     AiAsk -- "Direct VPC Egress" --> Qdrant[("Qdrant\n10.128.0.10:6333")]
     Cadence -- "Direct VPC Egress" --> Qdrant
-    Admin -- "Direct VPC Egress" --> Qdrant
+    AdminAPI -- "Direct VPC Egress" --> Qdrant
 
     AiAsk --> LLM["Vertex AI (prod)\nor local llama-swap"]
     Cadence --> LLM
@@ -35,12 +40,13 @@ flowchart LR
 
 ## Key Capabilities
 
-- **Zero-Await Streaming SSR & Enterprise Error Handling:** Fastify 5 pipes React Router 8 `ReadableStream` responses directly (`X-Accel-Buffering: no`, `X-Correlation-Id`, client-disconnect `AbortController` propagation). Deferred server queries settle into wire-safe `StreamResult<T>` envelopes rendered via `<SuspenseElement<T>>`, paired with structured Pino diagnostics and deduplicated client error telemetry.
+- **Zero-Await Streaming SSR & Enterprise Error Handling:** Fastify 5 pipes React Router 8 `ReadableStream` responses directly (`X-Accel-Buffering: no`, `X-Correlation-Id`, client-disconnect `AbortController` propagation). Deferred server queries settle into wire-safe `StreamResult<T>` envelopes rendered via `<SuspenseElement<T>>`, paired with structured Pino diagnostics and deduplicated client error telemetry. Both `portal` and `admin` run as stateless zero-DB, zero-VPC Cloud Run SSR shells talking to isolated private Go `h2c` ConnectRPC services.
 - **Interactive Terminal & Multi-Pane Desktop Workspace:** Global desktop `TerminalWorkspace` (`@aklapper/ui`) with split panes, closable tabs, keyboard shortcuts, and unified route/pane views for `/about`, `/chat`, `/agensi`, `/cadence`, and `/contact`, plus a responsive mobile host.
 - **Ask Portfolio & JD Match (`/chat` + `ai-ask`):** Hybrid PostgreSQL + Qdrant retrieval with SSE streaming, durable `ask_turns` reload recovery (15-minute recovery TTL, 90-day terminal analytics retention), atomic guest quota locking, and privacy-redacted JD Match evaluation.
+- **Personalized Contact Thank-You Emails (`/contact` -> `portal-api` -> Cloud Tasks -> `ai-ask` -> Resend):** Non-blocking HTTP `201` `/contact` submission persistence with atomic 3-tier hashed outbound caps (`3/1h` IP, `2/24h` recipient, `80/day` global), PII-free Cloud Tasks OIDC dispatch, bounded Gemini / local `:11434` personalization with 3-gate prompt-injection/privacy/greeting guardrails and deterministic Solar Forge HTML + plain-text fallback templates, `attempt_count`/`status`-fenced `contact_email_deliveries` auditing, and Admin `/inbox` delivery status visibility.
 - **Interactive Workbench (`/cadence` + `cadence-demo`):** Preset and custom prompts streamed via two-phase durable SSE into a fail-closed HTML5 `srcdoc` sandbox with SHA-256 CSP script pinning.
-- **Cookieless Visitor Analytics & Contact Linking (`/analytics` + `/inbox`):** Strictly cookieless and browser-storage-free passive portal analytics with non-blocking SSR hit capture, in-process MaxMind GeoLite2 City + ASN lookups (`$0/mo`, graceful `null` fallback), daily-salted `visitor_hash` 30-minute sessions serialized via `pg_advisory_xact_lock`, referrer and `?ref=`/`utm_*` attribution, and verified `/contact` linking via normalized query-time joins (deleting a submission in `/inbox` immediately removes PII from `/analytics`).
-- **Admin Console (`admin.andrew-k.us`):** Protected by Cloud Run Direct IAP plus Layer-2 WebAuthn passkeys (`@simplewebauthn/server`), native Node Argon2id passwords, and zero-dependency SVG TOTP 2FA. Includes structured CMS editors with live desktop/mobile preview and fail-closed PII sanitization, URL-filterable visitor analytics, contact inbox with visitor context strips, guest quota controls, and live Qdrant/service ops health.
+- **Cookieless Visitor Analytics & Contact Linking (`/analytics` + `/inbox`):** Strictly cookieless and browser-storage-free passive portal analytics with non-blocking SSR hit capture, `portal-api` MaxMind GeoLite2 City + ASN lookups (`$0/mo`, graceful `null` fallback), daily-salted `visitor_hash` 30-minute sessions serialized via `pg_advisory_xact_lock`, referrer and `?ref=`/`utm_*` attribution, and verified `/contact` linking via normalized query-time joins (deleting a submission in `/inbox` immediately removes PII from `/analytics`).
+- **Admin Console (`admin.andrew-k.us` + `admin-api`):** Protected by Cloud Run Direct IAP plus Layer-2 WebAuthn passkeys, Argon2id passwords, and zero-dependency SVG TOTP 2FA handled in private `admin-api`. Includes structured CMS editors with live desktop/mobile preview and unified linear-time Go privacy sanitization, URL-filterable visitor analytics, contact inbox with visitor context and thank-you email delivery status strips, guest quota controls, and live Qdrant/service ops health.
 
 ---
 
@@ -52,14 +58,16 @@ flowchart LR
 | `apps/admin/admin`                  | `admin` (`@aklapper/admin`)                 | Authenticated Admin SSR console (`admin.andrew-k.us`): `/`, `/login`, `/analytics`, `/cms`, `/inbox`, `/quotas`, `/ops`                                   |
 | `apps/portal/portal-e2e`            | `portal-e2e`                                | Playwright E2E suite (`chromium`, `firefox`, `webkit`, `mobile-chrome`)                                                                                   |
 | `apps/admin/admin-e2e`              | `admin-e2e`                                 | Playwright E2E suite (`chromium`, `firefox`, `webkit`, `mobile-chrome`)                                                                                   |
-| `apis/go/ai-ask/ai-ask`             | `go-ai-ask` (+ `go-ai-ask-e2e`)             | Go 1.27 RAG Q&A and JD Match streaming API                                                                                                                |
+| `apis/go/portal-api/portal-api`     | `go-portal-api` (+ `go-portal-api-e2e`)     | Go 1.27 public portal ConnectRPC backend (`portal_app` RBAC/RLS, GeoLite2 analytics, Agensi sync, non-blocking `/contact` + Cloud Tasks dispatch)         |
+| `apis/go/admin-api/admin-api`       | `go-admin-api` (+ `go-admin-api-e2e`)       | Go 1.27 admin ConnectRPC backend (`admin_app` RBAC, WebAuthn/Argon2id/TOTP auth, CMS/privacy, Inbox streaming, Quotas, Qdrant ops)                        |
+| `apis/go/ai-ask/ai-ask`             | `go-ai-ask` (+ `go-ai-ask-e2e`)             | Go 1.27 RAG Q&A, JD Match streaming API, and OIDC-authenticated contact thank-you email worker                                                            |
 | `apis/go/cadence-demo/cadence-demo` | `go-cadence-demo` (+ `go-cadence-demo-e2e`) | Go 1.27 interactive specification and sandbox workbench API                                                                                               |
 | `packages/shared/core`              | `shared-core` (`@aklapper/core`)            | Browser-safe Zod schemas, typed route unions, `PublicAppError` catalog, cookieless analytics client, and client error reporter                            |
 | `packages/shared/ui`                | `shared-ui` (`@aklapper/ui`)                | 4-layer CSS Modules UI library (`@layer tokens, element, component, page;`), `<SuspenseElement>`, `TerminalWorkspace`, `ZshP10kTerminal`, and `QrCodeSvg` |
-| `packages/node/runtime`             | `node-runtime` (`@aklapper/node-runtime`)   | Fastify SSR edge server, stream helpers, Argon2id/TOTP/HMAC auth, Cloud Run OIDC, privacy scanner, Agensi client, and GeoLite2 MMDB reader                |
-| `packages/node/db`                  | `node-db` (`@aklapper/db`)                  | Drizzle ORM schema, reversible SQL migrations (`drizzle/0000..0010`), transactional seeders, and portal/admin/analytics queries                           |
-| `packages/go/kit`                   | `go-kit`                                    | Shared Go contracts, PostgreSQL 19 store, Qdrant UUIDv5 seeder, LLM clients (Vertex AI & local), privacy redaction, and HTTP internal-auth middleware     |
-| `packages/tooling`                  | `tooling` (`@aklapper/tooling`)             | Vite/Playwright configs, ephemeral PG19 test runner, Nx CI planner (`ci-plan.ts`), Git hooks runner (`git-hooks.ts`), and GitHub/GCP env sync CLI         |
+| `packages/node/runtime`             | `node-runtime` (`@aklapper/node-runtime`)   | Fastify SSR edge server, stream helpers, ConnectRPC gRPC clients, Cloud Run OIDC, and structured error diagnostics                                        |
+| `packages/node/db`                  | `node-db` (`@aklapper/db`)                  | Offline Drizzle ORM schema, reversible SQL migrations (`drizzle/0000..0013`), role provisioners, and standalone `Dockerfile.migrate`                      |
+| `packages/go/kit`                   | `go-kit`                                    | Shared Go contracts, PostgreSQL 19 store, Qdrant UUIDv5 seeder, LLM clients, privacy engine, stdlib mail/Cloud Tasks kits, and gRPC/HTTP middleware       |
+| `packages/tooling`                  | `tooling` (`@aklapper/tooling`)             | Vite/Playwright configs, ephemeral PG19 test runner, Nx CI planner (`ci-plan.ts`), Git hooks runner (`git-hooks.ts`), and GitHub/GCP env/IAM sync CLI     |
 | `packages/legacy/games-engine`      | `legacy-games`                              | Legacy game engine workspace library                                                                                                                      |
 | `infra/docker`                      | Docker Compose                              | Local dev (`docker-compose.dev.yaml`) and single-VM production stateful layout (`docker-compose.prod.yaml`)                                               |
 
@@ -67,7 +75,7 @@ flowchart LR
 
 ## Tech Stack
 
-- **Runtime & Tooling:** Node `26.13.1`, pnpm `12.23.0`, Nx `24.0.6`, Go `1.27.4`, TypeScript (`tsc7` native compiler), strict ESM (`"type": "module"`)
+- **Runtime & Tooling:** Node `26.13.1`, pnpm `12.23.0`, Nx `24.1.0`, Go `1.27.4`, TypeScript (`tsc7` native compiler), strict ESM (`"type": "module"`)
 - **Frontend & SSR:** React `19.3`, React Router `8.5` (Streaming SSR + typed `+types/*` routes), Fastify `5.12`, Base UI, 4-layer OKLCH CSS Modules
 - **Data & Search:** PostgreSQL 19 + Drizzle ORM `0.45`, Qdrant vector database, MaxMind GeoLite2 City + ASN (`maxmind` pure JS)
 - **Formatting, Linting & Testing:** `oxfmt`, `oxlint` (`typescript/no-explicit-any`), Vitest `5.1`, `go test`, Playwright (Desktop Chrome/Firefox/Safari + Mobile Chrome `Pixel 7`)
