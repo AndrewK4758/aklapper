@@ -22,6 +22,8 @@ export const PORTAL_ROUTE_PATHS = [
   '/chat',
   '/agensi',
   '/contact',
+  '/pricing-guide',
+  '/pricing-guide.pdf',
   '/api/contact',
   '/api/ask/stream',
   '/api/ask/turns/:attemptId',

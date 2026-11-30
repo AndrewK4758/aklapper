@@ -7,6 +7,8 @@ export default [
   route('chat', 'routes/chat.tsx'),
   route('agensi', 'routes/agensi.tsx'),
   route('contact', 'routes/contact.tsx'),
+  route('pricing-guide', 'routes/pricing-guide.ts'),
+  route('pricing-guide.pdf', 'routes/pricing-guide-pdf.ts'),
   route('api/contact', 'routes/api.contact.ts'),
   route('api/ask/stream', 'routes/api.ask.stream.ts'),
   route('api/ask/turns/:attemptId', 'routes/api.ask.turns.$attemptId.ts'),
