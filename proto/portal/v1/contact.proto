@@ -35,6 +35,7 @@ message SubmitContactRequest {
   ContactAttachmentUpload attachment = 5;
   optional string candidate_analytics_session_id = 6;
   ClientRequestContext client_context = 7;
+  optional string form_token = 8;
 }
 
 message SubmitContactResponse {

@@ -190,6 +190,7 @@ type SubmitContactRequest struct {
 	Attachment                  *ContactAttachmentUpload `protobuf:"bytes,5,opt,name=attachment,proto3" json:"attachment,omitempty"`
 	CandidateAnalyticsSessionId *string                  `protobuf:"bytes,6,opt,name=candidate_analytics_session_id,json=candidateAnalyticsSessionId,proto3,oneof" json:"candidate_analytics_session_id,omitempty"`
 	ClientContext               *ClientRequestContext    `protobuf:"bytes,7,opt,name=client_context,json=clientContext,proto3" json:"client_context,omitempty"`
+	FormToken                   *string                  `protobuf:"bytes,8,opt,name=form_token,json=formToken,proto3,oneof" json:"form_token,omitempty"`
 	unknownFields               protoimpl.UnknownFields
 	sizeCache                   protoimpl.SizeCache
 }
@@ -273,6 +274,13 @@ func (x *SubmitContactRequest) GetClientContext() *ClientRequestContext {
 	return nil
 }
 
+func (x *SubmitContactRequest) GetFormToken() string {
+	if x != nil && x.FormToken != nil {
+		return *x.FormToken
+	}
+	return ""
+}
+
 type SubmitContactResponse struct {
 	state         protoimpl.MessageState    `protogen:"open.v1"`
 	Submission    *ContactSubmissionSummary `protobuf:"bytes,1,opt,name=submission,proto3" json:"submission,omitempty"`
@@ -339,7 +347,7 @@ const file_portal_v1_contact_proto_rawDesc = "" +
 	"\x06_phoneB\x12\n" +
 	"\x10_attachment_nameB\x18\n" +
 	"\x16_attachment_size_bytesB\x14\n" +
-	"\x12_attachment_sha256\"\xf8\x02\n" +
+	"\x12_attachment_sha256\"\xab\x03\n" +
 	"\x14SubmitContactRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x19\n" +
 	"\x05phone\x18\x02 \x01(\tH\x00R\x05phone\x88\x01\x01\x12\x14\n" +
@@ -349,9 +357,12 @@ const file_portal_v1_contact_proto_rawDesc = "" +
 	"attachment\x18\x05 \x01(\v2\".portal.v1.ContactAttachmentUploadR\n" +
 	"attachment\x12H\n" +
 	"\x1ecandidate_analytics_session_id\x18\x06 \x01(\tH\x01R\x1bcandidateAnalyticsSessionId\x88\x01\x01\x12F\n" +
-	"\x0eclient_context\x18\a \x01(\v2\x1f.portal.v1.ClientRequestContextR\rclientContextB\b\n" +
+	"\x0eclient_context\x18\a \x01(\v2\x1f.portal.v1.ClientRequestContextR\rclientContext\x12\"\n" +
+	"\n" +
+	"form_token\x18\b \x01(\tH\x02R\tformToken\x88\x01\x01B\b\n" +
 	"\x06_phoneB!\n" +
-	"\x1f_candidate_analytics_session_id\"\\\n" +
+	"\x1f_candidate_analytics_session_idB\r\n" +
+	"\v_form_token\"\\\n" +
 	"\x15SubmitContactResponse\x12C\n" +
 	"\n" +
 	"submission\x18\x01 \x01(\v2#.portal.v1.ContactSubmissionSummaryR\n" +

@@ -22,6 +22,10 @@ import {
 import { resolveAgensiCreatorHandle } from '@aklapper/node-runtime/agensi';
 import { resolveAnalyticsClientIp } from '@aklapper/node-runtime/analytics';
 import {
+  mintContactFormToken,
+  resolveContactFormTokenSecret,
+} from '@aklapper/node-runtime/contact-form-token';
+import {
   classifyGrpcError,
   getPortalAboutContent,
   getPortalAgensiCatalog,
@@ -180,25 +184,51 @@ function buildFallbackOptions(
   };
 }
 
+/**
+ * Mints a fresh signed contact form token for live SSR requests. Build-time prerender skips minting
+ * so static output never embeds a token and never requires runtime secrets.
+ */
+async function withContactFormToken<T extends object>(
+  load: () => Promise<T>,
+  logger?: SsrStructuredLogger,
+): Promise<T & { formToken?: string }> {
+  if (isReactRouterPrerender()) {
+    return load();
+  }
+  const formToken = mintContactFormToken({
+    secret: resolveContactFormTokenSecret(process.env, logger),
+  });
+  const data = await load();
+  return { ...data, formToken };
+}
+
 export function loadPortalRootDataWithPrerender(
   options: PortalGrpcLoaderOptions,
 ): Promise<PortalRootLoaderData> {
-  return withPortalPrerenderFallback(
-    getPrerenderPortalRootData,
-    baseUrl => getPortalRootContent(buildContentMeta(baseUrl, 'portal-root', options)),
-    options.correlationId,
-    buildFallbackOptions('portal.root.loader', options),
+  return withContactFormToken(
+    () =>
+      withPortalPrerenderFallback(
+        getPrerenderPortalRootData,
+        baseUrl => getPortalRootContent(buildContentMeta(baseUrl, 'portal-root', options)),
+        options.correlationId,
+        buildFallbackOptions('portal.root.loader', options),
+      ),
+    options.logger,
   );
 }
 
 export function loadPortalHomeDataWithPrerender(
   options: PortalGrpcLoaderOptions,
 ): Promise<PortalHomeLoaderData> {
-  return withPortalPrerenderFallback(
-    getPrerenderPortalHomeData,
-    baseUrl => getPortalHomeContent(buildContentMeta(baseUrl, 'portal-home', options)),
-    options.correlationId,
-    buildFallbackOptions('portal.home.loader', options),
+  return withContactFormToken(
+    () =>
+      withPortalPrerenderFallback(
+        getPrerenderPortalHomeData,
+        baseUrl => getPortalHomeContent(buildContentMeta(baseUrl, 'portal-home', options)),
+        options.correlationId,
+        buildFallbackOptions('portal.home.loader', options),
+      ),
+    options.logger,
   );
 }
 
@@ -297,10 +327,14 @@ export function loadPortalCadenceDataWithPrerender(
 export function loadPortalContactDataWithPrerender(
   options: PortalGrpcLoaderOptions,
 ): Promise<PortalContactLoaderData> {
-  return withPortalPrerenderFallback(
-    getPrerenderPortalContactData,
-    baseUrl => getPortalContactContent(buildContentMeta(baseUrl, 'portal-contact', options)),
-    options.correlationId,
-    buildFallbackOptions('portal.contact.loader', options),
+  return withContactFormToken(
+    () =>
+      withPortalPrerenderFallback(
+        getPrerenderPortalContactData,
+        baseUrl => getPortalContactContent(buildContentMeta(baseUrl, 'portal-contact', options)),
+        options.correlationId,
+        buildFallbackOptions('portal.contact.loader', options),
+      ),
+    options.logger,
   );
 }

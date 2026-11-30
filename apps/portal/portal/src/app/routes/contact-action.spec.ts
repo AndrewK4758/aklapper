@@ -2,6 +2,10 @@ import { type AnalyticsBatch, type ContactSubmissionSummary } from '@aklapper/co
 import { bootstrapDocumentAnalytics, resetAnalyticsBootstrap } from '@aklapper/core/analytics';
 import { GUEST_SESSION_COOKIE_NAME, signGuestSessionCookie } from '@aklapper/node-runtime/auth';
 import {
+  mintContactFormToken,
+  resolveContactFormTokenSecret,
+} from '@aklapper/node-runtime/contact-form-token';
+import {
   Code,
   ConnectError,
   ErrorDetailEnvelopeSchema,
@@ -74,8 +78,16 @@ function makeFileWithBuffer(content: string, name: string, type: string): File {
   return file;
 }
 
-function makeValidFormData(): FormData {
+function mintTestFormToken(ageMs = 3_000): string {
+  return mintContactFormToken({
+    secret: resolveContactFormTokenSecret(),
+    nowMs: Date.now() - ageMs,
+  });
+}
+
+function makeValidFormData(formToken: string = mintTestFormToken()): FormData {
   const fd = new FormData();
+  fd.set('formToken', formToken);
   fd.set('name', 'Ada Lovelace');
   fd.set('email', 'ada@example.com');
   fd.set('message', 'Validating structured contact write-gate behavior.');
@@ -261,6 +273,8 @@ describe('processContactSubmission & resource action routes (Go gRPC)', () => {
     fd.set('message', 'Testing valid multipart submission with attachment.');
     fd.set('file', makeFileWithBuffer(payloadText, '../spec.txt', 'text/plain'));
     fd.set('analyticsSessionId', 'sess_verified_99');
+    const formToken = mintTestFormToken();
+    fd.set('formToken', formToken);
 
     const res = await processContactSubmission(
       makeRequest(async () => fd, { 'x-forwarded-for': '203.0.113.55' }),
@@ -278,6 +292,7 @@ describe('processContactSubmission & resource action routes (Go gRPC)', () => {
         name: '  Grace Hopper ',
         email: 'GRACE@EXAMPLE.COM',
         candidateAnalyticsSessionId: 'sess_verified_99',
+        formToken,
         attachment: expect.objectContaining({
           filename: 'spec.txt',
           mimeType: 'text/plain',

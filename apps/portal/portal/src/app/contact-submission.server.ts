@@ -231,6 +231,7 @@ export async function processContactSubmission(
         attachment: attachmentPayload,
         candidateAnalyticsSessionId,
         clientContext,
+        formToken: String(formData.get('formToken') ?? '').trim() || null,
       },
     );
 

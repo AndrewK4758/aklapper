@@ -161,4 +161,36 @@ describe('portal/pages/contact', () => {
       vi.useRealTimers();
     }
   });
+
+  it('renders the stealth auxiliary honeypot and the server-issued formToken without legacy identifiers', () => {
+    const router = createMemoryRouter([
+      {
+        path: '/',
+        element: (
+          <PortalContactPage
+            content={CONTENT}
+            formToken='v1.signed-token-payload.signature'
+            isSubmitting={false}
+            onClose={vi.fn<() => void>()}
+          />
+        ),
+      },
+    ]);
+    const { container } = render(<RouterProvider router={router} />);
+
+    const auxiliary = container.querySelector<HTMLInputElement>('input[name="companyUrl"]');
+    expect(auxiliary).not.toBeNull();
+    expect(auxiliary?.className).toMatch(/auxiliaryField/);
+    expect(auxiliary?.tabIndex).toBe(-1);
+    expect(auxiliary?.getAttribute('aria-hidden')).toBe('true');
+    expect(auxiliary?.getAttribute('autocomplete')).toBe('off');
+    expect(auxiliary?.value).toBe('');
+
+    const tokenInput = container.querySelector<HTMLInputElement>('input[name="formToken"]');
+    expect(tokenInput?.type).toBe('hidden');
+    expect(tokenInput?.value).toBe('v1.signed-token-payload.signature');
+
+    expect(container.querySelector('[name="website"]')).toBeNull();
+    expect(container.querySelector('[class*="honeypot"]')).toBeNull();
+  });
 });

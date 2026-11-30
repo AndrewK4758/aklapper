@@ -52,7 +52,7 @@
     flex-wrap: wrap;
   }
 
-  .honeypot {
+  .auxiliaryField {
     position: absolute;
     width: 0.0625rem;
     height: 0.0625rem;
