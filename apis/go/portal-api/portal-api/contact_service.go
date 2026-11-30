@@ -7,8 +7,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
-	"os"
-	"strconv"
 	"strings"
 	"time"
 
@@ -19,11 +17,6 @@ import (
 	"github.com/AndrewK4758/aklapper/packages/go/kit/gen/portal/v1/portalv1connect"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/grpckit"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/pg"
-)
-
-const (
-	defaultContactRateLimitMax = 20
-	contactRateLimitWindow     = 60 * time.Second
 )
 
 type contactServiceServer struct {
@@ -39,23 +32,6 @@ func newContactServiceServer(deps portalServiceDeps) *contactServiceServer {
 	return &contactServiceServer{deps: deps}
 }
 
-func resolveContactRateLimitMax() int {
-	raw := strings.TrimSpace(os.Getenv("CONTACT_RATE_LIMIT_MAX"))
-	if raw == "" {
-		return defaultContactRateLimitMax
-	}
-	parsed, err := strconv.Atoi(raw)
-	if err != nil || parsed <= 0 {
-		return defaultContactRateLimitMax
-	}
-	return parsed
-}
-
-func buildContactRateLimitScopeKey(clientIP string) string {
-	sum := sha256.Sum256([]byte(clientIP))
-	return "contact:ip:" + hex.EncodeToString(sum[:])[:32]
-}
-
 func (s *contactServiceServer) SubmitContact(
 	ctx context.Context,
 	req *connect.Request[portalv1.SubmitContactRequest],
@@ -66,27 +42,11 @@ func (s *contactServiceServer) SubmitContact(
 		return nil, err
 	}
 
-	rlDecision, rlErr := s.deps.store.ConsumePortalRateLimit(
-		ctx,
-		buildContactRateLimitScopeKey(clientIP),
-		resolveContactRateLimitMax(),
-		contactRateLimitWindow,
-	)
-	if rlErr != nil {
-		return nil, mapStoreErrorToConnect(rlErr, corrID)
+	if err := s.enforceContactFormToken(ctx, req.Msg.GetFormToken(), corrID); err != nil {
+		return nil, err
 	}
-	if !rlDecision.Allowed {
-		retrySec := int32(rlDecision.RetryAfterSeconds)
-		return nil, newPortalError(
-			connect.CodeResourceExhausted,
-			contracts.ErrCodeRateLimited,
-			http.StatusTooManyRequests,
-			"Too many contact submissions from this address. Please wait a minute and retry.",
-			"Wait a moment and submit again.",
-			corrID,
-			nil,
-			&retrySec,
-		)
+	if err := s.enforceContactRateLimits(ctx, clientIP, corrID); err != nil {
+		return nil, err
 	}
 
 	contactJSON, err := s.deps.store.LoadSiteContentJSON(ctx, "portal-contact")
