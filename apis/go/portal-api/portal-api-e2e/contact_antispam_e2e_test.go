@@ -189,6 +189,27 @@ func TestContactAntiSpamReplayAndMultiWindowLivePG19(t *testing.T) {
 		}
 	})
 
+	t.Run("server-side field errors do not burn the nonce", func(t *testing.T) {
+		token := freshE2EContactFormToken(t, testSecret)
+		badReq := connect.NewRequest(&portalv1.SubmitContactRequest{
+			Name:      "Ada Lovelace",
+			Email:     "not-an-email",
+			Message:   h.message,
+			FormToken: &token,
+		})
+		badReq.Header().Set(grpckit.MetadataInternalClientIP, signClientIP(t, ip("a9"), testSecret))
+		_, badErr := h.client.SubmitContact(ctx, badReq)
+		if connect.CodeOf(badErr) != connect.CodeInvalidArgument {
+			t.Fatalf("expected CodeInvalidArgument for invalid email, got %v", badErr)
+		}
+		if len(extractErrorDetail(t, badErr).GetError().GetFieldErrors()["email"].GetMessages()) == 0 {
+			t.Fatalf("expected field_errors.email on server-side validation failure")
+		}
+		if _, err := h.submit(ctx, ip("a9"), token); err != nil {
+			t.Fatalf("corrected resubmit with the same token must succeed, got %v", err)
+		}
+	})
+
 	t.Run("concurrent identical tokens claim the nonce exactly once", func(t *testing.T) {
 		token := freshE2EContactFormToken(t, testSecret)
 		const racers = 8

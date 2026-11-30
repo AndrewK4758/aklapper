@@ -42,13 +42,6 @@ func (s *contactServiceServer) SubmitContact(
 		return nil, err
 	}
 
-	if err := s.enforceContactFormToken(ctx, req.Msg.GetFormToken(), corrID); err != nil {
-		return nil, err
-	}
-	if err := s.enforceContactRateLimits(ctx, clientIP, corrID); err != nil {
-		return nil, err
-	}
-
 	contactJSON, err := s.deps.store.LoadSiteContentJSON(ctx, "portal-contact")
 	if err != nil {
 		return nil, mapStoreErrorToConnect(err, corrID)
@@ -67,6 +60,14 @@ func (s *contactServiceServer) SubmitContact(
 			fieldErrors,
 			nil,
 		)
+	}
+
+	// Field validation runs before the nonce claim so a fixable field error never consumes the token.
+	if err := s.enforceContactFormToken(ctx, req.Msg.GetFormToken(), corrID); err != nil {
+		return nil, err
+	}
+	if err := s.enforceContactRateLimits(ctx, clientIP, corrID); err != nil {
+		return nil, err
 	}
 
 	var sizePtr *int32

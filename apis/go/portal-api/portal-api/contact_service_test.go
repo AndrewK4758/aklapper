@@ -9,8 +9,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	portalv1 "github.com/AndrewK4758/aklapper/packages/go/kit/gen/portal/v1"
-	"github.com/AndrewK4758/aklapper/packages/go/kit/grpckit"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/pg"
 )
 
@@ -23,21 +21,6 @@ func captureSeamLogs(t *testing.T) *bytes.Buffer {
 	log.SetOutput(&buf)
 	t.Cleanup(func() { log.SetOutput(orig) })
 	return &buf
-}
-
-func newContactUnitRequest(t *testing.T, ip, formToken string) *connect.Request[portalv1.SubmitContactRequest] {
-	t.Helper()
-	msg := &portalv1.SubmitContactRequest{
-		Name:    "Ada Lovelace",
-		Email:   "ada@example.com",
-		Message: "Contact anti-spam unit verification message.",
-	}
-	if formToken != "" {
-		msg.FormToken = &formToken
-	}
-	req := connect.NewRequest(msg)
-	req.Header().Set(grpckit.MetadataInternalClientIP, signClientIPToken(t, ip, contactUnitSecret))
-	return req
 }
 
 func TestSubmitContactRejectsMissingTamperedAndFastFormTokens(t *testing.T) {
@@ -59,7 +42,7 @@ func TestSubmitContactRejectsMissingTamperedAndFastFormTokens(t *testing.T) {
 		"expired_token":     mintTestContactFormToken(contactUnitSecret, now.Add(-31*time.Minute), randomTestNonceHex(t)),
 	}
 	for reason, token := range cases {
-		_, err := srv.SubmitContact(context.Background(), newContactUnitRequest(t, "198.51.100.23", token))
+		err := srv.enforceContactFormToken(context.Background(), token, "corr-unit-token")
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("%s: expected CodeInvalidArgument, got %v", reason, err)
 		}
@@ -91,7 +74,7 @@ func TestSubmitContactFailsClosedOnRateLimitStoreError(t *testing.T) {
 		nowFn:          func() time.Time { return now },
 	}}
 	token := mintTestContactFormToken(contactUnitSecret, now.Add(-3*time.Second), randomTestNonceHex(t))
-	_, submitErr := srv.SubmitContact(context.Background(), newContactUnitRequest(t, "198.51.100.24", token))
+	submitErr := srv.enforceContactFormToken(context.Background(), token, "corr-unit-store")
 	if submitErr == nil {
 		t.Fatal("expected SubmitContact to fail closed when the rate-limit store errors")
 	}
