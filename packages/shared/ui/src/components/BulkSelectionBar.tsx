@@ -1,8 +1,7 @@
 import type { MouseEvent, ReactElement, ReactNode } from 'react';
 
 import { cx } from '../elements/_internal/elementFactory';
-import { Button } from '../elements/base/Button';
-import { Checkbox } from '../elements/base/Checkbox';
+import { Button, Checkbox } from '../elements/base';
 
 import styles from './BulkSelectionBar.module.css';
 

@@ -8,8 +8,7 @@ import {
 } from 'react';
 
 import { cx } from '../elements/_internal/elementFactory';
-import { Button } from '../elements/base/Button';
-import { Dialog } from '../elements/base/Dialog';
+import { Button, Dialog } from '../elements/base';
 import { PaneNavigationContext, type PaneNavigationContextValue } from './paneNavigationContext';
 
 import styles from './MobileTuiWorkspace.module.css';

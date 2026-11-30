@@ -420,7 +420,7 @@ describe('@aklapper/tooling CI/CD affected planner', () => {
     expect(adminInvokerBindIdx).toBeLessThan(adminDeployIdx);
 
     // Worst-case PG19 connection ceiling: portal(0) + admin(0) + portal-api(2x3) + admin-api(2x2) + ai-ask(2x2) + cadence-demo(2x2) + migrate(2) = 20 <= 27.
-    const worstCasePgConns = 0 + 0 + 2 * 3 + 2 * 2 + 2 * 2 + 2 * 2 + 2;
+    const worstCasePgConns = 2 * 3 + 2 * 2 + 2 * 2 + 2 * 2 + 2;
     expect(worstCasePgConns).toBe(20);
     expect(worstCasePgConns).toBeLessThanOrEqual(27);
 

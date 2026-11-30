@@ -8,9 +8,7 @@ import type {
 import { useState } from 'react';
 
 import { cx } from '../elements/_internal/elementFactory';
-import { Button } from '../elements/base/Button';
-import { Dialog } from '../elements/base/Dialog';
-import { Tabs } from '../elements/base/Tabs';
+import { Button, Dialog, Tabs } from '../elements/base';
 import { StatusPill, type StatusPillTone } from '../elements/StatusPill';
 import { CodeArtifactViewer } from './CodeArtifactViewer';
 import { GateAuditChecklist } from './GateAuditChecklist';

@@ -1,7 +1,7 @@
 import type { CadenceGateAudit, CadenceGateCheckStatus, CadenceGateVerdict } from '@aklapper/core';
 
 import { cx } from '../elements/_internal/elementFactory';
-import { Button } from '../elements/base/Button';
+import { Button } from '../elements/base';
 import { StatusPill, type StatusPillTone } from '../elements/StatusPill';
 
 import styles from './GateAuditChecklist.module.css';
