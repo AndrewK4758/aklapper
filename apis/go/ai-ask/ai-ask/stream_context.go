@@ -57,23 +57,23 @@ type askStreamMeta struct {
 }
 
 type askStreamDone struct {
-	AttemptID         string                       `json:"attemptId"`
-	ConversationID    string                       `json:"conversationId,omitempty"`
-	TurnIndex         int                          `json:"turnIndex,omitempty"`
-	Grounded          bool                         `json:"grounded"`
-	Abstained         bool                         `json:"abstained"`
-	GroundingTier     string                       `json:"groundingTier,omitempty"`
-	Answer            string                       `json:"answer"`
+	AttemptID              string                       `json:"attemptId"`
+	ConversationID         string                       `json:"conversationId,omitempty"`
+	TurnIndex              int                          `json:"turnIndex,omitempty"`
+	Grounded               bool                         `json:"grounded"`
+	Abstained              bool                         `json:"abstained"`
+	GroundingTier          string                       `json:"groundingTier,omitempty"`
+	Answer                 string                       `json:"answer"`
 	SuggestedLinks         []contracts.AskSuggestedLink `json:"suggestedLinks,omitempty"`
 	FollowUpQuestions      []string                     `json:"followUpQuestions,omitempty"`
 	PricingFollowUpOffered bool                         `json:"pricingFollowUpOffered,omitempty"`
 	Provider               string                       `json:"provider"`
-	Model             string                       `json:"model,omitempty"`
-	TokensUsed        int                          `json:"tokensUsed"`
-	UsageEstimated    bool                         `json:"usageEstimated"`
-	LatencyMs         int                          `json:"latencyMs"`
-	CorrelationID     string                       `json:"correlationId"`
-	Quota             *contracts.QuotaStatus       `json:"quota,omitempty"`
+	Model                  string                       `json:"model,omitempty"`
+	TokensUsed             int                          `json:"tokensUsed"`
+	UsageEstimated         bool                         `json:"usageEstimated"`
+	LatencyMs              int                          `json:"latencyMs"`
+	CorrelationID          string                       `json:"correlationId"`
+	Quota                  *contracts.QuotaStatus       `json:"quota,omitempty"`
 }
 
 type streamEmitter interface {
