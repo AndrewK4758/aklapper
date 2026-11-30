@@ -16,6 +16,11 @@ import {
 } from '@aklapper/node-runtime/ssr/stream';
 
 import { readPassiveGuestSession } from './contact-analytics-link.server';
+import {
+  readContactFormToken,
+  rejectInvalidContactFormToken,
+  sinkholeHoneypotSubmission,
+} from './contact-anti-spam.server';
 import { extractClientRequestContext, resolvePortalApiUrl } from './portal-api.server';
 
 const CONTACT_SUBMIT_TIMEOUT_MS = 12_000;
@@ -81,22 +86,14 @@ export async function processContactSubmission(
     };
   }
 
-  // Reject automated bots that populate the hidden honeypot field before calling portal-api.
-  const honeypotValue = String(formData.get('website') ?? '').trim();
-  if (honeypotValue.length > 0) {
-    return {
-      status: 400,
-      correlationId,
-      payload: {
-        ok: false,
-        source: 'server',
-        formError: 'Submission rejected by automated spam filter.',
-        fieldErrors: {},
-        code: 'ERR_VALIDATION',
-        action: 'Review highlighted fields and retry.',
-        correlationId,
-      },
-    };
+  const sinkholed = sinkholeHoneypotSubmission(formData, correlationId, logger);
+  if (sinkholed) {
+    return { status: 201, correlationId, payload: sinkholed };
+  }
+
+  const tokenRejection = rejectInvalidContactFormToken(formData, correlationId, logger);
+  if (tokenRejection) {
+    return { ...tokenRejection, correlationId };
   }
 
   const rawName = String(formData.get('name') ?? '');
@@ -231,7 +228,7 @@ export async function processContactSubmission(
         attachment: attachmentPayload,
         candidateAnalyticsSessionId,
         clientContext,
-        formToken: String(formData.get('formToken') ?? '').trim() || null,
+        formToken: readContactFormToken(formData),
       },
     );
 
