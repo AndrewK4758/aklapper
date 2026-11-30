@@ -336,12 +336,12 @@ func finalizeStreamOutcome(
 		FollowUpQuestions:      followUps,
 		PricingFollowUpOffered: detectPricingIntent(in.Question, postGuardAnswer),
 		Provider:               deps.provider.Name(),
-		Model:             result.Model,
-		TokensUsed:        totalTokens,
-		UsageEstimated:    result.UsageEstimated,
-		LatencyMs:         latency,
-		CorrelationID:     in.CorrelationID,
-		Quota:             &quota,
+		Model:                  result.Model,
+		TokensUsed:             totalTokens,
+		UsageEstimated:         result.UsageEstimated,
+		LatencyMs:              latency,
+		CorrelationID:          in.CorrelationID,
+		Quota:                  &quota,
 	})
 	logStreamLifecycleOutcome("completed", attemptID, in.CorrelationID)
 	logAskEvent("ai_ask.turn.audit", map[string]any{

@@ -19,13 +19,13 @@ import (
 )
 
 const (
-	pricingFollowUpMaxBodyBytes        = 8 * 1024
-	pricingFollowUpMaxPerIPPerHour     = 3
-	pricingFollowUpIPWindow            = time.Hour
-	pricingFollowUpRecipientCooldown   = 24 * time.Hour
-	pricingFollowUpMaxTrackedKeys      = 4096
-	pricingFollowUpMaxEmailLength      = 254
-	pricingFollowUpMaxNameLength       = 120
+	pricingFollowUpMaxBodyBytes      = 8 * 1024
+	pricingFollowUpMaxPerIPPerHour   = 3
+	pricingFollowUpIPWindow          = time.Hour
+	pricingFollowUpRecipientCooldown = 24 * time.Hour
+	pricingFollowUpMaxTrackedKeys    = 4096
+	pricingFollowUpMaxEmailLength    = 254
+	pricingFollowUpMaxNameLength     = 120
 )
 
 type pricingFollowUpRequest struct {
