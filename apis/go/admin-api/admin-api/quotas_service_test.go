@@ -127,7 +127,7 @@ func TestPurgeStaleRateLimitBucketsProtectsActiveContactDayAndNonceBucketsLivePG
 
 	dsn := strings.TrimSpace(os.Getenv("DATABASE_URL"))
 	if dsn == "" {
-		t.Skip("DATABASE_URL not set; skipping live PG19 contact purge guard test")
+		t.Fatal("DATABASE_URL must be set (run under run-with-ephemeral-pg) for the live PG19 contact purge guard test")
 	}
 	ctx := context.Background()
 	store, err := pg.OpenLazyPool(ctx, dsn, 2, true)
