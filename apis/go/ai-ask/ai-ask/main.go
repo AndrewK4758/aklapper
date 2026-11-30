@@ -182,6 +182,12 @@ func newHandlerWithDeps(deps askStreamDeps, syncWait time.Duration) http.Handler
 		emailDeps = *deps.contactEmail
 	}
 	mux.HandleFunc("POST /internal/tasks/contact-thank-you", handleContactThankYouTask(emailDeps))
+	mux.HandleFunc("POST /v1/pricing-followup", handlePricingFollowUpPost(pricingFollowUpDeps{
+		mailSender:     emailDeps.mailSender,
+		fromAddress:    emailDeps.fromAddress,
+		replyToAddress: emailDeps.replyToAddress,
+		limiter:        newPricingFollowUpLimiter(),
+	}))
 
 	grpcHealthPath, grpcHealthHandler := grpckit.NewHealthHandler("ai_ask.v1.AskService")
 	mux.Handle(grpcHealthPath, grpcHealthHandler)

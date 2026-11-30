@@ -3,9 +3,11 @@ package mail
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"strings"
@@ -70,6 +72,14 @@ func (s *ResendSender) Send(ctx context.Context, msg Message) (SendResult, error
 	if err := ValidateEmailHeaders(msg); err != nil {
 		return SendResult{}, err
 	}
+	if err := ValidateAttachments(msg.Attachments); err != nil {
+		slog.WarnContext(ctx, "invalid mail attachment rejected",
+			"event", "mail.resend.invalid_attachment",
+			"seam_type", "UNSOUND_CONDITION",
+			"error_code", ErrorCode(err),
+		)
+		return SendResult{}, err
+	}
 	if !s.Configured() {
 		return SendResult{Skipped: true, SkipReason: "skipped_unconfigured"}, nil
 	}
@@ -89,6 +99,17 @@ func (s *ResendSender) Send(ctx context.Context, msg Message) (SendResult, error
 	}
 	if replyTo := strings.TrimSpace(msg.ReplyTo); replyTo != "" {
 		payload["reply_to"] = replyTo
+	}
+	if len(msg.Attachments) > 0 {
+		encoded := make([]map[string]string, 0, len(msg.Attachments))
+		for _, att := range msg.Attachments {
+			encoded = append(encoded, map[string]string{
+				"filename":     strings.TrimSpace(att.Filename),
+				"content":      base64.StdEncoding.EncodeToString(att.Content),
+				"content_type": strings.ToLower(strings.TrimSpace(att.ContentType)),
+			})
+		}
+		payload["attachments"] = encoded
 	}
 
 	rawBody, err := json.Marshal(payload)

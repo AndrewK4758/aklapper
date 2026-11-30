@@ -64,6 +64,7 @@ export const AskStreamDoneEventSchema = z.object({
   answer: z.string(),
   suggestedLinks: z.array(AskSuggestedLinkSchema).optional(),
   followUpQuestions: z.array(z.string()).optional(),
+  pricingFollowUpOffered: z.boolean().optional(),
   provider: z.string().min(1),
   model: z.string().optional(),
   tokensUsed: z.number().int().nonnegative(),

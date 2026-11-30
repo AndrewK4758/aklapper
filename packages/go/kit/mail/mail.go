@@ -10,6 +10,7 @@ import (
 const (
 	DefaultFromAddress    = "Andrew Klapper <andrew@andrew-k.us>"
 	DefaultReplyToAddress = "andrew@andrew-k.us"
+	MaxAttachmentBytes    = 5 * 1024 * 1024
 )
 
 var (
@@ -23,6 +24,13 @@ var (
 	ErrHeaderInjection = errors.New("mail header injection rejected")
 )
 
+// Attachment represents a single validated binary file attachment on an outbound email.
+type Attachment struct {
+	Filename    string
+	ContentType string
+	Content     []byte
+}
+
 // Message represents a single outbound transactional email payload.
 type Message struct {
 	From           string
@@ -32,6 +40,7 @@ type Message struct {
 	HTMLBody       string
 	TextBody       string
 	IdempotencyKey string
+	Attachments    []Attachment
 }
 
 // SendResult captures the outcome of a mail delivery attempt.
@@ -121,6 +130,36 @@ func ValidateEmailHeaders(msg Message) error {
 			return &SendError{
 				Err:  ErrPermanent,
 				Code: "missing_required_header",
+			}
+		}
+	}
+	return nil
+}
+
+// ValidateAttachments validates optional email attachments fail-closed before any network I/O.
+func ValidateAttachments(attachments []Attachment) error {
+	for _, att := range attachments {
+		name := strings.TrimSpace(att.Filename)
+		if name == "" || containsHeaderControl(name) || strings.ContainsAny(name, `/\`) || strings.Contains(name, "..") {
+			return &SendError{
+				Err:    ErrPermanent,
+				Code:   "invalid_attachment",
+				Detail: "attachment filename is empty or unsafe",
+			}
+		}
+		ct := strings.ToLower(strings.TrimSpace(att.ContentType))
+		if ct != "application/pdf" {
+			return &SendError{
+				Err:    ErrPermanent,
+				Code:   "invalid_attachment",
+				Detail: "unsupported attachment content type",
+			}
+		}
+		if len(att.Content) == 0 || len(att.Content) > MaxAttachmentBytes {
+			return &SendError{
+				Err:    ErrPermanent,
+				Code:   "invalid_attachment",
+				Detail: "attachment size out of bounds",
 			}
 		}
 	}

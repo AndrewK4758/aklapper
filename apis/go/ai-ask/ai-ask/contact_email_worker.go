@@ -184,6 +184,21 @@ func (d contactEmailDeps) processVisitorThankYou(ctx context.Context, submission
 		return http.StatusOK, pg.ContactEmailStatusFailed, "render_failed", false
 	}
 
+	pricingMatched := detectPricingIntent(subCheck.Message)
+	pricingBranch := "standard"
+	var attachments []mail.Attachment
+	if pricingMatched {
+		pricingBranch = "enriched"
+		htmlBody, textBody = enrichThankYouEmailWithPricingGuide(htmlBody, textBody)
+		attachments = []mail.Attachment{pricingGuideAttachment()}
+	}
+	logAskEvent("ai_ask.contact_email.pricing_guide_enriched", map[string]any{
+		"seam_type":     "RULE_DIVERGENCE",
+		"submissionId":  submissionID,
+		"correlationId": corrID,
+		"branch":        pricingBranch,
+	})
+
 	fromAddr := d.fromAddress
 	if fromAddr == "" {
 		fromAddr = mail.DefaultFromAddress
@@ -201,6 +216,7 @@ func (d contactEmailDeps) processVisitorThankYou(ctx context.Context, submission
 		HTMLBody:       htmlBody,
 		TextBody:       textBody,
 		IdempotencyKey: claim.IdempotencyKey,
+		Attachments:    attachments,
 	}
 	if hdrErr := mail.ValidateEmailHeaders(msg); hdrErr != nil {
 		logAskEvent("ai_ask.contact_email.header_injection_rejected", map[string]any{
@@ -234,12 +250,13 @@ func (d contactEmailDeps) processVisitorThankYou(ctx context.Context, submission
 			now,
 		)
 		logAskEvent("ai_ask.contact_email.delivered", map[string]any{
-			"seam_type":     "DELTA_AUDIT_GAP",
-			"submissionId":  submissionID,
-			"correlationId": corrID,
-			"status":        finalStatus,
-			"deliveryMode":  deliveryMode,
-			"attemptCount":  claim.AttemptCount,
+			"seam_type":        "DELTA_AUDIT_GAP",
+			"submissionId":     submissionID,
+			"correlationId":    corrID,
+			"status":           finalStatus,
+			"deliveryMode":     deliveryMode,
+			"pricingGuideSent": pricingMatched,
+			"attemptCount":     claim.AttemptCount,
 		})
 		return http.StatusOK, finalStatus, "", false
 	}
