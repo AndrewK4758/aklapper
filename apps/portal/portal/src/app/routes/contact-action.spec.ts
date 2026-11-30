@@ -621,11 +621,13 @@ describe('contact anti-spam edge enforcement', () => {
 
   it('rejects missing, malformed, and tampered tokens with 400 and a token_rejected warning before gRPC', async () => {
     const valid = mintTestFormToken();
-    const lastChar = valid.at(-1) === 'A' ? 'B' : 'A';
+    // Tamper a fully significant middle MAC character so the encoding stays canonical.
+    const at = valid.lastIndexOf('.') + 10;
+    const tampered = `${valid.slice(0, at)}${valid[at] === 'A' ? 'B' : 'A'}${valid.slice(at + 1)}`;
     const cases: Array<[string | null, string]> = [
       [null, 'missing_token'],
       ['not-a-token', 'malformed_token'],
-      [`${valid.slice(0, -1)}${lastChar}`, 'invalid_signature'],
+      [tampered, 'invalid_signature'],
     ];
     for (const [token, reason] of cases) {
       const { logger } = makeMockLogger();

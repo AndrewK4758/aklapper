@@ -113,10 +113,7 @@ export function PortalRootShell({
   const layoutMode = useViewportLayoutMode();
   const { revalidate } = useRevalidator();
   const terminalForms = useMemo(
-    () =>
-      createPortalTerminalForms(data.contactForm, navigate, data.formToken, () => {
-        void revalidate();
-      }),
+    () => createPortalTerminalForms(data.contactForm, navigate, data.formToken, revalidate),
     [data.contactForm, data.formToken, navigate, revalidate],
   );
 

@@ -475,6 +475,10 @@ test.describe('portal SSR end-to-end journeys', () => {
     await expect(
       page.getByText(/┌─ Review Transmission \/\/ Ready for PostgreSQL 19/),
     ).toBeVisible();
+    // A committed submission spends the single-use form token; the terminal refreshes loader data.
+    const tokenRefresh = page.waitForResponse(
+      res => res.request().method() === 'GET' && res.url().includes('.data') && res.ok(),
+    );
     await promptInput.fill('y');
     await promptInput.press('Enter');
 
@@ -485,6 +489,7 @@ test.describe('portal SSR end-to-end journeys', () => {
     ).toBeVisible();
     await expect(page.getByText(/Ada Lovelace <ada\.terminal@example\.com>/)).toBeVisible();
     await expect(terminalSection).not.toHaveAttribute('data-form-mode', 'contact');
+    await (await tokenRefresh).finished();
 
     // Normal shell commands immediately work again, plus one-shot CLI flags
     await promptInput.fill(

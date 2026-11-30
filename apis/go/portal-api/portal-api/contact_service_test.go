@@ -59,7 +59,7 @@ func TestSubmitContactRejectsMissingTamperedAndFastFormTokens(t *testing.T) {
 	}
 }
 
-func TestSubmitContactFailsClosedOnRateLimitStoreError(t *testing.T) {
+func TestEnforceContactFormTokenFailsClosedOnNonceClaimStoreError(t *testing.T) {
 	t.Setenv("CONTACT_FORM_TOKEN_SECRET", "")
 	t.Setenv("CONTACT_MIN_DWELL_MS", "")
 	logs := captureSeamLogs(t)
@@ -76,11 +76,27 @@ func TestSubmitContactFailsClosedOnRateLimitStoreError(t *testing.T) {
 	token := mintTestContactFormToken(contactUnitSecret, now.Add(-3*time.Second), randomTestNonceHex(t))
 	submitErr := srv.enforceContactFormToken(context.Background(), token, "corr-unit-store")
 	if submitErr == nil {
-		t.Fatal("expected SubmitContact to fail closed when the rate-limit store errors")
+		t.Fatal("expected the nonce claim to fail closed when the store errors")
 	}
 	if !strings.Contains(logs.String(), `"event":"portal.contact.rate_limit_store_error"`) ||
 		!strings.Contains(logs.String(), `"seam_type":"DELTA_AUDIT_GAP"`) {
 		t.Fatalf("expected DELTA_AUDIT_GAP store error seam, logs=%s", logs.String())
+	}
+}
+
+func TestEnforceContactRateLimitsFailsClosedOnStoreError(t *testing.T) {
+	logs := captureSeamLogs(t)
+	deadStore, err := pg.OpenLazyPool(context.Background(), "postgres://portal_app:x@127.0.0.1:1/aklapper?sslmode=disable&connect_timeout=1", 1, false)
+	if err != nil {
+		t.Fatalf("open lazy pool: %v", err)
+	}
+	srv := &contactServiceServer{deps: portalServiceDeps{store: deadStore, explicitSecret: contactUnitSecret}}
+	if err := srv.enforceContactRateLimits(context.Background(), "198.51.100.25", "corr-unit-windows"); err == nil {
+		t.Fatal("expected rate-limit windows to fail closed when the store errors")
+	}
+	if !strings.Contains(logs.String(), `"event":"portal.contact.rate_limit_store_error"`) ||
+		!strings.Contains(logs.String(), `"stage":"1m_ip"`) {
+		t.Fatalf("expected DELTA_AUDIT_GAP store error seam for the first window, logs=%s", logs.String())
 	}
 }
 

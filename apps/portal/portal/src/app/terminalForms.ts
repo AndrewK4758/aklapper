@@ -63,7 +63,7 @@ export function createPortalTerminalForms(
   contactForm: FormDefinition | undefined,
   navigate: (to: string) => void | Promise<void>,
   formToken?: string,
-  refreshFormToken?: () => void,
+  refreshFormToken?: () => Promise<void> | void,
 ): Readonly<Record<string, TerminalFormConfig>> | undefined {
   if (!contactForm) {
     return undefined;
@@ -81,7 +81,7 @@ export function createPortalTerminalForms(
         const result = await submitPortalContactForm(formData);
         const unreachable = !result.ok && result.source === 'client';
         if (!unreachable && !hasFieldErrors(result)) {
-          refreshFormToken?.();
+          await refreshFormToken?.();
         }
         return result;
       },
