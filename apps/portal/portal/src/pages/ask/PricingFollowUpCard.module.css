@@ -1,0 +1,111 @@
+.card {
+  margin-top: var(--space-3, 12px);
+  padding: var(--space-4, 16px);
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid var(--border-subtle, #383530);
+  border-left: 3px solid var(--accent-gold, #ffd300);
+  background: var(--surface-recessed, #121110);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 12px);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2, 8px);
+}
+
+.title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent-gold, #ffd300);
+  margin: 0;
+}
+
+.links {
+  display: flex;
+  gap: var(--space-3, 12px);
+  font-size: 0.8125rem;
+}
+
+.link {
+  color: var(--text-primary, #e8e2d5);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.link:hover {
+  color: var(--accent-gold, #ffd300);
+}
+
+.description {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--text-secondary, #cfc6b8);
+}
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 8px);
+  align-items: center;
+}
+
+.input {
+  flex: 1 1 200px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--border-subtle, #383530);
+  background: var(--surface-control, #282623);
+  color: var(--text-primary, #e8e2d5);
+  font-size: 0.875rem;
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--accent-gold, #ffd300);
+  outline-offset: 1px;
+}
+
+.button {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--accent-gold, #ffd300);
+  background: var(--accent-gold, #ffd300);
+  color: #121110;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.feedbackSuccess {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--status-success, #98c379);
+}
+
+.feedbackError {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--status-danger, #ff3d00);
+}

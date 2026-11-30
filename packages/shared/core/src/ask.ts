@@ -82,6 +82,7 @@ export const AskResponseSchema = z.object({
   sources: z.array(AskSourceSchema),
   suggestedLinks: z.array(AskSuggestedLinkSchema).optional(),
   followUpQuestions: z.array(z.string().min(1)).optional(),
+  pricingFollowUpOffered: z.boolean().optional(),
   matchScore: z.number().int().min(0).max(100).optional(),
   strengths: z.array(z.string()).optional(),
   gaps: z.array(z.string()).optional(),

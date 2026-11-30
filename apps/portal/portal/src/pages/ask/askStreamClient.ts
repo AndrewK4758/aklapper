@@ -188,6 +188,7 @@ export async function streamAskQuestion(options: StreamAskQuestionOptions): Prom
               sources: [...latestSources],
               suggestedLinks: done.data.suggestedLinks,
               followUpQuestions: done.data.followUpQuestions,
+              pricingFollowUpOffered: done.data.pricingFollowUpOffered,
               provider: done.data.provider,
               model: done.data.model,
               tokensUsed: done.data.tokensUsed,

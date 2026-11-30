@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Andrew Klapper | Engineering Rate Card &amp; Pricing Guide</title>
+    <style>
+      :root {
+        /* Solar Forge Palette */
+        --sf-shell: #24221f;
+        --sf-island: #181716;
+        --sf-recessed: #121110;
+        --sf-control: #282623;
+        --sf-border: #383530;
+        --sf-text: #e8e2d5;
+        --sf-stroke: #cfc6b8;
+        --sf-muted: #9e9689;
+        --sf-gold: #ffd300;
+        --sf-vermilion: #ff3d00;
+        --sf-green: #98c379;
+
+        --radius: 8px;
+        --font-sans:
+          'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial,
+          sans-serif;
+        --font-mono:
+          'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        background: var(--sf-shell);
+        color: var(--sf-text);
+        font-family: var(--font-sans);
+        font-size: 13.5px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+
+      .doc {
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 32px 24px 56px;
+      }
+
+      .page-sheet {
+        background: var(--sf-shell);
+      }
+
+      /* Minimal Header */
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 24px;
+        padding-bottom: 18px;
+        margin-bottom: 24px;
+        border-bottom: 1px solid var(--sf-border);
+        position: relative;
+      }
+
+      .header::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        bottom: -1px;
+        width: 96px;
+        height: 2px;
+        background: var(--sf-gold);
+      }
+
+      .kicker {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--sf-gold);
+        margin-bottom: 5px;
+      }
+
+      .header h1 {
+        font-size: 24px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--sf-text);
+        line-height: 1.15;
+      }
+
+      .header-sub {
+        margin-top: 6px;
+        font-size: 12.5px;
+        color: var(--sf-muted);
+        max-width: 520px;
+      }
+
+      .header-meta {
+        text-align: right;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--sf-muted);
+        line-height: 1.7;
+        white-space: nowrap;
+      }
+
+      .header-meta a {
+        color: var(--sf-stroke);
+        text-decoration: none;
+      }
+
+      .header-meta a:hover {
+        color: var(--sf-gold);
+      }
+
+      /* Sections */
+      section {
+        margin-bottom: 24px;
+      }
+
+      .sec-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+        break-after: avoid;
+        page-break-after: avoid;
+      }
+
+      .sec-head h2 {
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--sf-gold);
+      }
+
+      .sec-head span {
+        font-size: 11.5px;
+        color: var(--sf-muted);
+      }
+
+      /* Grids */
+      .grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+      }
+
+      /* Minimal Islands */
+      .island {
+        background: var(--sf-island);
+        border: 1px solid var(--sf-border);
+        border-radius: var(--radius);
+        padding: 15px 17px;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .island-accent {
+        border-color: rgba(255, 211, 0, 0.35);
+      }
+
+      .island-title {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 6px;
+      }
+
+      .island-title h3 {
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--sf-text);
+      }
+
+      .tag {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--sf-muted);
+        white-space: nowrap;
+      }
+
+      .tag-gold {
+        color: var(--sf-gold);
+      }
+      .tag-green {
+        color: var(--sf-green);
+      }
+      .tag-vermilion {
+        color: var(--sf-vermilion);
+      }
+
+      .island p {
+        font-size: 12px;
+        color: var(--sf-stroke);
+        margin-bottom: 8px;
+      }
+
+      .island p:last-child {
+        margin-bottom: 0;
+      }
+
+      .meta-list {
+        list-style: none;
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px solid var(--sf-border);
+      }
+
+      .meta-list li {
+        font-size: 11.5px;
+        color: var(--sf-muted);
+        padding: 2px 0;
+      }
+
+      .meta-list li strong {
+        color: var(--sf-text);
+        font-weight: 600;
+      }
+
+      /* Clean Tables */
+      .table-island {
+        background: var(--sf-island);
+        border: 1px solid var(--sf-border);
+        border-radius: var(--radius);
+        overflow: hidden;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+
+      thead th {
+        background: var(--sf-recessed);
+        color: var(--sf-muted);
+        font-family: var(--font-mono);
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        text-align: left;
+        padding: 9px 12px;
+        border-bottom: 1px solid var(--sf-border);
+      }
+
+      thead th.num,
+      tbody td.num {
+        text-align: right;
+        white-space: nowrap;
+      }
+
+      tbody tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      tbody td {
+        padding: 9px 12px;
+        border-bottom: 1px solid var(--sf-border);
+        vertical-align: top;
+        color: var(--sf-text);
+      }
+
+      tbody tr:last-child td {
+        border-bottom: none;
+      }
+
+      .row-title {
+        font-weight: 600;
+        color: var(--sf-text);
+        display: block;
+      }
+
+      .row-sub {
+        font-size: 10.8px;
+        color: var(--sf-muted);
+        display: block;
+        margin-top: 2px;
+        line-height: 1.35;
+      }
+
+      .mono {
+        font-family: var(--font-mono);
+        font-weight: 600;
+        font-size: 11.8px;
+      }
+
+      .mono-gold {
+        font-family: var(--font-mono);
+        font-weight: 600;
+        font-size: 11.8px;
+        color: var(--sf-gold);
+      }
+
+      .save-text {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--sf-green);
+      }
+
+      .sub-num {
+        display: block;
+        font-family: var(--font-sans);
+        font-size: 10.2px;
+        color: var(--sf-muted);
+        margin-top: 2px;
+      }
+
+      /* Subtle Note */
+      .note {
+        margin-top: 10px;
+        font-size: 11px;
+        color: var(--sf-muted);
+        padding-left: 10px;
+        border-left: 2px solid var(--sf-vermilion);
+        line-height: 1.45;
+      }
+
+      .note strong {
+        color: var(--sf-stroke);
+      }
+
+      /* Retainer Price */
+      .big-rate {
+        font-family: var(--font-mono);
+        font-size: 17.5px;
+        font-weight: 700;
+        color: var(--sf-gold);
+        margin: 4px 0 6px;
+      }
+
+      .big-rate span {
+        font-size: 11px;
+        font-weight: 400;
+        color: var(--sf-muted);
+      }
+
+      /* Proof & Terms */
+      .proof {
+        font-size: 11.2px;
+        color: var(--sf-muted);
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px solid var(--sf-border);
+        line-height: 1.45;
+      }
+
+      .proof strong {
+        color: var(--sf-stroke);
+      }
+
+      .term-row {
+        padding: 12px 15px;
+        background: var(--sf-island);
+        border: 1px solid var(--sf-border);
+        border-radius: var(--radius);
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .term-row h4 {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--sf-text);
+        margin-bottom: 4px;
+      }
+
+      .term-row p {
+        font-size: 11.4px;
+        color: var(--sf-muted);
+        line-height: 1.45;
+      }
+
+      /* Footer */
+      footer {
+        margin-top: 24px;
+        padding-top: 12px;
+        border-top: 1px solid var(--sf-border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        color: var(--sf-muted);
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      footer strong {
+        color: var(--sf-text);
+      }
+
+      /* Full-bleed Print (3 balanced pages) */
+      @page {
+        size: letter;
+        margin: 0;
+      }
+
+      @media print {
+        html,
+        body {
+          background: var(--sf-shell);
+          font-size: 12px;
+          line-height: 1.45;
+        }
+        .doc {
+          max-width: none;
+          padding: 0;
+          margin: 0;
+        }
+        .page-sheet {
+          width: 8.5in;
+          min-height: 11in;
+          padding: 0.5in 0.54in;
+          background: var(--sf-shell);
+          page-break-after: always;
+          break-after: page;
+          display: flex;
+          flex-direction: column;
+        }
+        .page-sheet:last-child {
+          page-break-after: auto;
+          break-after: auto;
+        }
+        .header {
+          padding-bottom: 14px;
+          margin-bottom: 18px;
+        }
+        section {
+          margin-bottom: 18px;
+        }
+        .island {
+          padding: 12px 14px;
+        }
+        thead th {
+          padding: 7px 10px;
+          font-size: 9.5px;
+        }
+        tbody td {
+          padding: 7.5px 10px;
+        }
+        .mono,
+        .mono-gold {
+          font-size: 11.2px;
+        }
+        footer {
+          margin-top: auto;
+        }
+        a {
+          text-decoration: none;
+        }
+      }
+
+      @media screen and (max-width: 720px) {
+        .header {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+        .header-meta {
+          text-align: left;
+        }
+        .grid-2,
+        .grid-3 {
+          grid-template-columns: 1fr;
+        }
+        .table-island {
+          overflow-x: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="doc">
+      <!-- ==================== PAGE 1 ==================== -->
+      <div class="page-sheet">
+        <header class="header">
+          <div>
+            <div class="kicker">Engineering Rate Card &amp; Pricing Guide (USD)</div>
+            <h1>Andrew Klapper</h1>
+            <p class="header-sub">
+              Senior Full-Stack &amp; Systems Engineer. Production web platforms, distributed Go
+              &amp; .NET 10 backends, native C++20/Qt6 &amp; Kotlin Android apps, hardware control,
+              and governed AI systems.
+            </p>
+          </div>
+          <div class="header-meta">
+            <div>Marietta, GA | US Remote (EST)</div>
+            <div><a href="https://andrew-k.us">andrew-k.us</a></div>
+            <div><a href="mailto:andrew@andrew-k.us">andrew@andrew-k.us</a></div>
+            <div>Q4 2026 | Valid 90 Days</div>
+          </div>
+        </header>
+
+        <section>
+          <div class="sec-head">
+            <h2>01 / Delivery Modes</h2>
+            <span>Same production quality, two pricing models</span>
+          </div>
+          <div class="grid-2">
+            <div class="island">
+              <div class="island-title">
+                <h3>Without AI (Clean-Room)</h3>
+                <span class="tag tag-vermilion">Zero-LLM</span>
+              </div>
+              <p>
+                100% manual architecture, coding, and testing with no LLM assistance. Built for
+                strict IP, regulated, air-gapped, or zero-AI client environments.
+              </p>
+              <ul class="meta-list">
+                <li><strong>Rates:</strong> $105-$165/hr across disciplines</li>
+                <li><strong>Schedule:</strong> Standard 1.0x baseline timeline</li>
+              </ul>
+            </div>
+
+            <div class="island island-accent">
+              <div class="island-title">
+                <h3>With AI (Governed SDLC)</h3>
+                <span class="tag tag-green">Recommended</span>
+              </div>
+              <p>
+                Accelerated with CADENCE: spec-first design, strict BDD/TDD suites, optional local
+                private GPU inference, and human security/architecture review gates.
+              </p>
+              <ul class="meta-list">
+                <li><strong>Rates:</strong> $125-$195/hr (+15%-20% velocity rate)</li>
+                <li>
+                  <strong>Fixed-Scope Value:</strong> 1.3x-2.5x faster &amp; 15%-35% lower total
+                  cost
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <div class="sec-head">
+            <h2>02 / Rate Matrix by Discipline</h2>
+            <span>Hourly &amp; 8-hour day rates (USD)</span>
+          </div>
+          <div class="table-island">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 39%">Discipline &amp; Stack</th>
+                  <th class="num" style="width: 20%">Without AI</th>
+                  <th class="num" style="width: 21%">With AI (Governed)</th>
+                  <th class="num" style="width: 20%">AI Impact</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    <span class="row-title">Frontend Web Engineering</span>
+                    <span class="row-sub"
+                      >React 19, React Router 8 SSR, TypeScript, Nx, WebSockets, WebAuthn</span
+                    >
+                  </td>
+                  <td class="num">
+                    <span class="mono">$105 - $125/hr</span>
+                    <span class="sub-num">Target $115 | $920/day</span>
+                  </td>
+                  <td class="num">
+                    <span class="mono-gold">$125 - $150/hr</span>
+                    <span class="sub-num">Target $135 | $1,080/day</span>
+                  </td>
+                  <td class="num">
+                    <span class="save-text">2.0x - 2.5x faster</span>
+                    <span class="sub-num">~25%-35% lower total</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="row-title">Backend Web &amp; Distributed Systems</span>
+                    <span class="row-sub"
+                      >Go 1.27, C# / .NET 10, Fastify 5, gRPC, NATS, PostgreSQL, Redis, K8s</span
+                    >
+                  </td>
+                  <td class="num">
+                    <span class="mono">$115 - $145/hr</span>
+                    <span class="sub-num">Target $130 | $1,040/day</span>
+                  </td>
+                  <td class="num">
+                    <span class="mono-gold">$140 - $165/hr</span>
+                    <span class="sub-num">Target $155 | $1,240/day</span>
+                  </td>
+                  <td class="num">
+                    <span class="save-text">1.8x - 2.2x faster</span>
+                    <span class="sub-num">~20%-30% lower total</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="row-title">Full-Stack Web Platform</span>
+                    <span class="row-sub"
+                      >End-to-end UI, API, schema, auth, queues, Docker, CI/CD, Cloud Run/AKS</span
+                    >
+                  </td>
+                  <td class="num">
+                    <span class="mono">$120 - $150/hr</span>
+                    <span class="sub-num">Target $135 | $1,080/day</span>
+                  </td>
+                  <td class="num">
+                    <span class="mono-gold">$145 - $175/hr</span>
+                    <span class="sub-num">Target $160 | $1,280/day</span>
+                  </td>
+                  <td class="num">
+                    <span class="save-text">1.9x - 2.3x faster</span>
+                    <span class="sub-num">~25%-30% lower total</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="row-title">Native Desktop &amp; Mobile</span>
+                    <span class="row-sub"
+                      >Cross-platform C++20 &amp; Qt6 (Linux/macOS/Win), Kotlin Android /
+                      GeckoView</span
+                    >
+                  </td>
+                  <td class="num">
+                    <span class="mono">$130 - $160/hr</span>
+                    <span class="sub-num">Target $145 | $1,160/day</span>
+                  </td>
+                  <td class="num">
+                    <span class="mono-gold">$155 - $185/hr</span>
+                    <span class="sub-num">Target $165 | $1,320/day</span>
+                  </td>
+                  <td class="num">
+                    <span class="save-text">1.4x - 1.7x faster</span>
+                    <span class="sub-num">~15%-25% lower total</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="row-title">Embedded Linux, Hardware &amp; Drivers</span>
+                    <span class="row-sub"
+                      >Device/lab orchestration (.NET 10 / C++20 / Rust), Linux drivers, HIL</span
+                    >
+                  </td>
+                  <td class="num">
+                    <span class="mono">$135 - $165/hr</span>
+                    <span class="sub-num">Target $150 | $1,200/day</span>
+                  </td>
+                  <td class="num">
+                    <span class="mono-gold">$160 - $195/hr</span>
+                    <span class="sub-num">Target $175 | $1,400/day</span>
+                  </td>
+                  <td class="num">
+                    <span class="save-text">1.3x - 1.6x faster</span>
+                    <span class="sub-num">~10%-20% lower total</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="row-title">Applied AI &amp; Agentic Integration</span>
+                    <span class="row-sub"
+                      >RAG (Qdrant/pgvector), agent pipelines, FastMCP, local GGUF / llama.cpp</span
+                    >
+                  </td>
+                  <td class="num">
+                    <span class="mono">N/A</span>
+                    <span class="sub-num">AI-native scope</span>
+                  </td>
+                  <td class="num">
+                    <span class="mono-gold">$135 - $165/hr</span>
+                    <span class="sub-num">Target $150 | $1,200/day</span>
+                  </td>
+                  <td class="num">
+                    <span class="save-text">Scoped build</span>
+                    <span class="sub-num">Applied engineering</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="note">
+            <strong>Embedded Scope:</strong> Covers Embedded Linux, edge appliances, Linux
+            device/input drivers, and hardware-in-the-loop (HIL) control. Bare-metal MCU/RTOS
+            bring-up (STM32/Zephyr/FreeRTOS) begins with a paid Discovery sprint before fixed-scope
+            commitment.
+          </div>
+        </section>
+      </div>
+
+      <!-- ==================== PAGE 2 ==================== -->
+      <div class="page-sheet">
+        <section>
+          <div class="sec-head">
+            <h2>03 / Fixed-Scope Project Benchmarks</h2>
+            <span>Finalized after Discovery Blueprint</span>
+          </div>
+          <div class="table-island">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 34%">Project Scope</th>
+                  <th style="width: 26%">Deliverables</th>
+                  <th class="num" style="width: 20%">Without AI</th>
+                  <th class="num" style="width: 20%">With AI (Governed)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    <span class="row-title">Frontend Web App / SSR Portal</span>
+                    <span class="row-sub">Customer portal, admin console, or web workspace</span>
+                  </td>
+                  <td>React 19 + TS UI, SSR routing, auth, design system, E2E tests</td>
+                  <td class="num">
+                    <span class="mono">$12,500 - $20,000</span>
+                    <span class="sub-num">4 - 6 weeks</span>
+                  </td>
+                  <td class="num">
+                    <span class="mono-gold">$8,500 - $13,500</span>
+                    <span class="sub-num">2 - 3 weeks</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="row-title">Backend API / Modernization</span>
+                    <span class="row-sub"
+                      >Monolith migration, high-concurrency API, or ERP jobs</span
+                    >
+                  </td>
+                  <td>Go or .NET 10 API, schema &amp; query tuning, queues, Docker/CI/CD</td>
+                  <td class="num">
+                    <span class="mono">$20,000 - $34,000</span>
+                    <span class="sub-num">6 - 10 weeks</span>
+                  </td>
+                  <td class="num">
+                    <span class="mono-gold">$14,500 - $24,000</span>
+                    <span class="sub-num">3 - 5 weeks</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="row-title">Full-Stack SaaS MVP / Platform</span>
+                    <span class="row-sub">Multi-tenant web product from zero to production</span>
+                  </td>
+                  <td>Frontend + Backend + Postgres + Passkeys/OIDC + Cloud Run/AKS</td>
+                  <td class="num">
+                    <span class="mono">$29,000 - $49,500</span>
+                    <span class="sub-num">8 - 14 weeks</span>
+                  </td>
+                  <td class="num">
+                    <span class="mono-gold">$20,000 - $34,000</span>
+                    <span class="sub-num">4 - 7 weeks</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="row-title">Native Desktop or Android v1.0</span>
+                    <span class="row-sub">C++20/Qt6 desktop tool or Kotlin Android client</span>
+                  </td>
+                  <td>Native UI, OS integration, installers/APK, telemetry, tests</td>
+                  <td class="num">
+                    <span class="mono">$25,000 - $45,000</span>
+                    <span class="sub-num">7 - 12 weeks</span>
+                  </td>
+                  <td class="num">
+                    <span class="mono-gold">$19,000 - $34,000</span>
+                    <span class="sub-num">4 - 8 weeks</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="row-title">Embedded Linux / Hardware Control</span>
+                    <span class="row-sub"
+                      >Device control service, Linux driver, or lab orchestration</span
+                    >
+                  </td>
+                  <td>Device protocol, state machine, audit logs, operator UI, HIL harness</td>
+                  <td class="num">
+                    <span class="mono">$23,500 - $43,000</span>
+                    <span class="sub-num">6 - 12 weeks</span>
+                  </td>
+                  <td class="num">
+                    <span class="mono-gold">$19,500 - $35,000</span>
+                    <span class="sub-num">4 - 9 weeks</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="row-title">Applied AI / Local LLM Integration</span>
+                    <span class="row-sub"
+                      >Private RAG, document extraction, or MCP workflow setup</span
+                    >
+                  </td>
+                  <td>Vector search, gRPC/NATS pipeline, HITL queue, evals, local model wiring</td>
+                  <td class="num">
+                    <span class="mono">N/A</span>
+                    <span class="sub-num">AI-native scope</span>
+                  </td>
+                  <td class="num">
+                    <span class="mono-gold">$9,500 - $24,000</span>
+                    <span class="sub-num">2 - 5 weeks</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="note">
+            <strong>Why Fixed-Scope With AI:</strong> Hourly billing penalizes speed. Fixed-scope
+            milestones let you capture 20%-35% lower total cost and faster time-to-market while
+            architecture and verification remain 100% human-owned.
+          </div>
+        </section>
+
+        <section>
+          <div class="sec-head">
+            <h2>04 / Entry Packages &amp; Retainers</h2>
+            <span>Low-risk onboarding &amp; reserved capacity</span>
+          </div>
+          <div class="grid-3">
+            <div class="island island-accent">
+              <div class="island-title">
+                <h3>Discovery Blueprint</h3>
+                <span class="tag tag-gold">1-2 wks</span>
+              </div>
+              <div class="big-rate">$2,250 - $4,500 <span>fixed</span></div>
+              <p>
+                Architecture spec, schema/protocol contracts, risk register, and locked build quote.
+                50% credited if build starts within 30 days.
+              </p>
+            </div>
+
+            <div class="island">
+              <div class="island-title">
+                <h3>Fractional Advisory</h3>
+                <span class="tag">10 hrs/mo</span>
+              </div>
+              <div class="big-rate">$1,600 <span>/ mo</span></div>
+              <p>
+                Weekly architecture &amp; PR reviews, database/latency triage, CI/CD hardening, and
+                governed AI workflow enablement for your team.
+              </p>
+            </div>
+
+            <div class="island">
+              <div class="island-title">
+                <h3>Dedicated Retainer</h3>
+                <span class="tag tag-green">20 hrs/wk</span>
+              </div>
+              <div class="big-rate">$10.5k - $14k <span>/ mo</span></div>
+              <p>
+                Reserved half-time delivery capacity. Without-AI ($10.5k-$12k/mo) or With-AI
+                ($11.5k-$14k/mo for higher sprint output). 30-day rolling terms.
+              </p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ==================== PAGE 3 ==================== -->
+      <div class="page-sheet">
+        <section>
+          <div class="sec-head">
+            <h2>05 / Verified Track Record</h2>
+            <span>Shipped production systems</span>
+          </div>
+          <div class="grid-2">
+            <div class="island">
+              <div class="island-title">
+                <h3>Web &amp; Distributed Backends</h3>
+                <span class="tag tag-gold">Senior</span>
+              </div>
+              <p>
+                End-to-end delivery across React 19 SSR, Go 1.27, and .NET 10 on PostgreSQL, MySQL,
+                Redis, AKS, and Cloud Run.
+              </p>
+              <div class="proof">
+                <strong>Shipped:</strong> PHP-to-.NET 10 ERP modernization (&gt;40% query latency
+                cut, Hangfire pipelines); high-concurrency Go WebSocket platform on AKS; Nx 24
+                monorepo with Passkeys &amp; Go microservices.
+              </div>
+            </div>
+
+            <div class="island">
+              <div class="island-title">
+                <h3>Native Desktop &amp; Mobile</h3>
+                <span class="tag">Mid-Senior</span>
+              </div>
+              <p>
+                Native systems beyond web wrappers: C++20/Qt6 Widgets with HiDPI compositing and
+                Kotlin Android with embedded GeckoView.
+              </p>
+              <div class="proof">
+                <strong>Shipped:</strong> Ghostty Union v1.0 (cross-platform C++20/Qt6 terminal with
+                Kitty/iTerm2 graphics &amp; ConPTY); Antigravity Remote Android (Kotlin/GeckoView);
+                Solar Forge JetBrains plugin.
+              </div>
+            </div>
+
+            <div class="island">
+              <div class="island-title">
+                <h3>Embedded Linux &amp; Hardware</h3>
+                <span class="tag">Mid-Sr / HIL</span>
+              </div>
+              <p>
+                Hardware-software integration with explicit state transitions, fault handling, audit
+                trails, and Linux input/device drivers.
+              </p>
+              <div class="proof">
+                <strong>Shipped:</strong> Sole architect of a laboratory hardware orchestration
+                platform controlling diagnostic &amp; robotic machinery; Rust Linux touchpad/numpad
+                driver service; dual-GPU Linux systems tooling.
+              </div>
+            </div>
+
+            <div class="island">
+              <div class="island-title">
+                <h3>Applied AI &amp; Agentic Workflows</h3>
+                <span class="tag">Mid-Senior</span>
+              </div>
+              <p>
+                Practical RAG, multi-agent pipelines, MCP tooling, and local model workflows built
+                on solid backend engineering.
+              </p>
+              <div class="proof">
+                <strong>Shipped:</strong> Author of CADENCE (governed agentic SDLC) &amp; 6
+                published Agensi skills; local dual-GPU Gemma 4 tuning/export workflow; multi-tenant
+                AI document processing DAG.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <div class="sec-head">
+            <h2>06 / Commercial Terms</h2>
+            <span>Standard consulting guardrails</span>
+          </div>
+          <div class="grid-2">
+            <div class="term-row">
+              <h4>Payment Schedule</h4>
+              <p>
+                Fixed-scope: 30% deposit to reserve start date, 40% mid-project milestone, 30% on
+                production handoff. Hourly/Retainer: bi-weekly or monthly upfront, Net 15 via ACH or
+                wire.
+              </p>
+            </div>
+            <div class="term-row">
+              <h4>IP &amp; AI Confidentiality</h4>
+              <p>
+                Full IP transfers upon final payment. With-AI engagements use zero-data-retention
+                enterprise APIs or 100% private local GPU models; client code is never used for
+                third-party training.
+              </p>
+            </div>
+            <div class="term-row">
+              <h4>Rush &amp; After-Hours</h4>
+              <p>
+                Standard availability is US Eastern business hours. Rush timelines (&lt;50% standard
+                window), weekend cutovers, or emergency incident response carry a 1.35x multiplier.
+              </p>
+            </div>
+            <div class="term-row">
+              <h4>Warranty &amp; Handoff</h4>
+              <p>
+                Fixed-scope builds include a 30-day defect warranty against the agreed
+                specification, plus documentation, CI/CD scripts, and a recorded walkthrough.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <footer>
+          <div>
+            <strong>Andrew Klapper</strong> | Senior Full-Stack &amp; Systems Engineer | Marietta,
+            GA
+          </div>
+          <div>andrew-k.us | andrew@andrew-k.us | Solar Forge v1.1 (Nov 2026)</div>
+        </footer>
+      </div>
+    </div>
+  </body>
+</html>
