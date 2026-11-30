@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
@@ -162,7 +163,10 @@ func TestContactAntiSpamReplayAndMultiWindowLivePG19(t *testing.T) {
 		admin:   admin,
 		message: "Anti-spam replay and window verification " + runID,
 	}
-	ip := func(suffix string) string { return "2001:db8:" + runID[:4] + ":" + runID[4:8] + "::" + suffix }
+	// Canonicalize so the hashed bucket keys match the server's normalized client IP (e.g. leading zeros dropped).
+	ip := func(suffix string) string {
+		return netip.MustParseAddr("2001:db8:" + runID[:4] + ":" + runID[4:8] + "::" + suffix).String()
+	}
 
 	t.Run("replayed token is rejected durably without duplicating the submission", func(t *testing.T) {
 		token, nonceHex := mintE2EContactFormToken(t, testSecret, time.Now().Add(-3*time.Second))
