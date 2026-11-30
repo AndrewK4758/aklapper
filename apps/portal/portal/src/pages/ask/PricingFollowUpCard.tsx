@@ -1,4 +1,4 @@
-import { type FormEvent, useId, useState } from 'react';
+import { type SyntheticEvent, useId, useState } from 'react';
 
 import styles from './PricingFollowUpCard.module.css';
 
@@ -29,7 +29,7 @@ export function PricingFollowUpCard({ conversationId }: PricingFollowUpCardProps
   const [website, setWebsite] = useState('');
   const [state, setState] = useState<SubmitState>({ kind: 'idle' });
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+  async function handleSubmit(event: SyntheticEvent<HTMLFormElement, SubmitEvent>): Promise<void> {
     event.preventDefault();
     const trimmedEmail = email.trim();
     if (!trimmedEmail) {

@@ -9,10 +9,10 @@ import { render, screen } from '@testing-library/react';
 import { createRoutesStub } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
-import { AdminCmsPage } from './cms/AdminCmsPage';
-import { AdminInboxPage } from './inbox/AdminInboxPage';
-import { AdminOpsPage } from './ops/AdminOpsPage';
-import { AdminQuotasPage } from './quotas/AdminQuotasPage';
+import { AdminCmsPage } from './cms';
+import { AdminInboxPage } from './inbox';
+import { AdminOpsPage } from './ops';
+import { AdminQuotasPage } from './quotas';
 
 const QDRANT_FIXTURE: QdrantHealthStatus = {
   online: false,

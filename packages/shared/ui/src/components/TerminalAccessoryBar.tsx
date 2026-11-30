@@ -1,7 +1,7 @@
 import { type CSSProperties, type JSX, type MouseEvent, useSyncExternalStore } from 'react';
 
 import { cx } from '../elements/_internal/elementFactory';
-import { Button } from '../elements/base/Button';
+import { Button } from '../elements/base';
 
 import styles from './TerminalAccessoryBar.module.css';
 

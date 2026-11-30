@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
 import { cx } from '../elements/_internal/elementFactory';
-import { ScrollArea } from '../elements/base/ScrollArea';
+import { ScrollArea } from '../elements/base';
 import { StatusPill } from '../elements/StatusPill';
 
 import styles from './StreamingTextFeed.module.css';
