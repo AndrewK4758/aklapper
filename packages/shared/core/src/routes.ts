@@ -25,6 +25,7 @@ export const PORTAL_ROUTE_PATHS = [
   '/pricing-guide',
   '/pricing-guide.pdf',
   '/api/contact',
+  '/api/pricing-followup',
   '/api/ask/stream',
   '/api/ask/turns/:attemptId',
   '/api/analytics/ingest',

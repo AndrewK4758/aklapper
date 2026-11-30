@@ -17,6 +17,8 @@ import {
 } from '@aklapper/ui';
 import type { ReactNode } from 'react';
 
+import { PricingFollowUpCard } from './PricingFollowUpCard';
+
 import styles from './PortalAskPage.module.css';
 
 function isGeneralConversationalResponse(response: AskResponse): boolean {
@@ -200,6 +202,9 @@ export function AskQaTranscriptCard({
             {content.contactCtaLabel}
           </PaneLink>
         </div>
+      ) : null}
+      {response.pricingFollowUpOffered ? (
+        <PricingFollowUpCard conversationId={response.conversationId} />
       ) : null}
       {onSelectFollowUp && response.followUpQuestions && response.followUpQuestions.length > 0 ? (
         <SuggestionChipRow

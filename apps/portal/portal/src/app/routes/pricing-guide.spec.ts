@@ -26,7 +26,7 @@ describe('portal /pricing-guide and /pricing-guide.pdf routes', () => {
     expect(res.headers.get('Content-Type')).toBe('text/html; charset=utf-8');
     expect(res.headers.get('Cache-Control')).toBe('public, max-age=3600');
     const body = await res.text();
-    expect(body).toContain('<!DOCTYPE html>');
+    expect(body.toLowerCase()).toContain('<!doctype html>');
     expect(body).toContain('Andrew Klapper');
     expect(body).toContain('Engineering Rate Card');
   });
