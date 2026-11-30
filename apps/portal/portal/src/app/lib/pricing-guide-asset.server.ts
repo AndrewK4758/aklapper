@@ -21,6 +21,15 @@ function candidateAssetPaths(filename: PricingGuideFilename): readonly string[] 
   ];
 }
 
+function isFileMissingError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === 'ENOENT'
+  );
+}
+
 export async function readPricingGuideAsset(
   filename: PricingGuideFilename,
   searchPaths?: readonly string[],
@@ -32,8 +41,10 @@ export async function readPricingGuideAsset(
       if (data.byteLength > 0) {
         return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
       }
-    } catch {
-      // Try next candidate path across dev, test, and containerized builds.
+    } catch (error) {
+      if (!isFileMissingError(error)) {
+        throw error;
+      }
     }
   }
   return null;
