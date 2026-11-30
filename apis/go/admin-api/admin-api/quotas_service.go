@@ -133,7 +133,12 @@ type purgeStaleRateLimitArgs struct {
 	emailAIDayToday    string
 	emailOwnerDayToday string
 	rcptActiveCutoff   time.Time
+	nonceActiveCutoff  time.Time
 }
+
+// contactNonceRetention mirrors portal-api's single-use contact nonce window (token TTL plus
+// clock-skew slack) so manual purges never reopen a replay window for an unexpired form token.
+const contactNonceRetention = 31 * time.Minute
 
 func buildPurgeStaleRateLimitBucketsArgs(now time.Time, olderThanHours int) purgeStaleRateLimitArgs {
 	hours := olderThanHours
@@ -152,6 +157,7 @@ func buildPurgeStaleRateLimitBucketsArgs(now time.Time, olderThanHours int) purg
 		emailAIDayToday:    "contact_email:ai_day:" + today,
 		emailOwnerDayToday: "contact_email:owner_day:" + today,
 		rcptActiveCutoff:   nowUTC.Add(-24 * time.Hour),
+		nonceActiveCutoff:  nowUTC.Add(-contactNonceRetention),
 	}
 }
 
@@ -164,13 +170,16 @@ func purgeStaleRateLimitBuckets(ctx context.Context, execer interface {
 		`DELETE FROM rate_limit_buckets
 		 WHERE window_start <= $1
 		   AND scope_key NOT IN ($2, $3, $4, $5)
-		   AND NOT (scope_key LIKE 'contact_email:rcpt:%' AND window_start > $6)`,
+		   AND NOT (scope_key LIKE 'contact_email:rcpt:%' AND window_start > $6)
+		   AND NOT (scope_key LIKE 'contact:ip:24h:%' AND window_start > $6)
+		   AND NOT (scope_key LIKE 'contact:nonce:%' AND window_start > $7)`,
 		args.cutoff,
 		args.globalToday,
 		args.emailDayToday,
 		args.emailAIDayToday,
 		args.emailOwnerDayToday,
 		args.rcptActiveCutoff,
+		args.nonceActiveCutoff,
 	)
 	if err != nil {
 		return 0, err
