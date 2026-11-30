@@ -311,6 +311,7 @@ async function runServePortalSupervisor(): Promise<void> {
         PORT: String(portalPort),
         PORTAL_PORT: String(portalPort),
         INTERNAL_AUTH_SECRET: secret,
+        CONTACT_MIN_DWELL_MS: process.env['CONTACT_MIN_DWELL_MS'] ?? '0',
         PORTAL_API_URL: portalApi.baseUrl,
         AI_ASK_URL: aiAsk.baseUrl,
         CADENCE_DEMO_URL: cadenceDemo.baseUrl,
