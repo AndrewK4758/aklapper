@@ -1,6 +1,14 @@
-import { type AnalyticsBatch, type ContactSubmissionSummary } from '@aklapper/core';
+import {
+  type AnalyticsBatch,
+  type ContactSubmissionSummary,
+  type FormDefinition,
+} from '@aklapper/core';
 import { bootstrapDocumentAnalytics, resetAnalyticsBootstrap } from '@aklapper/core/analytics';
 import { GUEST_SESSION_COOKIE_NAME, signGuestSessionCookie } from '@aklapper/node-runtime/auth';
+import {
+  mintContactFormToken,
+  resolveContactFormTokenSecret,
+} from '@aklapper/node-runtime/contact-form-token';
 import {
   Code,
   ConnectError,
@@ -46,7 +54,7 @@ import {
   resetContactRateLimiterForTest,
   resolveClientKey,
 } from '../contact-submission.server';
-import { submitPortalContactForm } from '../terminalForms';
+import { createPortalTerminalForms, submitPortalContactForm } from '../terminalForms';
 import { action as analyticsIngestAction } from './api.analytics.ingest';
 import { action as apiContactAction } from './api.contact';
 import { action as contactRouteAction } from './contact';
@@ -74,8 +82,16 @@ function makeFileWithBuffer(content: string, name: string, type: string): File {
   return file;
 }
 
-function makeValidFormData(): FormData {
+function mintTestFormToken(ageMs = 3_000): string {
+  return mintContactFormToken({
+    secret: resolveContactFormTokenSecret(),
+    nowMs: Date.now() - ageMs,
+  });
+}
+
+function makeValidFormData(formToken: string = mintTestFormToken()): FormData {
   const fd = new FormData();
+  fd.set('formToken', formToken);
   fd.set('name', 'Ada Lovelace');
   fd.set('email', 'ada@example.com');
   fd.set('message', 'Validating structured contact write-gate behavior.');
@@ -124,7 +140,7 @@ describe('processContactSubmission & resource action routes (Go gRPC)', () => {
     else process.env['PORTAL_API_URL'] = origPortalApiUrl;
   });
 
-  it('rejects malformed payloads, honeypot triggers, and disallowed attachments locally with 400 ERR_VALIDATION before calling gRPC', async () => {
+  it('rejects malformed payloads and disallowed attachments locally with 400 ERR_VALIDATION before calling gRPC', async () => {
     const malformed = await processContactSubmission(
       makeRequest(async () => {
         throw new TypeError('Invalid multipart body');
@@ -137,20 +153,6 @@ describe('processContactSubmission & resource action routes (Go gRPC)', () => {
       source: 'server',
       code: 'ERR_VALIDATION',
       correlationId: 'corr-400-malformed',
-    });
-
-    const honeypotFd = makeValidFormData();
-    honeypotFd.set('website', 'https://spam.example.invalid');
-    const honeypot = await processContactSubmission(
-      makeRequest(async () => honeypotFd),
-      { correlationId: 'corr-400-honeypot' },
-    );
-    expect(honeypot.status).toBe(400);
-    expect(honeypot.payload).toMatchObject({
-      ok: false,
-      source: 'server',
-      code: 'ERR_VALIDATION',
-      correlationId: 'corr-400-honeypot',
     });
 
     const badFileFd = makeValidFormData();
@@ -261,6 +263,8 @@ describe('processContactSubmission & resource action routes (Go gRPC)', () => {
     fd.set('message', 'Testing valid multipart submission with attachment.');
     fd.set('file', makeFileWithBuffer(payloadText, '../spec.txt', 'text/plain'));
     fd.set('analyticsSessionId', 'sess_verified_99');
+    const formToken = mintTestFormToken();
+    fd.set('formToken', formToken);
 
     const res = await processContactSubmission(
       makeRequest(async () => fd, { 'x-forwarded-for': '203.0.113.55' }),
@@ -278,6 +282,7 @@ describe('processContactSubmission & resource action routes (Go gRPC)', () => {
         name: '  Grace Hopper ',
         email: 'GRACE@EXAMPLE.COM',
         candidateAnalyticsSessionId: 'sess_verified_99',
+        formToken,
         attachment: expect.objectContaining({
           filename: 'spec.txt',
           mimeType: 'text/plain',
@@ -587,5 +592,278 @@ describe('processContactSubmission & resource action routes (Go gRPC)', () => {
       resolveClientKey(makeRequest(async () => new FormData(), { 'x-real-ip': '198.51.100.9' })),
     ).toBe('198.51.100.9');
     expect(resolveClientKey(makeRequest(async () => new FormData()))).toBe('127.0.0.1');
+  });
+});
+
+describe('contact anti-spam edge enforcement', () => {
+  const origPortalApiUrl = process.env['PORTAL_API_URL'];
+  const summary: ContactSubmissionSummary = {
+    id: '33333333-3333-4333-8333-333333333333',
+    name: 'Ada Lovelace',
+    email: 'ada@example.com',
+    phone: null,
+    attachmentName: null,
+    attachmentSizeBytes: null,
+    attachmentSha256: null,
+    createdAt: '2026-11-30T12:00:00.000Z',
+  };
+
+  beforeEach(() => {
+    process.env['PORTAL_API_URL'] = 'http://127.0.0.1:8084';
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.unstubAllEnvs();
+    if (origPortalApiUrl === undefined) delete process.env['PORTAL_API_URL'];
+    else process.env['PORTAL_API_URL'] = origPortalApiUrl;
+  });
+
+  it('rejects missing, malformed, and tampered tokens with 400 and a token_rejected warning before gRPC', async () => {
+    const valid = mintTestFormToken();
+    // Tamper a fully significant middle MAC character so the encoding stays canonical.
+    const at = valid.lastIndexOf('.') + 10;
+    const tampered = `${valid.slice(0, at)}${valid[at] === 'A' ? 'B' : 'A'}${valid.slice(at + 1)}`;
+    const cases: Array<[string | null, string]> = [
+      [null, 'missing_token'],
+      ['not-a-token', 'malformed_token'],
+      [tampered, 'invalid_signature'],
+    ];
+    for (const [token, reason] of cases) {
+      const { logger } = makeMockLogger();
+      const fd = makeValidFormData();
+      if (token === null) fd.delete('formToken');
+      else fd.set('formToken', token);
+      const res = await processContactSubmission(
+        makeRequest(async () => fd),
+        {
+          correlationId: `corr-token-${reason}`,
+          logger,
+        },
+      );
+      expect(res.status).toBe(400);
+      expect(res.correlationId).toBe(`corr-token-${reason}`);
+      expect(res.payload).toMatchObject({
+        ok: false,
+        code: 'ERR_VALIDATION',
+        correlationId: `corr-token-${reason}`,
+      });
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: 'portal.contact.token_rejected',
+          seam_type: 'BOUNDARY_FAULT',
+          reason,
+          correlationId: `corr-token-${reason}`,
+        }),
+        expect.any(String),
+      );
+    }
+    expect(submitPortalContactMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects submissions faster than the minimum dwell time', async () => {
+    vi.stubEnv('CONTACT_MIN_DWELL_MS', '2500');
+    const { logger } = makeMockLogger();
+    const res = await processContactSubmission(
+      makeRequest(async () => makeValidFormData(mintTestFormToken(900))),
+      { correlationId: 'corr-dwell', logger },
+    );
+    expect(res.status).toBe(400);
+    expect(res.payload).toMatchObject({ ok: false, code: 'ERR_VALIDATION' });
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'dwell_too_short' }),
+      expect.any(String),
+    );
+    expect(submitPortalContactMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects tokens older than the TTL', async () => {
+    const { logger } = makeMockLogger();
+    const res = await processContactSubmission(
+      makeRequest(async () => makeValidFormData(mintTestFormToken(31 * 60_000))),
+      { correlationId: 'corr-expired', logger },
+    );
+    expect(res.status).toBe(400);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'expired_token' }),
+      expect.any(String),
+    );
+    expect(submitPortalContactMock).not.toHaveBeenCalled();
+  });
+
+  it('lets a visitor fix a field typo and resubmit with the same token without burning it', async () => {
+    const token = mintTestFormToken();
+    const typoFd = makeValidFormData(token);
+    typoFd.set('email', 'not-an-email');
+    const typo = await processContactSubmission(
+      makeRequest(async () => typoFd),
+      {
+        correlationId: 'corr-typo',
+      },
+    );
+    expect(typo.status).toBe(400);
+    expect(typo.payload).toMatchObject({ ok: false, fieldErrors: { email: expect.any(Array) } });
+    expect(submitPortalContactMock).not.toHaveBeenCalled();
+
+    submitPortalContactMock.mockResolvedValueOnce(summary);
+    const fixed = await processContactSubmission(
+      makeRequest(async () => makeValidFormData(token)),
+      { correlationId: 'corr-typo-fixed' },
+    );
+    expect(fixed.status).toBe(201);
+    expect(submitPortalContactMock).toHaveBeenCalledTimes(1);
+    expect(submitPortalContactMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ formToken: token }),
+    );
+  });
+
+  it('silently sinkholes a populated honeypot with a synthetic 201 receipt and never calls gRPC', async () => {
+    const { logger } = makeMockLogger();
+    const fd = makeValidFormData();
+    fd.delete('formToken');
+    fd.set('companyUrl', 'https://spam.example');
+    const res = await processContactSubmission(
+      makeRequest(async () => fd),
+      {
+        correlationId: 'corr-sinkhole',
+        logger,
+      },
+    );
+    expect(res.status).toBe(201);
+    expect(res.correlationId).toBe('corr-sinkhole');
+    expect(res.payload).toEqual({
+      ok: true,
+      submission: {
+        id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        name: 'Ada Lovelace',
+        email: 'ada@example.com',
+        phone: null,
+        attachmentName: null,
+        attachmentSizeBytes: null,
+        attachmentSha256: null,
+        createdAt: expect.any(String),
+      },
+    });
+    expect(submitPortalContactMock).not.toHaveBeenCalled();
+
+    const apiFd = makeValidFormData();
+    apiFd.set('companyUrl', 'https://spam.example');
+    const apiRes = await apiContactAction({
+      request: makeRequest(async () => apiFd),
+      context: new RouterContextProvider(),
+      params: {},
+      url: new URL('http://localhost/api/contact'),
+      pattern: '/api/contact',
+    });
+    expect(apiRes.status).toBe(201);
+    expect(apiRes.headers.get('X-Correlation-Id')).toBeTruthy();
+    expect(submitPortalContactMock).not.toHaveBeenCalled();
+  });
+
+  it('logs the sinkhole as a structured warning without raw PII or client IP', async () => {
+    const { logger } = makeMockLogger();
+    const fd = makeValidFormData();
+    fd.set('email', 'victim@example.com');
+    fd.set('message', 'price?');
+    fd.set('companyUrl', 'https://spam.example');
+    await processContactSubmission(
+      makeRequest(async () => fd, { 'x-forwarded-for': '203.0.113.77' }),
+      { correlationId: 'corr-sinkhole-log', logger },
+    );
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'portal.contact.honeypot_sinkholed',
+        seam_type: 'RULE_DIVERGENCE',
+        branch: 'honeypot_sinkholed',
+        reason: 'honeypot_populated',
+        correlationId: 'corr-sinkhole-log',
+      }),
+      expect.any(String),
+    );
+    const serialized = JSON.stringify(vi.mocked(logger.warn).mock.calls);
+    expect(serialized).not.toContain('victim@example.com');
+    expect(serialized).not.toContain('price?');
+    expect(serialized).not.toContain('203.0.113.77');
+  });
+
+  it('treats a whitespace-only honeypot as empty and forwards the human submission', async () => {
+    submitPortalContactMock.mockResolvedValueOnce(summary);
+    const fd = makeValidFormData();
+    fd.set('companyUrl', '   ');
+    const res = await processContactSubmission(
+      makeRequest(async () => fd),
+      {
+        correlationId: 'corr-whitespace',
+      },
+    );
+    expect(res.status).toBe(201);
+    expect(res.payload).toEqual({ ok: true, submission: summary });
+    expect(submitPortalContactMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('terminal contact command posts the server-issued formToken and refreshes it after a non-field verdict', async () => {
+    const contactForm: FormDefinition = {
+      id: 'contact',
+      slug: 'contact',
+      title: 'Direct Transmission',
+      description: 'Send a validated transmission.',
+      cliCommand: 'contact',
+      submitLabel: 'Transmit',
+      resetLabel: 'Reset',
+      nodes: [],
+    };
+    const refreshFormToken = vi.fn<() => void>();
+    const forms = createPortalTerminalForms(
+      contactForm,
+      vi.fn<(to: string) => void>(),
+      'v1.terminal-token.signature',
+      refreshFormToken,
+    );
+    const submit = forms?.['contact']?.submit;
+    expect(submit).toBeDefined();
+
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ ok: true, submission: summary }, { status: 201 }))
+      .mockResolvedValueOnce(
+        Response.json(
+          {
+            ok: false,
+            source: 'server',
+            formError: 'Fix the highlighted fields.',
+            fieldErrors: { email: ['Invalid email'] },
+            code: 'ERR_VALIDATION',
+          },
+          { status: 400 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        Response.json(
+          {
+            ok: false,
+            source: 'server',
+            formError: 'This contact form session is invalid or expired.',
+            fieldErrors: {},
+            code: 'ERR_VALIDATION',
+          },
+          { status: 400 },
+        ),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const fd = new FormData();
+    fd.set('name', 'Ada Lovelace');
+    const first = await submit!(fd);
+    expect(first.ok).toBe(true);
+    const sentBody = fetchMock.mock.calls[0]?.[1]?.body as FormData;
+    expect(sentBody.get('formToken')).toBe('v1.terminal-token.signature');
+    expect(refreshFormToken).toHaveBeenCalledTimes(1);
+
+    await submit!(new FormData());
+    expect(refreshFormToken).toHaveBeenCalledTimes(1);
+
+    await submit!(new FormData());
+    expect(refreshFormToken).toHaveBeenCalledTimes(2);
   });
 });

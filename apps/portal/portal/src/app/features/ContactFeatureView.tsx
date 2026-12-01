@@ -47,9 +47,10 @@ export function ContactFeatureView({
       onRetry={onRetry}
       onExit={onClose}
     >
-      {({ content }) => (
+      {({ content, formToken }) => (
         <PortalContactPage
           content={content}
+          formToken={formToken}
           actionData={actionData}
           isSubmitting={isSubmitting}
           formAction={href('/contact')}

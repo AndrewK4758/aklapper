@@ -21,6 +21,7 @@ export interface PortalContactFormRenderProps extends RecursiveTuiFormRenderProp
 
 export interface PortalContactPageProps {
   content: PortalContactContent;
+  formToken?: string;
   actionData?: ContactActionResult;
   isSubmitting: boolean;
   onClose: () => void;
@@ -30,6 +31,7 @@ export interface PortalContactPageProps {
 
 export function PortalContactPage({
   content,
+  formToken,
   actionData,
   isSubmitting,
   onClose,
@@ -135,14 +137,15 @@ export function PortalContactPage({
               const formBody = (
                 <>
                   <input type='hidden' name='analyticsSessionId' value={analyticsSessionId} />
+                  <input type='hidden' name='formToken' value={formToken ?? ''} />
                   <input
                     type='text'
-                    name='website'
+                    name='companyUrl'
                     tabIndex={-1}
                     autoComplete='off'
                     aria-hidden='true'
                     defaultValue=''
-                    className={styles.honeypot}
+                    className={styles.auxiliaryField}
                   />
                   {children}
                 </>

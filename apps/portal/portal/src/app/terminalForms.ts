@@ -50,9 +50,20 @@ export async function submitPortalContactForm(formData: FormData): Promise<Conta
   }
 }
 
+function hasFieldErrors(result: ContactActionResult): boolean {
+  return !result.ok && Object.keys(result.fieldErrors ?? {}).length > 0;
+}
+
+/**
+ * Builds terminal form commands. Each submission carries the loader-issued single-use formToken;
+ * any verdict other than a fixable field error consumes or invalidates it, so the caller refreshes
+ * loader data to obtain a fresh token for the next submission.
+ */
 export function createPortalTerminalForms(
   contactForm: FormDefinition | undefined,
   navigate: (to: string) => void | Promise<void>,
+  formToken?: string,
+  refreshFormToken?: () => Promise<void> | void,
 ): Readonly<Record<string, TerminalFormConfig>> | undefined {
   if (!contactForm) {
     return undefined;
@@ -63,7 +74,17 @@ export function createPortalTerminalForms(
       openTuiRoute: (_target?: TerminalNavTarget) => {
         void navigate(href('/contact'));
       },
-      submit: submitPortalContactForm,
+      submit: async formData => {
+        if (formToken && !formData.get('formToken')) {
+          formData.set('formToken', formToken);
+        }
+        const result = await submitPortalContactForm(formData);
+        const unreachable = !result.ok && result.source === 'client';
+        if (!unreachable && !hasFieldErrors(result)) {
+          await refreshFormToken?.();
+        }
+        return result;
+      },
     },
   };
 }

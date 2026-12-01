@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { cx } from '../elements/_internal/elementFactory';
-import { Button } from '../elements/base/Button';
+import { Button } from '../elements/base';
 import { StatusPill } from '../elements/StatusPill';
 import {
   computeUtf8ByteLength,

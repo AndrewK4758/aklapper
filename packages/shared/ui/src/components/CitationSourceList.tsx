@@ -1,6 +1,6 @@
 import type { AskSource } from '@aklapper/core';
 
-import { Collapsible } from '../elements/base/Collapsible';
+import { Collapsible } from '../elements/base';
 
 import styles from './CitationSourceList.module.css';
 

@@ -202,6 +202,12 @@ export async function startPortalApiService(
     INTERNAL_AUTH_SECRET: secret,
     ANALYTICS_DAILY_SALT: analyticsDailySalt,
     ANALYTICS_INGEST_RATE_LIMIT_MAX: process.env['ANALYTICS_INGEST_RATE_LIMIT_MAX'] ?? '1000',
+    // Fast journeys skip only the human dwell floor; signature, TTL, and nonce replay stay enforced.
+    CONTACT_MIN_DWELL_MS: process.env['CONTACT_MIN_DWELL_MS'] ?? '0',
+    CONTACT_RATE_LIMIT_MAX: process.env['CONTACT_RATE_LIMIT_MAX'] ?? '1000',
+    CONTACT_RATE_LIMIT_HOUR_MAX: process.env['CONTACT_RATE_LIMIT_HOUR_MAX'] ?? '1000',
+    CONTACT_RATE_LIMIT_DAY_MAX: process.env['CONTACT_RATE_LIMIT_DAY_MAX'] ?? '1000',
+    CONTACT_RATE_LIMIT_GLOBAL_HOUR_MAX: process.env['CONTACT_RATE_LIMIT_GLOBAL_HOUR_MAX'] ?? '1000',
   };
   delete env['DATABASE_URL'];
   if (options.envOverrides) {

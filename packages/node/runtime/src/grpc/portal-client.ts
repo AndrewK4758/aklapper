@@ -88,6 +88,7 @@ export interface SubmitPortalContactInput {
   } | null;
   readonly candidateAnalyticsSessionId?: string | null;
   readonly clientContext: PortalClientRequestContextInput;
+  readonly formToken?: string | null;
 }
 
 function buildClientContextProto(input?: PortalClientRequestContextInput): ClientRequestContext {
@@ -340,6 +341,7 @@ export async function submitPortalContact(
         ...(input.candidateAnalyticsSessionId
           ? { candidateAnalyticsSessionId: input.candidateAnalyticsSessionId }
           : {}),
+        ...(input.formToken ? { formToken: input.formToken } : {}),
         clientContext: buildClientContextProto(input.clientContext),
       },
       opts,

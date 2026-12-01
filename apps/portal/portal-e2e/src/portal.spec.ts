@@ -475,6 +475,10 @@ test.describe('portal SSR end-to-end journeys', () => {
     await expect(
       page.getByText(/┌─ Review Transmission \/\/ Ready for PostgreSQL 19/),
     ).toBeVisible();
+    // A committed submission spends the single-use form token; the terminal refreshes loader data.
+    const tokenRefresh = page.waitForResponse(
+      res => res.request().method() === 'GET' && res.url().includes('.data') && res.ok(),
+    );
     await promptInput.fill('y');
     await promptInput.press('Enter');
 
@@ -485,6 +489,7 @@ test.describe('portal SSR end-to-end journeys', () => {
     ).toBeVisible();
     await expect(page.getByText(/Ada Lovelace <ada\.terminal@example\.com>/)).toBeVisible();
     await expect(terminalSection).not.toHaveAttribute('data-form-mode', 'contact');
+    await (await tokenRefresh).finished();
 
     // Normal shell commands immediately work again, plus one-shot CLI flags
     await promptInput.fill(
@@ -760,7 +765,7 @@ test.describe('portal SSR end-to-end journeys', () => {
     }
   });
 
-  test('returns runtime health JSON from /api/runtime/status and rejects /contact honeypot spam', async ({
+  test('returns runtime health JSON from /api/runtime/status and silently sinkholes /contact honeypot spam', async ({
     request,
   }) => {
     const statusRes = await request.get('/api/runtime/status');
@@ -779,10 +784,14 @@ test.describe('portal SSR end-to-end journeys', () => {
         name: 'Bot User',
         email: 'bot@example.com',
         message: 'Automated submission attempting to fill the hidden honeypot.',
-        website: 'https://spam.example.invalid',
+        companyUrl: 'https://spam.example.invalid',
       },
     });
-    expect(spamRes.status()).toBe(400);
+    expect(spamRes.status()).toBe(201);
+    expect(await spamRes.json()).toMatchObject({
+      ok: true,
+      submission: { email: 'bot@example.com' },
+    });
   });
 
   test('renders DB-backed help without Ghostty references and validates every workspace keybind action', async ({

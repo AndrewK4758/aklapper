@@ -1,6 +1,10 @@
 import net, { type AddressInfo } from 'node:net';
 
 import {
+  ContactFormTokenSecretMissingError,
+  verifyContactFormToken,
+} from '@aklapper/node-runtime/contact-form-token';
+import {
   clearGoGrpcTransportCacheForTest,
   Code,
   ConnectError,
@@ -19,7 +23,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   loadPortalCadenceDataWithPrerender,
+  loadPortalContactDataWithPrerender,
   loadPortalHomeDataWithPrerender,
+  loadPortalRootDataWithPrerender,
 } from './portal-api.server';
 
 type FaultMode = 'db_unavailable' | 'deadline_exceeded' | 'permission_denied';
@@ -226,6 +232,80 @@ describe('portal-api.server ConnectRPC error hierarchy preservation across defer
       });
     } finally {
       await srv.close();
+    }
+  });
+
+  it('attaches a freshly signed formToken to contact, root, and home loader payloads', async () => {
+    process.env['INTERNAL_AUTH_SECRET'] = 'portal-api-server-spec-secret-0123456789';
+    const srv = await startPortalApiStubServerForTest();
+    try {
+      process.env['PORTAL_API_URL'] = srv.baseUrl;
+      const options = { correlationId: 'corr-form-token' };
+      const [contact, root, home] = await Promise.all([
+        loadPortalContactDataWithPrerender(options),
+        loadPortalRootDataWithPrerender(options),
+        loadPortalHomeDataWithPrerender(options),
+      ]);
+      const tokens = [contact.formToken, root.formToken, home.formToken];
+      expect(new Set(tokens).size).toBe(3);
+      for (const token of tokens) {
+        expect(token?.startsWith('v1.')).toBe(true);
+        expect(token?.split('.')).toHaveLength(3);
+        const verified = verifyContactFormToken(token, {
+          secret: 'portal-api-server-spec-secret-0123456789',
+          nowMs: Date.now(),
+          ttlMs: 60_000,
+          minDwellMs: 0,
+        });
+        expect(verified.ok).toBe(true);
+      }
+    } finally {
+      await srv.close();
+    }
+  });
+
+  it('fails closed with a critical seam when production has no signing secret', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('INTERNAL_AUTH_SECRET', '');
+    vi.stubEnv('CONTACT_FORM_TOKEN_SECRET', '');
+    vi.stubEnv('IS_RR_BUILD_REQUEST', '');
+    const srv = await startPortalApiStubServerForTest();
+    const { logger, errorCalls } = makeStreamContext('corr-secret-missing');
+    try {
+      vi.stubEnv('PORTAL_API_URL', srv.baseUrl);
+      await expect(
+        loadPortalContactDataWithPrerender({ correlationId: 'corr-secret-missing', logger }),
+      ).rejects.toBeInstanceOf(ContactFormTokenSecretMissingError);
+      expect(errorCalls).toContainEqual(
+        expect.objectContaining({
+          event: 'portal.contact.token_secret_missing',
+          seam_type: 'UNSOUND_CONDITION',
+        }),
+      );
+    } finally {
+      vi.unstubAllEnvs();
+      await srv.close();
+    }
+  });
+
+  it('skips token minting during build-time prerender without a production secret', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('IS_RR_BUILD_REQUEST', 'yes');
+    vi.stubEnv('INTERNAL_AUTH_SECRET', '');
+    vi.stubEnv('CONTACT_FORM_TOKEN_SECRET', '');
+    vi.stubEnv('PORTAL_API_URL', '');
+    try {
+      const options = { correlationId: 'corr-prerender' };
+      const [contact, root, home] = await Promise.all([
+        loadPortalContactDataWithPrerender(options),
+        loadPortalRootDataWithPrerender(options),
+        loadPortalHomeDataWithPrerender(options),
+      ]);
+      expect(contact.formToken).toBeUndefined();
+      expect(root.formToken).toBeUndefined();
+      expect(home.formToken).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 });
