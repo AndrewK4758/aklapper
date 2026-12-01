@@ -26,12 +26,14 @@ export interface PortalRootLoaderData {
   homeContent?: PortalHomeContent;
   contactForm?: FormDefinition;
   runtimeSeo?: DocumentSeoRuntimeConfig;
+  formToken?: string;
 }
 
 export interface PortalHomeLoaderData {
   content: PortalHomeContent;
   terminal: TerminalProfileData;
   contactForm: FormDefinition;
+  formToken?: string;
 }
 
 export interface PortalAboutLoaderData {
@@ -62,6 +64,7 @@ export interface PortalCadenceLoaderData {
 
 export interface PortalContactLoaderData {
   content: PortalContactContent;
+  formToken?: string;
 }
 
 export interface AdminRootLoaderData {

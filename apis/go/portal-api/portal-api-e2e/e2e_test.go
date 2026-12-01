@@ -117,6 +117,7 @@ func TestPortalAPIEndToEndLivePG19(t *testing.T) {
 		"ANALYTICS_DAILY_SALT="+testSalt,
 		"ANALYTICS_INGEST_RATE_LIMIT_MAX=5",
 		"CONTACT_RATE_LIMIT_MAX=3",
+		"CONTACT_MIN_DWELL_MS=0",
 		"AGENSI_API_BASE_URL="+mockAgensi.URL,
 		"AGENSI_API_PATH=/creators/aklapper",
 		"AGENSI_CREATOR_HANDLE=aklapper",
@@ -341,10 +342,12 @@ func TestPortalAPIEndToEndLivePG19(t *testing.T) {
 		expectedSum := sha256.Sum256(payload)
 		expectedHex := hex.EncodeToString(expectedSum[:])
 
+		pdfToken := freshE2EContactFormToken(t, testSecret)
 		req := connect.NewRequest(&portalv1.SubmitContactRequest{
-			Name:    "Ada Lovelace",
-			Email:   "ada@analytical-engine.org",
-			Message: "Testing a 4.8 MiB PDF attachment upload over h2c gRPC as portal_app.",
+			FormToken: &pdfToken,
+			Name:      "Ada Lovelace",
+			Email:     "ada@analytical-engine.org",
+			Message:   "Testing a 4.8 MiB PDF attachment upload over h2c gRPC as portal_app.",
 			Attachment: &portalv1.ContactAttachmentUpload{
 				Filename: "architecture-spec.pdf",
 				MimeType: "application/pdf",
@@ -388,10 +391,12 @@ func TestPortalAPIEndToEndLivePG19(t *testing.T) {
 		}
 
 		// Invalid submission returns CodeInvalidArgument with structured field_errors.
+		badToken := freshE2EContactFormToken(t, testSecret)
 		badReq := connect.NewRequest(&portalv1.SubmitContactRequest{
-			Name:    "A",
-			Email:   "bad-email",
-			Message: "tiny",
+			FormToken: &badToken,
+			Name:      "A",
+			Email:     "bad-email",
+			Message:   "tiny",
 		})
 		badReq.Header().Set(grpckit.MetadataInternalClientIP, signClientIP(t, contactIP, testSecret))
 		_, valErr := contactClient.SubmitContact(ctx, badReq)
@@ -406,10 +411,12 @@ func TestPortalAPIEndToEndLivePG19(t *testing.T) {
 		// Hit CONTACT_RATE_LIMIT_MAX=3 (2 calls used above -> 1 more + 4th returns 429).
 		var rlErr error
 		for i := 0; i < 3; i++ {
+			probeToken := freshE2EContactFormToken(t, testSecret)
 			r := connect.NewRequest(&portalv1.SubmitContactRequest{
-				Name:    "Ada Lovelace",
-				Email:   "ada@analytical-engine.org",
-				Message: "Rate limit probe message with valid length.",
+				FormToken: &probeToken,
+				Name:      "Ada Lovelace",
+				Email:     "ada@analytical-engine.org",
+				Message:   "Rate limit probe message with valid length.",
 			})
 			r.Header().Set(grpckit.MetadataInternalClientIP, signClientIP(t, contactIP, testSecret))
 			_, err := contactClient.SubmitContact(ctx, r)

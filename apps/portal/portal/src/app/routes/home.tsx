@@ -6,7 +6,7 @@ import {
 } from '@aklapper/node-runtime/ssr/stream';
 import { RouteErrorBoundaryView, SuspenseElement } from '@aklapper/ui';
 import { useMemo } from 'react';
-import { href, useNavigate } from 'react-router';
+import { href, useNavigate, useRevalidator } from 'react-router';
 
 import { PortalHomePage } from '#pages/home';
 
@@ -51,9 +51,10 @@ interface PortalHomeContentProps {
 }
 
 function PortalHomeContent({ data, navigate }: PortalHomeContentProps) {
+  const { revalidate } = useRevalidator();
   const terminalForms = useMemo(
-    () => createPortalTerminalForms(data.contactForm, navigate),
-    [data.contactForm, navigate],
+    () => createPortalTerminalForms(data.contactForm, navigate, data.formToken, revalidate),
+    [data.contactForm, data.formToken, navigate, revalidate],
   );
 
   return (

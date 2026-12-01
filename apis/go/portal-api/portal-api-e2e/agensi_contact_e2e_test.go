@@ -304,6 +304,7 @@ func TestPortalAPIUnicodeAnalyticsNulContactGuestOwnershipAndSsrEventNameLivePG1
 		"INTERNAL_AUTH_SECRET="+testSecret,
 		"ANALYTICS_DAILY_SALT="+testSalt,
 		"AGENSI_SYNC_DISABLED=true",
+		"CONTACT_MIN_DWELL_MS=0",
 	)
 
 	h2cClient := grpckit.NewH2CClient()
@@ -365,10 +366,12 @@ func TestPortalAPIUnicodeAnalyticsNulContactGuestOwnershipAndSsrEventNameLivePG1
 	}
 
 	// 3. Contact submission containing NUL byte returns 400 ERR_VALIDATION with field_errors.message.
+	nulToken := freshE2EContactFormToken(t, testSecret)
 	nulReq := connect.NewRequest(&portalv1.SubmitContactRequest{
-		Name:    "Ada Lovelace",
-		Email:   "ada@analytical-engine.org",
-		Message: "Valid length message containing an embedded\x00nul byte.",
+		FormToken: &nulToken,
+		Name:      "Ada Lovelace",
+		Email:     "ada@analytical-engine.org",
+		Message:   "Valid length message containing an embedded\x00nul byte.",
 	})
 	nulReq.Header().Set(grpckit.MetadataInternalClientIP, signClientIP(t, ip, testSecret))
 	_, nulErr := contactClient.SubmitContact(ctx, nulReq)

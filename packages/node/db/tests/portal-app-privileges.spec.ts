@@ -389,5 +389,44 @@ describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl)(
         ]);
       }
     });
+
+    it('lets portal_app upsert contact global and nonce anti-spam buckets while still denying global and admin keys', async () => {
+      const tag = `antispam_${Date.now()}`;
+      const allowedKeys = [`contact:global:1h_${tag}`, `contact:nonce:${tag}`];
+      const forbiddenKeys = [`global:2026-11-30_${tag}`, `admin:login:${tag}`];
+      try {
+        for (const key of allowedKeys) {
+          for (let attempt = 1; attempt <= 2; attempt += 1) {
+            const upsert = await portalPool.query<{ turns_used: number }>(
+              `INSERT INTO rate_limit_buckets (scope_key, window_start, turns_used, tokens_used)
+               VALUES ($1, NOW(), 1, 0)
+               ON CONFLICT (scope_key)
+               DO UPDATE SET turns_used = rate_limit_buckets.turns_used + 1
+               RETURNING turns_used`,
+              [key],
+            );
+            expect(upsert.rows[0]?.turns_used).toBe(attempt);
+          }
+        }
+        for (const key of forbiddenKeys) {
+          await expectSqlState(
+            portalPool.query(
+              `INSERT INTO rate_limit_buckets (scope_key, window_start, turns_used, tokens_used)
+               VALUES ($1, NOW(), 1, 0)`,
+              [key],
+            ),
+            '42501',
+          );
+        }
+        await expectSqlState(
+          portalPool.query(`DELETE FROM rate_limit_buckets WHERE scope_key = $1`, [allowedKeys[1]]),
+          '42501',
+        );
+      } finally {
+        await ownerPool.query(`DELETE FROM rate_limit_buckets WHERE scope_key = ANY($1::text[])`, [
+          [...allowedKeys, ...forbiddenKeys],
+        ]);
+      }
+    });
   },
 );

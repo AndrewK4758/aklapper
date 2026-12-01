@@ -118,3 +118,63 @@ func TestPurgeStaleRateLimitBucketsPreservesActiveCapsLivePG(t *testing.T) {
 		}
 	}
 }
+
+func TestPurgeStaleRateLimitBucketsProtectsActiveContactDayAndNonceBucketsLivePG(t *testing.T) {
+	now := time.Date(2026, 11, 30, 14, 0, 0, 0, time.UTC)
+	if args := buildPurgeStaleRateLimitBucketsArgs(now, 1); !args.nonceActiveCutoff.Equal(now.Add(-31 * time.Minute)) {
+		t.Fatalf("unexpected nonceActiveCutoff: %v", args.nonceActiveCutoff)
+	}
+
+	dsn := strings.TrimSpace(os.Getenv("DATABASE_URL"))
+	if dsn == "" {
+		t.Fatal("DATABASE_URL must be set (run under run-with-ephemeral-pg) for the live PG19 contact purge guard test")
+	}
+	ctx := context.Background()
+	store, err := pg.OpenLazyPool(ctx, dsn, 2, true)
+	if err != nil {
+		t.Fatalf("open PG pool: %v", err)
+	}
+	defer store.Close()
+	pool := store.Pool()
+	liveNow := time.Now().UTC().Truncate(time.Second)
+
+	seeds := map[string]time.Duration{
+		"contact:ip:24h:active01":  2 * time.Hour,
+		"contact:ip:24h:expired01": 26 * time.Hour,
+		"contact:nonce:fresh01":    10 * time.Minute,
+		"contact:nonce:stale01":    2 * time.Hour,
+	}
+	keys := make([]string, 0, len(seeds))
+	for key, age := range seeds {
+		keys = append(keys, key)
+		if _, err := pool.Exec(ctx,
+			`INSERT INTO rate_limit_buckets (scope_key, window_start, turns_used, tokens_used)
+			 VALUES ($1, $2, 1, 0)
+			 ON CONFLICT (scope_key) DO UPDATE SET window_start = EXCLUDED.window_start, turns_used = 1`,
+			key, liveNow.Add(-age),
+		); err != nil {
+			t.Fatalf("seed bucket %q: %v", key, err)
+		}
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM rate_limit_buckets WHERE scope_key = ANY($1::text[])`, keys)
+	})
+
+	if _, err := purgeStaleRateLimitBuckets(ctx, pool, liveNow, 1); err != nil {
+		t.Fatalf("purgeStaleRateLimitBuckets failed: %v", err)
+	}
+	for key, wantPresent := range map[string]bool{
+		"contact:ip:24h:active01":  true,
+		"contact:nonce:fresh01":    true,
+		"contact:ip:24h:expired01": false,
+		"contact:nonce:stale01":    false,
+	} {
+		var count int
+		if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM rate_limit_buckets WHERE scope_key = $1`, key).Scan(&count); err != nil {
+			t.Fatalf("check bucket %q: %v", key, err)
+		}
+		if (count == 1) != wantPresent {
+			t.Fatalf("bucket %q present=%v, want %v", key, count == 1, wantPresent)
+		}
+	}
+}

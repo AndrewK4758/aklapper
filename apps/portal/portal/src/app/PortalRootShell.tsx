@@ -12,7 +12,7 @@ import {
   useWorkspaceLauncher,
 } from '@aklapper/ui';
 import { useMemo } from 'react';
-import { href, Link, Outlet } from 'react-router';
+import { href, Link, Outlet, useRevalidator } from 'react-router';
 
 import { PortalLauncherTui } from '#pages/home';
 
@@ -111,9 +111,10 @@ export function PortalRootShell({
   navigate,
 }: PortalRootShellProps) {
   const layoutMode = useViewportLayoutMode();
+  const { revalidate } = useRevalidator();
   const terminalForms = useMemo(
-    () => createPortalTerminalForms(data.contactForm, navigate),
-    [data.contactForm, navigate],
+    () => createPortalTerminalForms(data.contactForm, navigate, data.formToken, revalidate),
+    [data.contactForm, data.formToken, navigate, revalidate],
   );
 
   const { chrome, terminal, homeContent } = data;

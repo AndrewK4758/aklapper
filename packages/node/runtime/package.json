@@ -18,6 +18,12 @@
       "require": "./src/env.ts",
       "default": "./dist/env.js"
     },
+    "./contact-form-token": {
+      "@aklapper/source": "./src/contact-form-token.ts",
+      "types": "./dist/contact-form-token.d.ts",
+      "import": "./dist/contact-form-token.js",
+      "default": "./dist/contact-form-token.js"
+    },
     "./ssr": {
       "@aklapper/source": "./src/site-server.ts",
       "types": "./dist/site-server.d.ts",
