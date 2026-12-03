@@ -490,6 +490,8 @@ describe('@aklapper/tooling CI/CD affected planner', () => {
     expect(ciWorkflow).toContain('mcr.microsoft.com/playwright:v1.65.1-resolute');
     expect(ciWorkflow).toContain("PLAYWRIGHT_USE_BUNDLED_CHROMIUM: '1'");
     expect(ciWorkflow).toContain('PRIVACY_CHECK_BIN=/tmp/privacy-check');
+    expect(ciWorkflow).toContain('path: ci-bin');
+    expect(ciWorkflow).not.toContain('path: .ci-bin');
     expect(ciWorkflow).toContain('PORTAL_API_BIN=');
     expect(ciWorkflow).toContain('ADMIN_API_BIN=');
     expect(ciWorkflow).toContain('ADMIN_DATABASE_URL:');
