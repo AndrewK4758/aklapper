@@ -1,9 +1,13 @@
 export { Code, ConnectError } from '@connectrpc/connect';
 export {
+  deleteAdminIpBlockRuleViaGrpc,
   getAdminAnalyticsBreakdownsViaGrpc,
+  getAdminAnalyticsSessionDetailViaGrpc,
   getAdminAnalyticsSummaryViaGrpc,
   getAdminOverviewDataViaGrpc,
   ingestAdminAnalyticsViaGrpc,
+  setAdminAnalyticsSessionBotFlagViaGrpc,
+  upsertAdminIpBlockRuleViaGrpc,
 } from './grpc/admin-analytics-client.ts';
 export { handleAdminAuthGrpcBffRequest } from './grpc/admin-auth-bff.ts';
 export {
@@ -143,6 +147,8 @@ export {
   getPortalHomeContent,
   getPortalRootContent,
   ingestPortalAnalytics,
+  listActivePortalIpBlocks,
+  recordPortalBlockedIpHit,
   recordPortalSsrHit,
   submitPortalContact,
   type IngestPortalAnalyticsResult,

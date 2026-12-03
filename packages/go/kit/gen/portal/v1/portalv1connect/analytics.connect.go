@@ -42,6 +42,12 @@ const (
 	// AnalyticsServiceBindGuestSessionProcedure is the fully-qualified name of the AnalyticsService's
 	// BindGuestSession RPC.
 	AnalyticsServiceBindGuestSessionProcedure = "/portal.v1.AnalyticsService/BindGuestSession"
+	// AnalyticsServiceListActiveIpBlocksProcedure is the fully-qualified name of the AnalyticsService's
+	// ListActiveIpBlocks RPC.
+	AnalyticsServiceListActiveIpBlocksProcedure = "/portal.v1.AnalyticsService/ListActiveIpBlocks"
+	// AnalyticsServiceRecordBlockedIpHitProcedure is the fully-qualified name of the AnalyticsService's
+	// RecordBlockedIpHit RPC.
+	AnalyticsServiceRecordBlockedIpHitProcedure = "/portal.v1.AnalyticsService/RecordBlockedIpHit"
 )
 
 // AnalyticsServiceClient is a client for the portal.v1.AnalyticsService service.
@@ -49,6 +55,8 @@ type AnalyticsServiceClient interface {
 	IngestAnalytics(context.Context, *connect.Request[v1.IngestAnalyticsRequest]) (*connect.Response[v1.IngestAnalyticsResponse], error)
 	RecordSsrHit(context.Context, *connect.Request[v1.RecordSsrHitRequest]) (*connect.Response[v1.RecordSsrHitResponse], error)
 	BindGuestSession(context.Context, *connect.Request[v1.BindGuestSessionRequest]) (*connect.Response[v1.BindGuestSessionResponse], error)
+	ListActiveIpBlocks(context.Context, *connect.Request[v1.ListActiveIpBlocksRequest]) (*connect.Response[v1.ListActiveIpBlocksResponse], error)
+	RecordBlockedIpHit(context.Context, *connect.Request[v1.RecordBlockedIpHitRequest]) (*connect.Response[v1.RecordBlockedIpHitResponse], error)
 }
 
 // NewAnalyticsServiceClient constructs a client for the portal.v1.AnalyticsService service. By
@@ -80,14 +88,28 @@ func NewAnalyticsServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(analyticsServiceMethods.ByName("BindGuestSession")),
 			connect.WithClientOptions(opts...),
 		),
+		listActiveIpBlocks: connect.NewClient[v1.ListActiveIpBlocksRequest, v1.ListActiveIpBlocksResponse](
+			httpClient,
+			baseURL+AnalyticsServiceListActiveIpBlocksProcedure,
+			connect.WithSchema(analyticsServiceMethods.ByName("ListActiveIpBlocks")),
+			connect.WithClientOptions(opts...),
+		),
+		recordBlockedIpHit: connect.NewClient[v1.RecordBlockedIpHitRequest, v1.RecordBlockedIpHitResponse](
+			httpClient,
+			baseURL+AnalyticsServiceRecordBlockedIpHitProcedure,
+			connect.WithSchema(analyticsServiceMethods.ByName("RecordBlockedIpHit")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // analyticsServiceClient implements AnalyticsServiceClient.
 type analyticsServiceClient struct {
-	ingestAnalytics  *connect.Client[v1.IngestAnalyticsRequest, v1.IngestAnalyticsResponse]
-	recordSsrHit     *connect.Client[v1.RecordSsrHitRequest, v1.RecordSsrHitResponse]
-	bindGuestSession *connect.Client[v1.BindGuestSessionRequest, v1.BindGuestSessionResponse]
+	ingestAnalytics    *connect.Client[v1.IngestAnalyticsRequest, v1.IngestAnalyticsResponse]
+	recordSsrHit       *connect.Client[v1.RecordSsrHitRequest, v1.RecordSsrHitResponse]
+	bindGuestSession   *connect.Client[v1.BindGuestSessionRequest, v1.BindGuestSessionResponse]
+	listActiveIpBlocks *connect.Client[v1.ListActiveIpBlocksRequest, v1.ListActiveIpBlocksResponse]
+	recordBlockedIpHit *connect.Client[v1.RecordBlockedIpHitRequest, v1.RecordBlockedIpHitResponse]
 }
 
 // IngestAnalytics calls portal.v1.AnalyticsService.IngestAnalytics.
@@ -105,11 +127,23 @@ func (c *analyticsServiceClient) BindGuestSession(ctx context.Context, req *conn
 	return c.bindGuestSession.CallUnary(ctx, req)
 }
 
+// ListActiveIpBlocks calls portal.v1.AnalyticsService.ListActiveIpBlocks.
+func (c *analyticsServiceClient) ListActiveIpBlocks(ctx context.Context, req *connect.Request[v1.ListActiveIpBlocksRequest]) (*connect.Response[v1.ListActiveIpBlocksResponse], error) {
+	return c.listActiveIpBlocks.CallUnary(ctx, req)
+}
+
+// RecordBlockedIpHit calls portal.v1.AnalyticsService.RecordBlockedIpHit.
+func (c *analyticsServiceClient) RecordBlockedIpHit(ctx context.Context, req *connect.Request[v1.RecordBlockedIpHitRequest]) (*connect.Response[v1.RecordBlockedIpHitResponse], error) {
+	return c.recordBlockedIpHit.CallUnary(ctx, req)
+}
+
 // AnalyticsServiceHandler is an implementation of the portal.v1.AnalyticsService service.
 type AnalyticsServiceHandler interface {
 	IngestAnalytics(context.Context, *connect.Request[v1.IngestAnalyticsRequest]) (*connect.Response[v1.IngestAnalyticsResponse], error)
 	RecordSsrHit(context.Context, *connect.Request[v1.RecordSsrHitRequest]) (*connect.Response[v1.RecordSsrHitResponse], error)
 	BindGuestSession(context.Context, *connect.Request[v1.BindGuestSessionRequest]) (*connect.Response[v1.BindGuestSessionResponse], error)
+	ListActiveIpBlocks(context.Context, *connect.Request[v1.ListActiveIpBlocksRequest]) (*connect.Response[v1.ListActiveIpBlocksResponse], error)
+	RecordBlockedIpHit(context.Context, *connect.Request[v1.RecordBlockedIpHitRequest]) (*connect.Response[v1.RecordBlockedIpHitResponse], error)
 }
 
 // NewAnalyticsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -137,6 +171,18 @@ func NewAnalyticsServiceHandler(svc AnalyticsServiceHandler, opts ...connect.Han
 		connect.WithSchema(analyticsServiceMethods.ByName("BindGuestSession")),
 		connect.WithHandlerOptions(opts...),
 	)
+	analyticsServiceListActiveIpBlocksHandler := connect.NewUnaryHandler(
+		AnalyticsServiceListActiveIpBlocksProcedure,
+		svc.ListActiveIpBlocks,
+		connect.WithSchema(analyticsServiceMethods.ByName("ListActiveIpBlocks")),
+		connect.WithHandlerOptions(opts...),
+	)
+	analyticsServiceRecordBlockedIpHitHandler := connect.NewUnaryHandler(
+		AnalyticsServiceRecordBlockedIpHitProcedure,
+		svc.RecordBlockedIpHit,
+		connect.WithSchema(analyticsServiceMethods.ByName("RecordBlockedIpHit")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/portal.v1.AnalyticsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AnalyticsServiceIngestAnalyticsProcedure:
@@ -145,6 +191,10 @@ func NewAnalyticsServiceHandler(svc AnalyticsServiceHandler, opts ...connect.Han
 			analyticsServiceRecordSsrHitHandler.ServeHTTP(w, r)
 		case AnalyticsServiceBindGuestSessionProcedure:
 			analyticsServiceBindGuestSessionHandler.ServeHTTP(w, r)
+		case AnalyticsServiceListActiveIpBlocksProcedure:
+			analyticsServiceListActiveIpBlocksHandler.ServeHTTP(w, r)
+		case AnalyticsServiceRecordBlockedIpHitProcedure:
+			analyticsServiceRecordBlockedIpHitHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -164,4 +214,12 @@ func (UnimplementedAnalyticsServiceHandler) RecordSsrHit(context.Context, *conne
 
 func (UnimplementedAnalyticsServiceHandler) BindGuestSession(context.Context, *connect.Request[v1.BindGuestSessionRequest]) (*connect.Response[v1.BindGuestSessionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("portal.v1.AnalyticsService.BindGuestSession is not implemented"))
+}
+
+func (UnimplementedAnalyticsServiceHandler) ListActiveIpBlocks(context.Context, *connect.Request[v1.ListActiveIpBlocksRequest]) (*connect.Response[v1.ListActiveIpBlocksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("portal.v1.AnalyticsService.ListActiveIpBlocks is not implemented"))
+}
+
+func (UnimplementedAnalyticsServiceHandler) RecordBlockedIpHit(context.Context, *connect.Request[v1.RecordBlockedIpHitRequest]) (*connect.Response[v1.RecordBlockedIpHitResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("portal.v1.AnalyticsService.RecordBlockedIpHit is not implemented"))
 }

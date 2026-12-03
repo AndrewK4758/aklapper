@@ -12,6 +12,10 @@ service AdminAnalyticsService {
   rpc GetAnalyticsSummary(GetAnalyticsSummaryRequest) returns (GetAnalyticsSummaryResponse);
   rpc GetAnalyticsBreakdowns(GetAnalyticsBreakdownsRequest) returns (GetAnalyticsBreakdownsResponse);
   rpc IngestAdminAnalytics(IngestAdminAnalyticsRequest) returns (IngestAdminAnalyticsResponse);
+  rpc GetAnalyticsSessionDetail(GetAnalyticsSessionDetailRequest) returns (GetAnalyticsSessionDetailResponse);
+  rpc SetAnalyticsSessionBotFlag(SetAnalyticsSessionBotFlagRequest) returns (SetAnalyticsSessionBotFlagResponse);
+  rpc UpsertIpBlockRule(UpsertIpBlockRuleRequest) returns (UpsertIpBlockRuleResponse);
+  rpc DeleteIpBlockRule(DeleteIpBlockRuleRequest) returns (DeleteIpBlockRuleResponse);
 }
 
 message AdminServiceHealth {
@@ -59,6 +63,37 @@ message AdminAnalyticsFilter {
   optional string campaign = 5;
   string bots = 6;
   string identified = 7;
+  optional string org = 8;
+  optional string exclude_org = 9;
+  optional string device = 10;
+  optional string os = 11;
+  optional string browser = 12;
+  string js_verified = 13;
+  optional string query = 14;
+  int32 page = 15;
+  int32 page_size = 16;
+  int32 breakdown_limit = 17;
+}
+
+message AnalyticsTrafficQuality {
+  int32 js_verified_sessions = 1;
+  int32 ssr_only_sessions = 2;
+  int32 blocked_ip_hits = 3;
+  int32 active_ip_blocks = 4;
+  int32 rate_limited_buckets = 5;
+  repeated AnalyticsBreakdownRow top_bot_orgs = 6;
+}
+
+message IpBlockRule {
+  int32 id = 1;
+  string cidr = 2;
+  string reason = 3;
+  string source = 4;
+  optional string created_by = 5;
+  optional string expires_at = 6;
+  int32 hit_count = 7;
+  optional string last_hit_at = 8;
+  string created_at = 9;
 }
 
 message AnalyticsDailyTrendPoint {
@@ -106,6 +141,7 @@ message GetAnalyticsSummaryResponse {
   repeated AnalyticsDailyTrendPoint daily_trend = 13;
   repeated CwvPercentileRow cwv = 14;
   AdminAiMetrics ai_metrics = 15;
+  AnalyticsTrafficQuality traffic_quality = 16;
 }
 
 message AnalyticsBreakdownRow {
@@ -162,6 +198,10 @@ message AnalyticsRecentVisitor {
   optional string contact_name = 23;
   optional string contact_email = 24;
   repeated AnalyticsTrailEvent trail = 25;
+  bool has_client_events = 26;
+  optional int32 asn = 27;
+  string ip_hash_prefix = 28;
+  int32 duration_seconds = 29;
 }
 
 message AnalyticsAskTurnItem {
@@ -198,6 +238,11 @@ message GetAnalyticsBreakdownsResponse {
   repeated AnalyticsFunnelStep conversion_funnel = 10;
   repeated AnalyticsRecentVisitor recent_visitors = 11;
   repeated AnalyticsAskTurnItem ask_turns_feed = 12;
+  int32 total_visitors_count = 13;
+  int32 total_ask_turns_count = 14;
+  int32 page = 15;
+  int32 page_size = 16;
+  repeated IpBlockRule ip_blocks = 17;
 }
 
 message IngestAdminAnalyticsRequest {
@@ -218,4 +263,41 @@ message IngestAdminAnalyticsResponse {
   int32 accepted = 1;
   string session_id = 2;
   string ip_hash = 3;
+}
+
+message GetAnalyticsSessionDetailRequest {
+  string session_id = 1;
+}
+
+message GetAnalyticsSessionDetailResponse {
+  AnalyticsRecentVisitor visitor = 1;
+  repeated AnalyticsTrailEvent full_trail = 2;
+}
+
+message SetAnalyticsSessionBotFlagRequest {
+  string session_id = 1;
+  bool is_bot = 2;
+  bool apply_to_asn_org = 3;
+}
+
+message SetAnalyticsSessionBotFlagResponse {
+  int32 updated_count = 1;
+}
+
+message UpsertIpBlockRuleRequest {
+  string cidr = 1;
+  string reason = 2;
+  optional int32 ttl_hours = 3;
+}
+
+message UpsertIpBlockRuleResponse {
+  IpBlockRule rule = 1;
+}
+
+message DeleteIpBlockRuleRequest {
+  int32 id = 1;
+}
+
+message DeleteIpBlockRuleResponse {
+  bool deleted = 1;
 }

@@ -20,6 +20,8 @@ import (
 const (
 	defaultAnalyticsRateLimitMax = 120
 	analyticsRateLimitWindow     = 60 * time.Second
+	defaultSsrHitRateLimitMax    = 60
+	ssrHitRateLimitWindow        = 60 * time.Second
 )
 
 type analyticsServiceServer struct {
@@ -56,6 +58,19 @@ func (s *analyticsServiceServer) IngestAnalytics(
 	clientIP, err := grpckit.ExtractSignedClientIP(req.Header(), s.deps.explicitSecret)
 	if err != nil {
 		return nil, err
+	}
+	if blocked, matchedCIDR, blockErr := s.deps.store.IsIPBlocked(ctx, clientIP); blockErr == nil && blocked {
+		_, _ = s.deps.store.RecordBlockedIPHit(ctx, matchedCIDR)
+		return nil, newPortalError(
+			connect.CodePermissionDenied,
+			contracts.ErrCodeForbidden,
+			http.StatusForbidden,
+			"Access denied.",
+			"Request blocked by security policy.",
+			corrID,
+			nil,
+			nil,
+		)
 	}
 
 	if valErr := analytics.ValidateBatchBounds(req.Msg); valErr != nil {
@@ -138,6 +153,7 @@ func (s *analyticsServiceServer) IngestAnalytics(
 		now,
 		corrID,
 	)
+	meta.HasClientEvents = true
 	ingestRes, err := s.deps.store.IngestPortalAnalyticsTx(
 		ctx,
 		meta,
@@ -164,6 +180,10 @@ func (s *analyticsServiceServer) RecordSsrHit(
 	if err != nil {
 		return nil, err
 	}
+	if blocked, matchedCIDR, blockErr := s.deps.store.IsIPBlocked(ctx, clientIP); blockErr == nil && blocked {
+		_, _ = s.deps.store.RecordBlockedIPHit(ctx, matchedCIDR)
+		return connect.NewResponse(&portalv1.RecordSsrHitResponse{}), nil
+	}
 	baseSalt, saltErr := resolveDailySaltForRequest(s.deps.explicitDailySalt)
 	if saltErr != nil {
 		return nil, newPortalError(
@@ -179,6 +199,20 @@ func (s *analyticsServiceServer) RecordSsrHit(
 	}
 
 	now := s.deps.now()
+	daySalt := analytics.BuildDailySalt(baseSalt, now)
+	ipHash := analytics.HashVisitorIP(clientIP, daySalt)
+	if rlDecision, rlErr := s.deps.store.ConsumePortalRateLimit(
+		ctx,
+		"ssr:ip:"+ipHash,
+		defaultSsrHitRateLimitMax,
+		ssrHitRateLimitWindow,
+	); rlErr == nil && !rlDecision.Allowed {
+		logPortalSeam("RULE_DIVERGENCE", "analytics.ssr_hit.rate_limit_branch", map[string]any{
+			"branch":        "ssr_hit_suppressed_rate_limited",
+			"correlationId": corrID,
+		})
+		return connect.NewResponse(&portalv1.RecordSsrHitResponse{}), nil
+	}
 	pathname := analytics.NormalizeLandingPath(req.Msg.GetPathname())
 	meta := buildPortalAnalyticsMeta(
 		clientIP,
@@ -254,5 +288,33 @@ func (s *analyticsServiceServer) BindGuestSession(
 	}
 	return connect.NewResponse(&portalv1.BindGuestSessionResponse{
 		SessionId: sessionID,
+	}), nil
+}
+
+func (s *analyticsServiceServer) ListActiveIpBlocks(
+	ctx context.Context,
+	_ *connect.Request[portalv1.ListActiveIpBlocksRequest],
+) (*connect.Response[portalv1.ListActiveIpBlocksResponse], error) {
+	corrID := resolveCorrID(ctx)
+	cidrs, err := s.deps.store.ListActiveIPBlockCIDRs(ctx)
+	if err != nil {
+		return nil, mapStoreErrorToConnect(err, corrID)
+	}
+	return connect.NewResponse(&portalv1.ListActiveIpBlocksResponse{
+		Cidrs: cidrs,
+	}), nil
+}
+
+func (s *analyticsServiceServer) RecordBlockedIpHit(
+	ctx context.Context,
+	req *connect.Request[portalv1.RecordBlockedIpHitRequest],
+) (*connect.Response[portalv1.RecordBlockedIpHitResponse], error) {
+	corrID := resolveCorrID(ctx)
+	recorded, err := s.deps.store.RecordBlockedIPHit(ctx, req.Msg.GetMatchedCidr())
+	if err != nil {
+		return nil, mapStoreErrorToConnect(err, corrID)
+	}
+	return connect.NewResponse(&portalv1.RecordBlockedIpHitResponse{
+		Recorded: recorded,
 	}), nil
 }

@@ -1,9 +1,19 @@
 import type { AdminAnalyticsLoaderData } from '@aklapper/core';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { createRoutesStub } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
 import { AdminAnalyticsPage } from './index';
+
+function renderAnalyticsPage(data: AdminAnalyticsLoaderData) {
+  const Stub = createRoutesStub([
+    {
+      path: '/analytics',
+      Component: () => <AdminAnalyticsPage data={data} />,
+    },
+  ]);
+  return render(<Stub initialEntries={['/analytics']} />);
+}
 
 const ANALYTICS_DATA: AdminAnalyticsLoaderData = {
   content: {
@@ -40,11 +50,7 @@ const ANALYTICS_DATA: AdminAnalyticsLoaderData = {
 
 describe('admin/pages/analytics', () => {
   it('renders telemetry counts, CWV percentiles, funnels, and window links', () => {
-    render(
-      <MemoryRouter>
-        <AdminAnalyticsPage data={ANALYTICS_DATA} />
-      </MemoryRouter>,
-    );
+    renderAnalyticsPage(ANALYTICS_DATA);
 
     expect(screen.getByText(ANALYTICS_DATA.content.description)).toBeTruthy();
     expect(screen.getByText('42 / 100')).toBeTruthy();
@@ -163,13 +169,30 @@ describe('admin/pages/analytics', () => {
           createdAt: '2026-11-27T02:05:00.000Z',
         },
       ],
+      trafficQuality: {
+        jsVerifiedSessions: 12,
+        ssrOnlySessions: 2,
+        blockedIpHits: 433,
+        activeIpBlocks: 1,
+        rateLimitedBuckets: 3,
+        topBotOrgs: [{ label: 'UNMANAGED LTD', count: 433 }],
+      },
+      ipBlocks: [
+        {
+          id: 1,
+          cidr: '80.94.95.0/24',
+          reason: 'Automated contact-form spam loop',
+          source: 'seed',
+          createdBy: 'system',
+          expiresAt: null,
+          hitCount: 433,
+          lastHitAt: '2026-12-03T13:40:00.000Z',
+          createdAt: '2026-12-03T13:00:00.000Z',
+        },
+      ],
     };
 
-    render(
-      <MemoryRouter>
-        <AdminAnalyticsPage data={enrichedData} />
-      </MemoryRouter>,
-    );
+    renderAnalyticsPage(enrichedData);
 
     // Filter controls & active filter chips
     expect(screen.getByRole('navigation', { name: 'Analytics bot filter' })).toBeTruthy();
@@ -202,5 +225,11 @@ describe('admin/pages/analytics', () => {
     const askFeed = screen.getByTestId('analytics-ask-feed');
     expect(askFeed.textContent).toContain('JD Match');
     expect(askFeed.textContent).toContain('Staff Distributed Systems Engineer');
+
+    // Traffic Quality & IP Blocklist panel
+    expect(screen.getByText('Traffic Quality & Security Guards')).toBeTruthy();
+    expect(screen.getByText('UNMANAGED LTD')).toBeTruthy();
+    const blocklist = screen.getByTestId('analytics-ip-blocklist');
+    expect(blocklist.textContent).toContain('80.94.95.0/24');
   });
 });

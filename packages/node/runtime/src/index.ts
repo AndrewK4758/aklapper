@@ -6,6 +6,7 @@ export * from './contact-form-token.ts';
 export * from './entry-server.ts';
 export * from './env.ts';
 export * from './http.ts';
+export * from './ip-blocklist.ts';
 export * from './runtime-health.ts';
 export * from './site-server.ts';
 export * from './stream.ts';

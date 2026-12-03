@@ -24,6 +24,19 @@ export type AdminAnalyticsBotsMode = z.infer<typeof AdminAnalyticsBotsModeSchema
 export const AdminAnalyticsIdentifiedFilterSchema = z.enum(['all', 'true']);
 export type AdminAnalyticsIdentifiedFilter = z.infer<typeof AdminAnalyticsIdentifiedFilterSchema>;
 
+export const AdminAnalyticsJsVerifiedFilterSchema = z.enum(['all', 'true', 'false']);
+export type AdminAnalyticsJsVerifiedFilter = z.infer<typeof AdminAnalyticsJsVerifiedFilterSchema>;
+
+export const AdminAnalyticsPageSizeSchema = z.union([z.literal(25), z.literal(50), z.literal(100)]);
+export type AdminAnalyticsPageSize = z.infer<typeof AdminAnalyticsPageSizeSchema>;
+
+export const AdminAnalyticsBreakdownLimitSchema = z.union([
+  z.literal(10),
+  z.literal(25),
+  z.literal(100),
+]);
+export type AdminAnalyticsBreakdownLimit = z.infer<typeof AdminAnalyticsBreakdownLimitSchema>;
+
 export const AdminAnalyticsFilterSchema = z.object({
   window: AdminAnalyticsWindowSchema.default('7d'),
   source: z.string().trim().min(1).max(160).optional(),
@@ -32,6 +45,16 @@ export const AdminAnalyticsFilterSchema = z.object({
   campaign: z.string().trim().min(1).max(160).optional(),
   bots: AdminAnalyticsBotsModeSchema.default('exclude'),
   identified: AdminAnalyticsIdentifiedFilterSchema.default('all'),
+  org: z.string().trim().min(1).max(160).optional(),
+  excludeOrg: z.string().trim().min(1).max(512).optional(),
+  device: z.string().trim().min(1).max(64).optional(),
+  os: z.string().trim().min(1).max(64).optional(),
+  browser: z.string().trim().min(1).max(64).optional(),
+  jsVerified: AdminAnalyticsJsVerifiedFilterSchema.optional(),
+  query: z.string().trim().min(1).max(160).optional(),
+  page: z.number().int().min(1).max(1000).optional(),
+  pageSize: AdminAnalyticsPageSizeSchema.optional(),
+  breakdownLimit: AdminAnalyticsBreakdownLimitSchema.optional(),
 });
 export type AdminAnalyticsFilter = z.infer<typeof AdminAnalyticsFilterSchema>;
 
@@ -95,6 +118,48 @@ export function parseAdminAnalyticsFilter(
     ? parsedIdentified.data
     : 'all';
 
+  const rawJsVerified = readRawParam(input, 'jsVerified');
+  const parsedJsVerified = AdminAnalyticsJsVerifiedFilterSchema.safeParse(rawJsVerified);
+  if (rawJsVerified !== null && rawJsVerified.trim() !== '' && !parsedJsVerified.success) {
+    clampedFields.push('jsVerified');
+  }
+  const jsVerifiedValue: AdminAnalyticsJsVerifiedFilter = parsedJsVerified.success
+    ? parsedJsVerified.data
+    : 'all';
+
+  const rawPage = readRawParam(input, 'page');
+  let pageValue = 1;
+  if (rawPage !== null && rawPage.trim() !== '') {
+    const parsedPage = Number.parseInt(rawPage, 10);
+    if (Number.isInteger(parsedPage) && parsedPage >= 1 && parsedPage <= 1000) {
+      pageValue = parsedPage;
+    } else {
+      clampedFields.push('page');
+    }
+  }
+
+  const rawPageSize = readRawParam(input, 'pageSize');
+  let pageSizeValue: AdminAnalyticsPageSize = 25;
+  if (rawPageSize !== null && rawPageSize.trim() !== '') {
+    const parsedSize = Number.parseInt(rawPageSize, 10);
+    if (parsedSize === 25 || parsedSize === 50 || parsedSize === 100) {
+      pageSizeValue = parsedSize;
+    } else {
+      clampedFields.push('pageSize');
+    }
+  }
+
+  const rawBreakdownLimit = readRawParam(input, 'breakdownLimit');
+  let breakdownLimitValue: AdminAnalyticsBreakdownLimit = 10;
+  if (rawBreakdownLimit !== null && rawBreakdownLimit.trim() !== '') {
+    const parsedLimit = Number.parseInt(rawBreakdownLimit, 10);
+    if (parsedLimit === 10 || parsedLimit === 25 || parsedLimit === 100) {
+      breakdownLimitValue = parsedLimit;
+    } else {
+      clampedFields.push('breakdownLimit');
+    }
+  }
+
   const source = clampOptionalString(readRawParam(input, 'source'), 160, 'source', clampedFields);
   const country = clampOptionalString(readRawParam(input, 'country'), 64, 'country', clampedFields);
   const path = clampOptionalString(readRawParam(input, 'path'), 256, 'path', clampedFields);
@@ -104,15 +169,36 @@ export function parseAdminAnalyticsFilter(
     'campaign',
     clampedFields,
   );
+  const org = clampOptionalString(readRawParam(input, 'org'), 160, 'org', clampedFields);
+  const excludeOrg = clampOptionalString(
+    readRawParam(input, 'excludeOrg'),
+    512,
+    'excludeOrg',
+    clampedFields,
+  );
+  const device = clampOptionalString(readRawParam(input, 'device'), 64, 'device', clampedFields);
+  const os = clampOptionalString(readRawParam(input, 'os'), 64, 'os', clampedFields);
+  const browser = clampOptionalString(readRawParam(input, 'browser'), 64, 'browser', clampedFields);
+  const query = clampOptionalString(readRawParam(input, 'query'), 160, 'query', clampedFields);
 
   const filter: AdminAnalyticsFilter = {
     window: windowValue,
     bots: botsValue,
     identified: identifiedValue,
+    ...(jsVerifiedValue !== 'all' ? { jsVerified: jsVerifiedValue } : {}),
+    ...(pageValue !== 1 ? { page: pageValue } : {}),
+    ...(pageSizeValue !== 25 ? { pageSize: pageSizeValue } : {}),
+    ...(breakdownLimitValue !== 10 ? { breakdownLimit: breakdownLimitValue } : {}),
     ...(source !== undefined ? { source } : {}),
     ...(country !== undefined ? { country } : {}),
     ...(path !== undefined ? { path } : {}),
     ...(campaign !== undefined ? { campaign } : {}),
+    ...(org !== undefined ? { org } : {}),
+    ...(excludeOrg !== undefined ? { excludeOrg } : {}),
+    ...(device !== undefined ? { device } : {}),
+    ...(os !== undefined ? { os } : {}),
+    ...(browser !== undefined ? { browser } : {}),
+    ...(query !== undefined ? { query } : {}),
   };
 
   return { filter, clampedFields };
@@ -148,6 +234,10 @@ export const AnalyticsRecentVisitorSchema = z.object({
   startedAt: z.iso.datetime(),
   lastSeenAt: z.iso.datetime(),
   isBot: z.boolean(),
+  hasClientEvents: z.boolean().optional(),
+  asn: z.number().int().nullable().optional(),
+  ipHashPrefix: z.string().optional(),
+  durationSeconds: z.number().int().nonnegative().optional(),
   country: z.string().nullable(),
   region: z.string().nullable(),
   city: z.string().nullable(),
@@ -171,6 +261,25 @@ export const AnalyticsRecentVisitorSchema = z.object({
   trail: z.array(AnalyticsTrailEventSchema).max(15),
 });
 export type AnalyticsRecentVisitor = z.infer<typeof AnalyticsRecentVisitorSchema>;
+
+export const IpBlockRuleSchema = z.object({
+  id: z.number().int().nonnegative(),
+  cidr: z.string().min(1),
+  reason: z.string(),
+  source: z.string(),
+  createdBy: z.string().nullable(),
+  expiresAt: z.iso.datetime().nullable(),
+  hitCount: z.number().int().nonnegative(),
+  lastHitAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type IpBlockRule = z.infer<typeof IpBlockRuleSchema>;
+
+export const AnalyticsSessionDetailSchema = z.object({
+  visitor: AnalyticsRecentVisitorSchema,
+  fullTrail: z.array(AnalyticsTrailEventSchema).max(200),
+});
+export type AnalyticsSessionDetail = z.infer<typeof AnalyticsSessionDetailSchema>;
 
 export const AnalyticsAskTurnItemSchema = z.object({
   attemptId: z.string().min(1),
