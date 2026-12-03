@@ -449,6 +449,7 @@ jobs:
       - name: Run Playwright E2E suite
         shell: bash
         env:
+          HOME: /root
           NODE_OPTIONS: --conditions=@aklapper/source
         run: |
           set -euo pipefail
