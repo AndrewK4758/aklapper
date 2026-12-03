@@ -7,6 +7,7 @@ import {
   buildCiPlan,
   DOCKER_SERVICES,
   formatGithubOutputs,
+  isProtoCheckTriggerPath,
   parseCiPlanCliArgs,
 } from '../src/index.ts';
 
@@ -267,6 +268,58 @@ describe('@aklapper/tooling CI/CD affected planner', () => {
     expect(docsOnlyWithMigrate.hasDbMigrateImage).toBe(false);
   });
 
+  it('gates proto-check strictly on proto/buf/generated stub changes and fails closed when changedFiles is unknown', () => {
+    expect(isProtoCheckTriggerPath('proto/portal/v1/portal.proto')).toBe(true);
+    expect(isProtoCheckTriggerPath('buf.yaml')).toBe(true);
+    expect(isProtoCheckTriggerPath('buf.gen.yaml')).toBe(true);
+    expect(isProtoCheckTriggerPath('packages/go/kit/gen/portal/v1/portal.pb.go')).toBe(true);
+    expect(isProtoCheckTriggerPath('packages/node/runtime/src/grpc/gen/portal_pb.ts')).toBe(true);
+    expect(isProtoCheckTriggerPath('apps/portal/portal/src/server.ts')).toBe(false);
+
+    const noProtoChange = buildCiPlan({
+      runAll: false,
+      base: 'aaa111',
+      head: 'bbb222',
+      affectedAll: ['portal'],
+      lintProjects: ['portal'],
+      typecheckProjects: ['portal'],
+      buildProjects: ['portal'],
+      testProjects: ['portal'],
+      e2eProjects: [],
+      changedFiles: ['apps/portal/portal/src/server.ts'],
+    });
+    expect(noProtoChange.hasProtoCheck).toBe(false);
+    expect(formatGithubOutputs(noProtoChange)['has_proto_check']).toBe('false');
+
+    const withProtoChange = buildCiPlan({
+      runAll: false,
+      base: 'aaa111',
+      head: 'bbb222',
+      affectedAll: ['go-kit'],
+      lintProjects: ['go-kit'],
+      typecheckProjects: [],
+      buildProjects: ['go-kit'],
+      testProjects: ['go-kit'],
+      e2eProjects: [],
+      changedFiles: ['proto/admin/v1/analytics.proto'],
+    });
+    expect(withProtoChange.hasProtoCheck).toBe(true);
+    expect(formatGithubOutputs(withProtoChange)['has_proto_check']).toBe('true');
+
+    const unknownChangedFiles = buildCiPlan({
+      runAll: false,
+      base: 'aaa111',
+      head: 'bbb222',
+      affectedAll: [],
+      lintProjects: [],
+      typecheckProjects: [],
+      buildProjects: [],
+      testProjects: [],
+      e2eProjects: [],
+    });
+    expect(unknownChangedFiles.hasProtoCheck).toBe(true);
+  });
+
   it('configures cd-gcp.yml and ci.yml for 6-service 2-wave deploy, standalone db-migrate job, zero-VPC/DB portal & admin SSR isolation, Direct VPC Egress PG19 caps <= 27, and PRIVACY_CHECK_BIN', () => {
     const workflow = readFileSync(
       resolve(import.meta.dirname, '../../../.github/workflows/cd-gcp.yml'),
@@ -315,8 +368,14 @@ describe('@aklapper/tooling CI/CD affected planner', () => {
     expect(workflow).toContain('has_db_migrate_image');
     expect(workflow).toContain('/db-migrate:${IMAGE_TAG}');
     expect(workflow).toContain('--args="dist/migrate.js"');
-    expect(workflow).toContain('--args="dist/seed.js,--mode=${SEED_MODE}"');
-    expect(workflow).toContain('--args="dist/seed-admin.js"');
+    expect(workflow).toContain('--args="dist/migrate-job.js"');
+    expect(workflow).toContain('RUN_SEED_CONTENT=${SEED_CONTENT}');
+    expect(workflow).toContain('RUN_SEED_ADMIN=${SEED_ADMIN}');
+    expect(workflow).toContain(
+      'Verify pre-merge aklapper CI pass for exact commit tree (fail-closed)',
+    );
+    expect(workflow).toContain('provenance: false');
+    expect(workflow).toContain('sbom: false');
     expect(workflow).toContain('--network=default');
     expect(workflow).toContain('--subnet=default');
     expect(workflow).toContain('--vpc-egress=private-ranges-only');
@@ -333,13 +392,15 @@ describe('@aklapper/tooling CI/CD affected planner', () => {
     expect(workflow).toContain('cd.portal_isolation.verified');
     expect(workflow).toContain('cd.admin_isolation.verified');
     expect(workflow).toContain('PG_MAX_CONNS=2');
-    expect(workflow).toContain('PG_MAX_CONNS=3');
+    expect(workflow).toContain('PG_MAX_CONNS: "2"');
+    expect(workflow).toContain('PG_MAX_CONNS: "3"');
     expect(workflow).not.toContain('PG_MAX_CONNS=4');
+    expect(workflow).not.toContain('PG_MAX_CONNS: "4"');
     expect(workflow).toContain('--no-allow-unauthenticated');
     expect(workflow).toContain('--iap');
     expect(workflow).toContain('--use-http2');
     expect(workflow).toContain('--timeout=300');
-    expect(workflow).toContain('APP_ENV=production');
+    expect(workflow).toContain('APP_ENV: "production"');
     expect(workflow).toContain('portal_api_service_url:');
     expect(workflow).toContain('admin_api_service_url:');
     expect(workflow).toContain('ai_ask_service_url:');
@@ -424,11 +485,20 @@ describe('@aklapper/tooling CI/CD affected planner', () => {
     expect(worstCasePgConns).toBe(20);
     expect(worstCasePgConns).toBeLessThanOrEqual(27);
 
-    // Verify CI sets up Go for both Playwright suites, exports PRIVACY_CHECK_BIN and ADMIN_DATABASE_URL, and runs portal-api RSS check.
+    // Verify CI uses pre-baked Playwright container, prebuilds Go binaries once, uses read-only PR Docker cache, exports PRIVACY_CHECK_BIN and ADMIN_DATABASE_URL, and runs portal-api RSS check.
     expect(ciWorkflow).toContain("setup-go: 'true'");
+    expect(ciWorkflow).toContain('mcr.microsoft.com/playwright:v1.65.1-resolute');
+    expect(ciWorkflow).toContain('HOME: /root');
+    expect(ciWorkflow).toContain("PLAYWRIGHT_USE_BUNDLED_CHROMIUM: '1'");
     expect(ciWorkflow).toContain('PRIVACY_CHECK_BIN=/tmp/privacy-check');
+    expect(ciWorkflow).toContain('path: ci-bin');
+    expect(ciWorkflow).not.toContain('path: .ci-bin');
+    expect(ciWorkflow).toContain('PORTAL_API_BIN=');
+    expect(ciWorkflow).toContain('ADMIN_API_BIN=');
     expect(ciWorkflow).toContain('ADMIN_DATABASE_URL:');
     expect(ciWorkflow).toContain("load: ${{ matrix.service == 'portal-api' }}");
+    expect(ciWorkflow).toContain('provenance: false');
+    expect(ciWorkflow).not.toContain('cache-to: type=gha');
     expect(ciWorkflow).toContain('infra/docker/verify-portal-api-rss.sh');
     expect(rssScript).toContain('--memory=512m');
     expect(rssScript).toContain('--memory-swap=512m');

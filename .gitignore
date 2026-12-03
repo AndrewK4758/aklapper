@@ -9,6 +9,7 @@ out/
 **/out/
 out-tsc/
 **/out-tsc/
+ci-bin/
 .react-router/
 **/.react-router/
 **/*.tsbuildinfo

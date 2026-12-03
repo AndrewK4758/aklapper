@@ -41,66 +41,12 @@ env:
   NODE_VERSION: 26.13.1
   GO_VERSION: '1.27'
   BUF_VERSION: '1.72.0'
+  PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.65.1-resolute
   NX_DAEMON: 'false'
   NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
   NX_NO_CLOUD: ${{ secrets.NX_CLOUD_ACCESS_TOKEN == '' }}
 
 jobs:
-  format:
-    name: Format check (oxfmt)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup workspace
-        uses: ./.github/actions/setup-workspace
-        with:
-          pnpm-version: ${{ env.PNPM_VERSION }}
-          node-version: ${{ env.NODE_VERSION }}
-
-      - name: Check formatting
-        run: pnpm format:check
-
-  proto-check:
-    name: Protobuf lint & codegen drift (buf)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup workspace
-        uses: ./.github/actions/setup-workspace
-        with:
-          pnpm-version: ${{ env.PNPM_VERSION }}
-          node-version: ${{ env.NODE_VERSION }}
-          go-version: ${{ env.GO_VERSION }}
-          setup-go: 'true'
-
-      - name: Install buf CLI
-        uses: bufbuild/buf-action@v1
-        with:
-          version: ${{ env.BUF_VERSION }}
-          setup_only: true
-
-      - name: Verify protobuf lint and generated stubs have zero drift
-        shell: bash
-        run: |
-          buf lint
-          buf generate
-          pnpm exec oxfmt packages/node/runtime/src/grpc/gen
-          pnpm format:check
-          git diff --exit-code
-          if [ -n "$(git status --porcelain packages/go/kit/gen packages/node/runtime/src/grpc/gen)" ]; then
-            echo "::error::Generated protobuf stubs are untracked or out of date; run 'buf generate && pnpm format'."
-            git status --short packages/go/kit/gen packages/node/runtime/src/grpc/gen
-            exit 1
-          fi
-
   plan:
     name: Plan Nx affected graph
     runs-on: ubuntu-latest
@@ -109,6 +55,7 @@ jobs:
       run_all: ${{ steps.plan.outputs.run_all }}
       base: ${{ steps.plan.outputs.base }}
       head: ${{ steps.plan.outputs.head }}
+      has_proto_check: ${{ steps.plan.outputs.has_proto_check }}
       has_lint: ${{ steps.plan.outputs.has_lint }}
       has_typecheck: ${{ steps.plan.outputs.has_typecheck }}
       has_build: ${{ steps.plan.outputs.has_build }}
@@ -157,18 +104,16 @@ jobs:
             node --conditions=@aklapper/source packages/tooling/src/ci-plan.ts
           fi
 
-  lint:
-    name: Lint (Nx affected)
+  proto-check:
+    name: Protobuf lint & codegen drift (buf)
     needs: plan
-    if: needs.plan.outputs.has_lint == 'true'
+    if: needs.plan.outputs.has_proto_check == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - name: Setup workspace
         uses: ./.github/actions/setup-workspace
@@ -176,49 +121,30 @@ jobs:
           pnpm-version: ${{ env.PNPM_VERSION }}
           node-version: ${{ env.NODE_VERSION }}
           go-version: ${{ env.GO_VERSION }}
-          setup-go: ${{ needs.plan.outputs.needs_go }}
+          setup-go: 'true'
 
-      - name: Run lint
+      - name: Install buf CLI
+        uses: bufbuild/buf-action@v1
+        with:
+          version: ${{ env.BUF_VERSION }}
+          setup_only: true
+
+      - name: Verify protobuf lint and generated stubs have zero drift
         shell: bash
         run: |
-          if [ "${{ needs.plan.outputs.run_all }}" = "true" ]; then
-            pnpm exec nx run-many -t lint
-          else
-            pnpm exec nx affected -t lint --base="${{ needs.plan.outputs.base }}" --head="${{ needs.plan.outputs.head }}"
+          buf lint
+          buf generate
+          pnpm exec oxfmt packages/node/runtime/src/grpc/gen
+          git diff --exit-code
+          if [ -n "$(git status --porcelain packages/go/kit/gen packages/node/runtime/src/grpc/gen)" ]; then
+            echo "::error::Generated protobuf stubs are untracked or out of date; run 'buf generate && pnpm format'."
+            git status --short packages/go/kit/gen packages/node/runtime/src/grpc/gen
+            exit 1
           fi
 
-  typecheck:
-    name: Typecheck (Nx affected)
+  verify-build:
+    name: Format, lint, typecheck & build (Nx affected)
     needs: plan
-    if: needs.plan.outputs.has_typecheck == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Setup workspace
-        uses: ./.github/actions/setup-workspace
-        with:
-          pnpm-version: ${{ env.PNPM_VERSION }}
-          node-version: ${{ env.NODE_VERSION }}
-
-      - name: Run typecheck
-        shell: bash
-        run: |
-          if [ "${{ needs.plan.outputs.run_all }}" = "true" ]; then
-            pnpm exec nx run-many -t typecheck
-          else
-            pnpm exec nx affected -t typecheck --base="${{ needs.plan.outputs.base }}" --head="${{ needs.plan.outputs.head }}"
-          fi
-
-  build:
-    name: Build (Nx affected)
-    needs: plan
-    if: needs.plan.outputs.has_build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -234,20 +160,90 @@ jobs:
           pnpm-version: ${{ env.PNPM_VERSION }}
           node-version: ${{ env.NODE_VERSION }}
           go-version: ${{ env.GO_VERSION }}
-          setup-go: ${{ needs.plan.outputs.needs_go }}
+          setup-go: ${{ needs.plan.outputs.needs_go == 'true' || needs.plan.outputs.has_playwright == 'true' || needs.plan.outputs.has_api_e2e == 'true' }}
 
-      - name: Run build
+      - name: Check formatting (oxfmt)
+        run: pnpm format:check
+
+      - name: Run affected lint, typecheck, and build in a single Nx DAG
         shell: bash
+        env:
+          RUN_ALL: ${{ needs.plan.outputs.run_all }}
+          NX_BASE_SHA: ${{ needs.plan.outputs.base }}
+          NX_HEAD_SHA: ${{ needs.plan.outputs.head }}
+          HAS_LINT: ${{ needs.plan.outputs.has_lint }}
+          HAS_TYPECHECK: ${{ needs.plan.outputs.has_typecheck }}
+          HAS_BUILD: ${{ needs.plan.outputs.has_build }}
         run: |
-          if [ "${{ needs.plan.outputs.run_all }}" = "true" ]; then
-            pnpm exec nx run-many -t build
+          set -euo pipefail
+          TARGETS=()
+          [ "$HAS_LINT" = "true" ] && TARGETS+=(lint)
+          [ "$HAS_TYPECHECK" = "true" ] && TARGETS+=(typecheck)
+          [ "$HAS_BUILD" = "true" ] && TARGETS+=(build)
+          if [ "${#TARGETS[@]}" -eq 0 ]; then
+            echo "No affected lint, typecheck, or build targets."
+            exit 0
+          fi
+          if [ "$RUN_ALL" = "true" ]; then
+            pnpm exec nx run-many -t "${TARGETS[@]}"
           else
-            pnpm exec nx affected -t build --base="${{ needs.plan.outputs.base }}" --head="${{ needs.plan.outputs.head }}"
+            pnpm exec nx affected -t "${TARGETS[@]}" --base="$NX_BASE_SHA" --head="$NX_HEAD_SHA"
           fi
 
       - name: Ensure SSR bundles exist for affected Playwright E2E suites
         if: needs.plan.outputs.playwright_build_projects != ''
         run: pnpm exec nx run-many -t build -p "${{ needs.plan.outputs.playwright_build_projects }}"
+
+      - name: Prebuild Go binaries once for test, API E2E, and Playwright jobs
+        if: >-
+          needs.plan.outputs.has_playwright == 'true' ||
+          needs.plan.outputs.needs_go == 'true' ||
+          needs.plan.outputs.needs_test_db == 'true' ||
+          needs.plan.outputs.has_api_e2e == 'true'
+        shell: bash
+        env:
+          PLAYWRIGHT_APPS_JSON: ${{ needs.plan.outputs.playwright_apps_json }}
+        run: |
+          set -euo pipefail
+          BIN_DIR="${GITHUB_WORKSPACE}/ci-bin"
+          mkdir -p "$BIN_DIR"
+
+          pids=()
+          (cd packages/go/kit && GOWORK=off go build -o "${BIN_DIR}/privacy-check" ./cmd/privacy-check) &
+          pids+=($!)
+
+          if echo "$PLAYWRIGHT_APPS_JSON" | grep -q '"portal-e2e"'; then
+            (cd apis/go/portal-api/portal-api && go build -o "${BIN_DIR}/portal-api" .) &
+            pids+=($!)
+            (cd apis/go/ai-ask/ai-ask && go build -o "${BIN_DIR}/ai-ask" .) &
+            pids+=($!)
+            (cd apis/go/cadence-demo/cadence-demo && go build -o "${BIN_DIR}/cadence-demo" .) &
+            pids+=($!)
+          fi
+
+          if echo "$PLAYWRIGHT_APPS_JSON" | grep -q '"admin-e2e"'; then
+            (cd apis/go/admin-api/admin-api && go build -o "${BIN_DIR}/admin-api" .) &
+            pids+=($!)
+          fi
+
+          for pid in "${pids[@]}"; do
+            wait "$pid"
+          done
+          chmod +x "${BIN_DIR}"/*
+          ls -lh "$BIN_DIR"
+
+      - name: Upload prebuilt Go binaries for downstream test & E2E jobs
+        if: >-
+          needs.plan.outputs.has_playwright == 'true' ||
+          needs.plan.outputs.needs_go == 'true' ||
+          needs.plan.outputs.needs_test_db == 'true' ||
+          needs.plan.outputs.has_api_e2e == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: go-e2e-bins-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 1
+          if-no-files-found: error
+          path: ci-bin
 
       - name: Upload built SSR artifacts for Playwright E2E
         if: needs.plan.outputs.has_playwright == 'true'
@@ -267,7 +263,9 @@ jobs:
 
   test:
     name: Unit & integration tests (Nx affected)
-    needs: plan
+    needs:
+      - plan
+      - verify-build
     if: needs.plan.outputs.has_test == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -286,11 +284,24 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
           setup-go: ${{ needs.plan.outputs.needs_go }}
 
-      - name: Build Go privacy-check CLI for DB and tooling suites
-        if: needs.plan.outputs.needs_go == 'true'
+      - name: Download prebuilt Go privacy-check CLI
+        if: needs.plan.outputs.needs_go == 'true' || needs.plan.outputs.needs_test_db == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: go-e2e-bins-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ci-bin
+
+      - name: Export PRIVACY_CHECK_BIN for DB and tooling suites
+        if: needs.plan.outputs.needs_go == 'true' || needs.plan.outputs.needs_test_db == 'true'
         shell: bash
         run: |
-          (cd packages/go/kit && GOWORK=off go build -o /tmp/privacy-check ./cmd/privacy-check)
+          set -euo pipefail
+          if [ -f "${GITHUB_WORKSPACE}/ci-bin/privacy-check" ]; then
+            chmod +x "${GITHUB_WORKSPACE}/ci-bin/privacy-check"
+            cp "${GITHUB_WORKSPACE}/ci-bin/privacy-check" /tmp/privacy-check
+          else
+            (cd packages/go/kit && GOWORK=off go build -o /tmp/privacy-check ./cmd/privacy-check)
+          fi
           echo "PRIVACY_CHECK_BIN=/tmp/privacy-check" >> "$GITHUB_ENV"
 
       - name: Run tests
@@ -310,7 +321,9 @@ jobs:
 
   api-e2e:
     name: API E2E tests (Nx affected)
-    needs: plan
+    needs:
+      - plan
+      - verify-build
     if: needs.plan.outputs.has_api_e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -329,6 +342,24 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
           setup-go: ${{ needs.plan.outputs.needs_go }}
 
+      - name: Download prebuilt Go privacy-check CLI
+        if: needs.plan.outputs.needs_api_e2e_db == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: go-e2e-bins-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ci-bin
+
+      - name: Export PRIVACY_CHECK_BIN for API E2E seeding
+        if: needs.plan.outputs.needs_api_e2e_db == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f "${GITHUB_WORKSPACE}/ci-bin/privacy-check" ]; then
+            chmod +x "${GITHUB_WORKSPACE}/ci-bin/privacy-check"
+            cp "${GITHUB_WORKSPACE}/ci-bin/privacy-check" /tmp/privacy-check
+            echo "PRIVACY_CHECK_BIN=/tmp/privacy-check" >> "$GITHUB_ENV"
+          fi
+
       - name: Run affected API E2E suites
         shell: bash
         run: |
@@ -343,10 +374,13 @@ jobs:
     name: Playwright E2E (${{ matrix.app }} / ${{ matrix.engine }})
     needs:
       - plan
-      - build
+      - verify-build
     if: needs.plan.outputs.has_playwright == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-resolute
+      options: --ipc=host
     services:
       postgres:
         image: postgres:19-alpine
@@ -354,18 +388,17 @@ jobs:
           POSTGRES_DB: aklapper
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-        ports:
-          - 5439:5432
         options: >-
           --health-cmd="pg_isready -U postgres -d aklapper"
           --health-interval=5s
           --health-timeout=3s
           --health-retries=10
     env:
-      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5439/aklapper?sslmode=disable
-      PORTAL_DATABASE_URL: postgres://portal_app:portal_app_local_dev_password@127.0.0.1:5439/aklapper?sslmode=disable
-      ADMIN_DATABASE_URL: postgres://admin_app:admin_app_local_dev_password@127.0.0.1:5439/aklapper?sslmode=disable
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/aklapper?sslmode=disable
+      PORTAL_DATABASE_URL: postgres://portal_app:portal_app_local_dev_password@postgres:5432/aklapper?sslmode=disable
+      ADMIN_DATABASE_URL: postgres://admin_app:admin_app_local_dev_password@postgres:5432/aklapper?sslmode=disable
       ANALYTICS_DAILY_SALT: dev-only-rotate-daily
+      PLAYWRIGHT_USE_BUNDLED_CHROMIUM: '1'
     strategy:
       fail-fast: false
       matrix:
@@ -384,52 +417,52 @@ jobs:
         with:
           pnpm-version: ${{ env.PNPM_VERSION }}
           node-version: ${{ env.NODE_VERSION }}
-          go-version: ${{ env.GO_VERSION }}
-          setup-go: 'true'
 
       - name: Download built SSR artifacts
         uses: actions/download-artifact@v8
         with:
           name: ssr-dist-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - name: Build Go privacy-check CLI for PostgreSQL seeding
+      - name: Download prebuilt Go service binaries
+        uses: actions/download-artifact@v8
+        with:
+          name: go-e2e-bins-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ci-bin
+
+      - name: Export prebuilt Go binary paths
         shell: bash
         run: |
-          (cd packages/go/kit && GOWORK=off go build -o /tmp/privacy-check ./cmd/privacy-check)
-          echo "PRIVACY_CHECK_BIN=/tmp/privacy-check" >> "$GITHUB_ENV"
+          set -euo pipefail
+          chmod +x "${GITHUB_WORKSPACE}/ci-bin"/*
+          cp "${GITHUB_WORKSPACE}/ci-bin/privacy-check" /tmp/privacy-check
+          {
+            echo "PRIVACY_CHECK_BIN=/tmp/privacy-check"
+            [ -x "${GITHUB_WORKSPACE}/ci-bin/portal-api" ] && echo "PORTAL_API_BIN=${GITHUB_WORKSPACE}/ci-bin/portal-api"
+            [ -x "${GITHUB_WORKSPACE}/ci-bin/admin-api" ] && echo "ADMIN_API_BIN=${GITHUB_WORKSPACE}/ci-bin/admin-api"
+            [ -x "${GITHUB_WORKSPACE}/ci-bin/ai-ask" ] && echo "AI_ASK_BIN=${GITHUB_WORKSPACE}/ci-bin/ai-ask"
+            [ -x "${GITHUB_WORKSPACE}/ci-bin/cadence-demo" ] && echo "CADENCE_DEMO_BIN=${GITHUB_WORKSPACE}/ci-bin/cadence-demo"
+          } >> "$GITHUB_ENV"
 
       - name: Migrate and seed PostgreSQL 19
-        run: pnpm db:setup
-
-      - name: Cache Playwright browser (${{ matrix.engine }})
-        id: playwright-cache
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-v2-${{ runner.os }}-${{ matrix.engine }}-${{ hashFiles('pnpm-lock.yaml') }}
-
-      - name: Install Playwright browser & system dependencies
-        run: |
-          if [ "${{ matrix.engine }}" = "chromium" ]; then
-            if ! command -v google-chrome >/dev/null 2>&1 && ! command -v google-chrome-stable >/dev/null 2>&1; then
-              pnpm exec playwright install --with-deps chrome ffmpeg
-            else
-              pnpm exec playwright install-deps chrome
-              pnpm exec playwright install ffmpeg
-            fi
-          elif [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
-            pnpm exec playwright install-deps "${{ matrix.engine }}"
-          else
-            pnpm exec playwright install --with-deps "${{ matrix.engine }}"
-          fi
+        run: pnpm --dir packages/node/db run db:setup
 
       - name: Run Playwright E2E suite
         shell: bash
+        env:
+          HOME: /root
+          NODE_OPTIONS: --conditions=@aklapper/source
         run: |
+          set -euo pipefail
+          case "${{ matrix.app }}" in
+            portal-e2e) APP_DIR="apps/portal/portal-e2e" ;;
+            admin-e2e) APP_DIR="apps/admin/admin-e2e" ;;
+            *) echo "::error::Unknown Playwright app: ${{ matrix.app }}"; exit 1 ;;
+          esac
+
           if [ "${{ matrix.engine }}" = "chromium" ]; then
-            pnpm exec nx run "${{ matrix.app }}:e2e" -- --project=chromium --project=mobile-chrome
+            pnpm --dir "$APP_DIR" exec playwright test --project=chromium --project=mobile-chrome
           else
-            pnpm exec nx run "${{ matrix.app }}:e2e" -- --project="${{ matrix.engine }}"
+            pnpm --dir "$APP_DIR" exec playwright test --project="${{ matrix.engine }}"
           fi
 
       - name: Upload Playwright report & failure artifacts
@@ -449,7 +482,7 @@ jobs:
     name: Docker build check (${{ matrix.service }})
     needs:
       - plan
-      - build
+      - verify-build
     if: github.event_name == 'pull_request' && needs.plan.outputs.has_docker == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -472,9 +505,10 @@ jobs:
           file: ${{ matrix.dockerfile }}
           push: false
           load: ${{ matrix.service == 'portal-api' }}
+          provenance: false
+          sbom: false
           tags: aklapper-ci/${{ matrix.service }}:check
           cache-from: type=gha,scope=${{ matrix.service }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
       - name: Verify portal-api 512Mi GeoLite2 RSS ceiling
         if: matrix.service == 'portal-api'
@@ -484,12 +518,9 @@ jobs:
   ci-status:
     name: CI status gate
     needs:
-      - format
-      - proto-check
       - plan
-      - lint
-      - typecheck
-      - build
+      - proto-check
+      - verify-build
       - test
       - api-e2e
       - playwright-e2e

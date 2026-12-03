@@ -6,12 +6,12 @@ name: GCP Production Deploy
 # Triggers on:
 #   - `push` to `main` (merges to `main` only; triple-locked via WIF ref
 #     condition, GitHub `production` environment branch policy, and `main`
-#     branch protection).
+#     branch ruleset).
 #   - `workflow_dispatch` for manual operator deploys and DB/seed operations.
 #
 # Services (Cloud Run, Direct VPC Egress -> PG19 10.128.0.10:5432 on DB services only):
-#   - Wave 1 (private OIDC + X-Internal-Auth): portal-api (portal_app), admin-api (admin_app), ai-ask, cadence-demo
-#   - Wave 2 (stateless SSR BFFs, zero VPC / zero DB): portal (public), admin (Direct IAP --iap + Layer-2 Auth)
+#   - Wave 1 (parallel private OIDC + X-Internal-Auth): portal-api (portal_app), admin-api (admin_app), ai-ask, cadence-demo
+#   - Wave 2 (parallel stateless SSR BFFs, zero VPC / zero DB): portal (public), admin (Direct IAP --iap + Layer-2 Auth)
 #   - Job: aklapper-db-migrate (db-migrate image with embedded privacy-check, PG_MAX_CONNS=2)
 #
 # PG19 Connection Budget (live max_connections=30, 27 non-superuser slots):
@@ -76,6 +76,7 @@ concurrency:
 permissions:
   actions: read
   contents: read
+  pull-requests: read
   id-token: write
 
 env:
@@ -94,7 +95,7 @@ jobs:
     outputs:
       deploy_all_services: ${{ steps.resolve.outputs.deploy_all_services }}
       base_ref: ${{ steps.resolve.outputs.base_ref }}
-      skip_ci_gate: ${{ steps.resolve.outputs.skip_ci_gate }}
+      skip_ci_gate: ${{ steps.ci-verify.outputs.skip_ci_gate }}
       deploy_cloud_run: ${{ steps.resolve.outputs.deploy_cloud_run }}
       migrate_db: ${{ steps.resolve.outputs.migrate_db }}
       seed_admin: ${{ steps.resolve.outputs.seed_admin }}
@@ -106,6 +107,9 @@ jobs:
       has_db_migration: ${{ steps.plan.outputs.has_db_migration }}
       has_db_migrate_image: ${{ steps.plan.outputs.has_db_migrate_image }}
       has_cloud_run: ${{ steps.plan.outputs.has_cloud_run }}
+      has_wave1: ${{ steps.wave-flags.outputs.has_wave1 }}
+      has_portal: ${{ steps.wave-flags.outputs.has_portal }}
+      has_admin: ${{ steps.wave-flags.outputs.has_admin }}
       docker_matrix_json: ${{ steps.plan.outputs.docker_matrix_json }}
       cloud_run_services_json: ${{ steps.plan.outputs.cloud_run_services_json }}
 
@@ -187,6 +191,74 @@ jobs:
           echo "run_smoke_e2e=${RUN_SMOKE_E2E}" >> "$GITHUB_OUTPUT"
           echo "smoke_engines_json=${SMOKE_ENGINES}" >> "$GITHUB_OUTPUT"
 
+      - name: Verify pre-merge aklapper CI pass for exact commit tree (fail-closed)
+        id: ci-verify
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          RESOLVED_SKIP_CI_GATE: ${{ steps.resolve.outputs.skip_ci_gate }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$RESOLVED_SKIP_CI_GATE" = "true" ]; then
+            echo "skip_ci_gate=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$EVENT_NAME" != "push" ]; then
+            echo "skip_ci_gate=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          HEAD_TREE="$(git rev-parse "${HEAD_SHA}^{tree}")"
+          VERIFIED_PR=""
+          VERIFIED_RUN_ID=""
+
+          if PULLS_JSON="$(gh api "repos/${REPO}/commits/${HEAD_SHA}/pulls" 2>/dev/null)"; then
+            CANDIDATE_PRS="$(PULLS_JSON="$PULLS_JSON" node -e '
+              const pulls = JSON.parse(process.env.PULLS_JSON || "[]");
+              for (const pr of pulls) {
+                if (pr?.merged_at && pr?.base?.ref === "main" && pr?.head?.sha) {
+                  console.log(`${pr.number} ${pr.head.sha}`);
+                }
+              }
+            ')"
+            while read -r pr_num pr_head_sha; do
+              [ -z "$pr_head_sha" ] && continue
+              if ! git cat-file -e "${pr_head_sha}^{commit}" 2>/dev/null; then
+                git fetch --no-tags --depth=1 origin "$pr_head_sha" >/dev/null 2>&1 || continue
+              fi
+              PR_TREE="$(git rev-parse "${pr_head_sha}^{tree}" 2>/dev/null || true)"
+              if [ "$PR_TREE" != "$HEAD_TREE" ]; then
+                echo "PR #${pr_num} head tree (${PR_TREE}) differs from main tree (${HEAD_TREE}); falling back to ci-gate."
+                continue
+              fi
+              RUNS_JSON="$(gh api "repos/${REPO}/actions/workflows/ci.yml/runs?head_sha=${pr_head_sha}&event=pull_request&status=completed&per_page=10" 2>/dev/null || echo '{}')"
+              SUCCESS_RUN="$(RUNS_JSON="$RUNS_JSON" node -e '
+                const data = JSON.parse(process.env.RUNS_JSON || "{}");
+                const run = (data.workflow_runs || []).find(r => r.conclusion === "success");
+                if (run?.id) console.log(run.id);
+              ')"
+              if [ -n "$SUCCESS_RUN" ]; then
+                VERIFIED_PR="$pr_num"
+                VERIFIED_RUN_ID="$SUCCESS_RUN"
+                break
+              fi
+            done <<< "$CANDIDATE_PRS"
+          fi
+
+          if [ -n "$VERIFIED_RUN_ID" ]; then
+            echo "skip_ci_gate=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Pre-Deploy CI Gate Verification"
+              echo "- Skipped duplicate \`ci-gate\`: verified successful \`aklapper CI\` run \`${VERIFIED_RUN_ID}\` on merged PR #${VERIFIED_PR} with byte-identical git tree \`${HEAD_TREE}\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "skip_ci_gate=false" >> "$GITHUB_OUTPUT"
+            echo "No verified exact-tree PR CI pass found for ${HEAD_SHA}; running full ci-gate."
+          fi
+
       - name: Compute affected deploy services
         id: plan
         shell: bash
@@ -200,6 +272,25 @@ jobs:
           else
             node --conditions=@aklapper/source packages/tooling/src/ci-plan.ts --base="$BASE_REF" --head=HEAD "--migrate-db=${MIGRATE_DB}"
           fi
+
+      - name: Resolve wave deployment flags
+        id: wave-flags
+        shell: bash
+        env:
+          CLOUD_RUN_SERVICES_JSON: ${{ steps.plan.outputs.cloud_run_services_json }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const services = new Set(JSON.parse(process.env.CLOUD_RUN_SERVICES_JSON || "[]"));
+            const hasWave1 = ["ai-ask", "portal-api", "admin-api", "cadence-demo"].some(s => services.has(s));
+            const hasPortal = services.has("portal");
+            const hasAdmin = services.has("admin");
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, [
+              `has_wave1=${hasWave1}`,
+              `has_portal=${hasPortal}`,
+              `has_admin=${hasAdmin}`,
+            ].join("\n") + "\n");
+          '
 
       - name: Finalize seed_content for push DB migrations
         id: seed-plan
@@ -393,6 +484,8 @@ jobs:
           context: .
           file: ${{ matrix.dockerfile }}
           push: true
+          provenance: false
+          sbom: false
           tags: |
             ${{ vars.GCP_REGION || 'us-central1' }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.GAR_REPOSITORY || 'portfolio' }}/${{ matrix.service }}:${{ github.sha }}
             ${{ vars.GCP_REGION || 'us-central1' }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.GAR_REPOSITORY || 'portfolio' }}/${{ matrix.service }}:production-latest
@@ -443,7 +536,7 @@ jobs:
       - name: Setup gcloud CLI
         uses: google-github-actions/setup-gcloud@v3
 
-      - name: Execute Cloud Run Job aklapper-db-migrate (Direct VPC Egress PG19)
+      - name: Execute Cloud Run Job aklapper-db-migrate (single-shot Direct VPC Egress PG19)
         shell: bash
         env:
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
@@ -495,30 +588,21 @@ jobs:
           }
           trap cleanup_job_spec EXIT
 
-          deploy_base_migrate_job
-          gcloud run jobs execute aklapper-db-migrate --quiet --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --wait
+          if [ "$SEED_CONTENT" != "true" ] && [ "$SEED_ADMIN" != "true" ]; then
+            deploy_base_migrate_job
+            gcloud run jobs execute aklapper-db-migrate --quiet --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --wait
+            exit 0
+          fi
+
+          ENV_VARS="NODE_ENV=production,PG_MAX_CONNS=2,RUN_SEED_CONTENT=${SEED_CONTENT},RUN_SEED_ADMIN=${SEED_ADMIN},SEED_MODE=${SEED_MODE}"
+          SECRETS="DATABASE_URL=DATABASE_URL:latest"
 
           if [ "$SEED_CONTENT" = "true" ]; then
             if ! gcloud secrets versions describe latest --secret="DOSSIER_PRIVACY_DENYLIST" --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
               echo "::error::Missing enabled Secret Manager version DOSSIER_PRIVACY_DENYLIST in project ${GCP_PROJECT_ID}; cannot execute seed_content."
               exit 1
             fi
-            restore_default_on_exit=true
-            gcloud run jobs deploy aklapper-db-migrate \
-              --quiet \
-              --project="$GCP_PROJECT_ID" \
-              --region="$GCP_REGION" \
-              --image="$DB_MIGRATE_IMAGE" \
-              --service-account="$MIGRATOR_SA" \
-              --command=node \
-              --args="dist/seed.js,--mode=${SEED_MODE}" \
-              --tasks=1 \
-              --max-retries=0 \
-              --task-timeout=5m \
-              --set-env-vars="NODE_ENV=production,PG_MAX_CONNS=2" \
-              --set-secrets="DATABASE_URL=DATABASE_URL:latest,DOSSIER_PRIVACY_DENYLIST=DOSSIER_PRIVACY_DENYLIST:latest" \
-              "${VPC_FLAGS[@]}"
-            gcloud run jobs execute aklapper-db-migrate --quiet --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --wait
+            SECRETS="${SECRETS},DOSSIER_PRIVACY_DENYLIST=DOSSIER_PRIVACY_DENYLIST:latest"
           fi
 
           if [ "$SEED_ADMIN" = "true" ]; then
@@ -526,26 +610,30 @@ jobs:
               echo "::error::Missing enabled Secret Manager version ADMIN_PASSWORD in project ${GCP_PROJECT_ID}; cannot execute seed_admin."
               exit 1
             fi
-            restore_default_on_exit=true
-            gcloud run jobs deploy aklapper-db-migrate \
-              --quiet \
-              --project="$GCP_PROJECT_ID" \
-              --region="$GCP_REGION" \
-              --image="$DB_MIGRATE_IMAGE" \
-              --service-account="$MIGRATOR_SA" \
-              --command=node \
-              --args="dist/seed-admin.js" \
-              --tasks=1 \
-              --max-retries=0 \
-              --task-timeout=5m \
-              --set-env-vars="NODE_ENV=production,PG_MAX_CONNS=2,ADMIN_HANDLE=${ADMIN_HANDLE}" \
-              --set-secrets="DATABASE_URL=DATABASE_URL:latest,ADMIN_PASSWORD=ADMIN_PASSWORD:latest" \
-              "${VPC_FLAGS[@]}"
-            gcloud run jobs execute aklapper-db-migrate --quiet --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --wait
+            ENV_VARS="${ENV_VARS},ADMIN_HANDLE=${ADMIN_HANDLE}"
+            SECRETS="${SECRETS},ADMIN_PASSWORD=ADMIN_PASSWORD:latest"
           fi
 
-  deploy-cloud-run:
-    name: Deploy 6-Service Cloud Run Stack (Wave 1 Go -> Wave 2 SSR)
+          restore_default_on_exit=true
+          gcloud run jobs deploy aklapper-db-migrate \
+            --quiet \
+            --project="$GCP_PROJECT_ID" \
+            --region="$GCP_REGION" \
+            --image="$DB_MIGRATE_IMAGE" \
+            --service-account="$MIGRATOR_SA" \
+            --command=node \
+            --args="dist/migrate-job.js" \
+            --tasks=1 \
+            --max-retries=0 \
+            --task-timeout=5m \
+            --set-env-vars="$ENV_VARS" \
+            --set-secrets="$SECRETS" \
+            "${VPC_FLAGS[@]}"
+
+          gcloud run jobs execute aklapper-db-migrate --quiet --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --wait
+
+  deploy-wave1:
+    name: Deploy Wave 1 Go APIs (parallel)
     needs:
       - resolve-plan
       - ci-gate
@@ -558,14 +646,15 @@ jobs:
       (needs.build-and-push.result == 'success' || needs.build-and-push.result == 'skipped') &&
       (needs.migrate-db.result == 'success' || needs.migrate-db.result == 'skipped') &&
       needs.resolve-plan.outputs.deploy_cloud_run == 'true' &&
-      needs.resolve-plan.outputs.has_cloud_run == 'true'
+      (
+        needs.resolve-plan.outputs.has_wave1 == 'true' ||
+        needs.resolve-plan.outputs.has_portal == 'true' ||
+        needs.resolve-plan.outputs.has_admin == 'true'
+      )
     runs-on: ubuntu-latest
     environment: production
+    timeout-minutes: 15
     outputs:
-      portal_url: ${{ steps.resolve-urls.outputs.portal_url }}
-      admin_url: ${{ steps.resolve-urls.outputs.admin_url }}
-      portal_service_url: ${{ steps.resolve-urls.outputs.portal_service_url }}
-      admin_service_url: ${{ steps.resolve-urls.outputs.admin_service_url }}
       portal_api_service_url: ${{ steps.resolve-wave1-urls.outputs.portal_api_service_url }}
       admin_api_service_url: ${{ steps.resolve-wave1-urls.outputs.admin_api_service_url }}
       ai_ask_service_url: ${{ steps.resolve-wave1-urls.outputs.ai_ask_service_url }}
@@ -629,326 +718,420 @@ jobs:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ secrets.GCP_WIF_SERVICE_ACCOUNT }}
 
-      - name: Setup gcloud CLI (with beta for Direct IAP)
+      - name: Setup gcloud CLI
         uses: google-github-actions/setup-gcloud@v3
-        with:
-          install_components: beta
 
-      - name: Check optional Secret Manager secrets
+      - name: Check optional Secret Manager secrets (parallel)
         id: optional-secrets
+        if: needs.resolve-plan.outputs.has_wave1 == 'true'
         shell: bash
         env:
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
         run: |
+          set -euo pipefail
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "$TMP_DIR"' EXIT
+
           check_secret() {
             local name="$1"
+            local out="$2"
             if gcloud secrets versions describe latest --secret="$name" --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
-              echo "true"
+              echo "true" > "$out"
             else
-              echo "false"
+              echo "false" > "$out"
             fi
           }
-          echo "has_agensi_api_key=$(check_secret AGENSI_API_KEY)" >> "$GITHUB_OUTPUT"
-          echo "has_dossier_privacy_denylist=$(check_secret DOSSIER_PRIVACY_DENYLIST)" >> "$GITHUB_OUTPUT"
-          echo "has_ai_privacy_denylist=$(check_secret AI_PRIVACY_DENYLIST)" >> "$GITHUB_OUTPUT"
-          echo "has_resend_api_key=$(check_secret RESEND_API_KEY)" >> "$GITHUB_OUTPUT"
 
-      # Wave 1: Private Go microservices (OIDC + X-Internal-Auth, single-port HTTP/2)
-      - name: Wave 1 — Pre-resolve existing ai-ask URL for OIDC audience
-        id: pre-resolve-ai-ask-url
-        if: contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'ai-ask')
+          check_secret AGENSI_API_KEY "$TMP_DIR/agensi" &
+          check_secret DOSSIER_PRIVACY_DENYLIST "$TMP_DIR/dossier" &
+          check_secret AI_PRIVACY_DENYLIST "$TMP_DIR/ai" &
+          check_secret RESEND_API_KEY "$TMP_DIR/resend" &
+          wait
+
+          echo "has_agensi_api_key=$(cat "$TMP_DIR/agensi")" >> "$GITHUB_OUTPUT"
+          echo "has_dossier_privacy_denylist=$(cat "$TMP_DIR/dossier")" >> "$GITHUB_OUTPUT"
+          echo "has_ai_privacy_denylist=$(cat "$TMP_DIR/ai")" >> "$GITHUB_OUTPUT"
+          echo "has_resend_api_key=$(cat "$TMP_DIR/resend")" >> "$GITHUB_OUTPUT"
+
+      - name: Wave 1 — Deploy affected Go microservices in parallel
+        id: deploy-wave1-go
+        if: needs.resolve-plan.outputs.has_wave1 == 'true'
         shell: bash
         env:
+          CLOUD_RUN_SERVICES_JSON: ${{ needs.resolve-plan.outputs.cloud_run_services_json }}
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
           GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
-          AI_ASK_VAR_URL: ${{ vars.AI_ASK_URL }}
+          GAR_REPOSITORY: ${{ vars.GAR_REPOSITORY || 'portfolio' }}
+          IMAGE_SHA: ${{ github.sha }}
+          AI_PROVIDER: ${{ vars.AI_PROVIDER || 'vertex' }}
+          GCP_LOCATION: ${{ vars.GCP_LOCATION || 'global' }}
+          VERTEX_MODEL: ${{ vars.VERTEX_MODEL || 'gemini-3.8-flash' }}
+          VERTEX_THINKING_LEVEL: ${{ vars.VERTEX_THINKING_LEVEL || 'LOW' }}
+          VERTEX_EMBED_MODEL: ${{ vars.VERTEX_EMBED_MODEL || 'gemini-embedding-2' }}
+          QDRANT_URL: ${{ vars.QDRANT_URL || '' }}
+          AI_ASK_VAR_URL: ${{ vars.AI_ASK_URL || '' }}
+          AGENSI_API_BASE_URL: ${{ vars.AGENSI_API_BASE_URL || 'https://www.agensi.io' }}
+          AGENSI_API_PATH: ${{ vars.AGENSI_API_PATH || '/creators/aklapper' }}
+          AGENSI_CREATOR_HANDLE: ${{ vars.AGENSI_CREATOR_HANDLE || 'aklapper' }}
+          AGENSI_SYNC_DISABLED: ${{ vars.AGENSI_SYNC_DISABLED || 'false' }}
+          AGENSI_CACHE_TTL_SECONDS: ${{ vars.AGENSI_CACHE_TTL_SECONDS || '300' }}
+          AGENSI_FETCH_TIMEOUT_MS: ${{ vars.AGENSI_FETCH_TIMEOUT_MS || '1800' }}
+          CLOUD_TASKS_QUEUE: ${{ vars.CLOUD_TASKS_QUEUE || 'contact-thank-you-email' }}
+          GCP_TASKS_INVOKER_SERVICE_ACCOUNT: ${{ vars.GCP_TASKS_INVOKER_SERVICE_ACCOUNT }}
+          CONTACT_EMAIL_ENABLED: ${{ vars.CONTACT_EMAIL_ENABLED || 'false' }}
+          CONTACT_EMAIL_IP_MAX: ${{ vars.CONTACT_EMAIL_IP_MAX || '3' }}
+          CONTACT_EMAIL_RCPT_MAX: ${{ vars.CONTACT_EMAIL_RCPT_MAX || '2' }}
+          CONTACT_EMAIL_DAILY_MAX: ${{ vars.CONTACT_EMAIL_DAILY_MAX || '45' }}
+          CONTACT_EMAIL_FROM: ${{ vars.CONTACT_EMAIL_FROM || 'andrew@andrew-k.us' }}
+          CONTACT_EMAIL_REPLY_TO: ${{ vars.CONTACT_EMAIL_REPLY_TO || 'andrew@andrew-k.us' }}
+          CONTACT_EMAIL_LLM_MAX_TOKENS: ${{ vars.CONTACT_EMAIL_LLM_MAX_TOKENS || '640' }}
+          CONTACT_EMAIL_AI_DAILY_MAX: ${{ vars.CONTACT_EMAIL_AI_DAILY_MAX || '50' }}
+          CONTACT_EMAIL_OWNER_TO: ${{ vars.CONTACT_EMAIL_OWNER_TO || 'andrew@andrew-k.us' }}
+          CONTACT_EMAIL_OWNER_DAILY_MAX: ${{ vars.CONTACT_EMAIL_OWNER_DAILY_MAX || '50' }}
+          WEBAUTHN_RP_ID: ${{ vars.WEBAUTHN_RP_ID || 'admin.andrew-k.us' }}
+          WEBAUTHN_RP_NAME: ${{ vars.WEBAUTHN_RP_NAME || 'andrew-k.us Admin' }}
+          WEBAUTHN_ORIGIN: ${{ vars.WEBAUTHN_ORIGIN || vars.PUBLIC_ADMIN_URL || 'https://admin.andrew-k.us' }}
+          GCP_AI_ASK_SERVICE_ACCOUNT: ${{ vars.GCP_AI_ASK_SERVICE_ACCOUNT }}
+          GCP_PORTAL_API_SERVICE_ACCOUNT: ${{ vars.GCP_PORTAL_API_SERVICE_ACCOUNT }}
+          GCP_ADMIN_API_SERVICE_ACCOUNT: ${{ vars.GCP_ADMIN_API_SERVICE_ACCOUNT }}
+          GCP_CADENCE_SERVICE_ACCOUNT: ${{ vars.GCP_CLOUDRUN_SERVICE_ACCOUNT || secrets.GCP_WIF_SERVICE_ACCOUNT }}
+          HAS_AGENSI_API_KEY: ${{ steps.optional-secrets.outputs.has_agensi_api_key }}
+          HAS_DOSSIER_PRIVACY_DENYLIST: ${{ steps.optional-secrets.outputs.has_dossier_privacy_denylist }}
+          HAS_AI_PRIVACY_DENYLIST: ${{ steps.optional-secrets.outputs.has_ai_privacy_denylist }}
+          HAS_RESEND_API_KEY: ${{ steps.optional-secrets.outputs.has_resend_api_key }}
         run: |
           set -euo pipefail
-          EXISTING_URL="$(gcloud run services describe "ai-ask" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)' 2>/dev/null || true)"
-          if [ -z "$EXISTING_URL" ]; then
-            EXISTING_URL="${AI_ASK_VAR_URL}"
+          REGISTRY="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${GAR_REPOSITORY}"
+          LOG_DIR="$(mktemp -d)"
+          trap 'rm -rf "$LOG_DIR"' EXIT
+
+          has_svc() {
+            echo "$CLOUD_RUN_SERVICES_JSON" | grep -q "\"$1\""
+          }
+
+          EXISTING_AI_ASK_URL="$(gcloud run services describe "ai-ask" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)' 2>/dev/null || true)"
+          if [ -z "$EXISTING_AI_ASK_URL" ]; then
+            EXISTING_AI_ASK_URL="${AI_ASK_VAR_URL}"
           fi
-          EXISTING_URL="${EXISTING_URL%/}"
-          echo "url=${EXISTING_URL}" >> "$GITHUB_OUTPUT"
+          EXISTING_AI_ASK_URL="${EXISTING_AI_ASK_URL%/}"
 
-      - name: Wave 1 — Deploy ai-ask Go service to Cloud Run (dedicated ai-ask SA)
-        id: deploy-ai-ask
-        if: contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'ai-ask')
-        uses: google-github-actions/deploy-cloudrun@v3
-        with:
-          project_id: ${{ vars.GCP_PROJECT_ID }}
-          region: ${{ vars.GCP_REGION || 'us-central1' }}
-          service: ai-ask
-          image: ${{ vars.GCP_REGION || 'us-central1' }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.GAR_REPOSITORY || 'portfolio' }}/ai-ask:${{ github.sha }}
-          env_vars: |
-            APP_ENV=production
-            PG_MAX_CONNS=2
-            AI_PROVIDER=${{ vars.AI_PROVIDER || 'vertex' }}
-            GCP_PROJECT_ID=${{ vars.GCP_PROJECT_ID }}
-            GCP_LOCATION=${{ vars.GCP_LOCATION || 'global' }}
-            VERTEX_MODEL=${{ vars.VERTEX_MODEL || 'gemini-3.8-flash' }}
-            VERTEX_THINKING_LEVEL=${{ vars.VERTEX_THINKING_LEVEL || 'LOW' }}
-            VERTEX_EMBED_MODEL=${{ vars.VERTEX_EMBED_MODEL || 'gemini-embedding-2' }}
-            QDRANT_URL=${{ vars.QDRANT_URL || '' }}
-            AGENSI_CREATOR_HANDLE=${{ vars.AGENSI_CREATOR_HANDLE || 'aklapper' }}
-            CONTACT_EMAIL_OIDC_AUDIENCE=${{ steps.pre-resolve-ai-ask-url.outputs.url || '' }}
-            GCP_TASKS_INVOKER_SERVICE_ACCOUNT=${{ vars.GCP_TASKS_INVOKER_SERVICE_ACCOUNT }}
-            CONTACT_EMAIL_FROM=${{ vars.CONTACT_EMAIL_FROM || 'andrew@andrew-k.us' }}
-            CONTACT_EMAIL_REPLY_TO=${{ vars.CONTACT_EMAIL_REPLY_TO || 'andrew@andrew-k.us' }}
-            CONTACT_EMAIL_LLM_MAX_TOKENS=${{ vars.CONTACT_EMAIL_LLM_MAX_TOKENS || '640' }}
-            CONTACT_EMAIL_AI_DAILY_MAX=${{ vars.CONTACT_EMAIL_AI_DAILY_MAX || '50' }}
-            CONTACT_EMAIL_OWNER_TO=${{ vars.CONTACT_EMAIL_OWNER_TO || 'andrew@andrew-k.us' }}
-            CONTACT_EMAIL_OWNER_DAILY_MAX=${{ vars.CONTACT_EMAIL_OWNER_DAILY_MAX || '50' }}
-          flags: >-
-            --no-allow-unauthenticated
-            --network=default
-            --subnet=default
-            --vpc-egress=private-ranges-only
-            --service-account=${{ vars.GCP_AI_ASK_SERVICE_ACCOUNT }}
-            --remove-env-vars=GRPC_PORT,VERTEX_THINKING_BUDGET,DATABASE_URL,INTERNAL_AUTH_SECRET,QDRANT_API_KEY,AI_PRIVACY_DENYLIST,DOSSIER_PRIVACY_DENYLIST,RESEND_API_KEY
-            --set-secrets=DATABASE_URL=DATABASE_URL:latest,INTERNAL_AUTH_SECRET=INTERNAL_AUTH_SECRET:latest${{ vars.QDRANT_URL != '' && ',QDRANT_API_KEY=QDRANT_API_KEY:latest' || '' }}${{ steps.optional-secrets.outputs.has_ai_privacy_denylist == 'true' && ',AI_PRIVACY_DENYLIST=AI_PRIVACY_DENYLIST:latest' || '' }}${{ steps.optional-secrets.outputs.has_dossier_privacy_denylist == 'true' && ',DOSSIER_PRIVACY_DENYLIST=DOSSIER_PRIVACY_DENYLIST:latest' || '' }}${{ steps.optional-secrets.outputs.has_resend_api_key == 'true' && ',RESEND_API_KEY=RESEND_API_KEY:latest' || '' }}
-            --port=8080
-            --use-http2
-            --timeout=300
-            --min-instances=0
-            --max-instances=2
-            --memory=512Mi
-            --cpu=1
-            --cpu-throttling
+          deploy_ai_ask() {
+            local secrets="DATABASE_URL=DATABASE_URL:latest,INTERNAL_AUTH_SECRET=INTERNAL_AUTH_SECRET:latest"
+            [ -n "$QDRANT_URL" ] && secrets="${secrets},QDRANT_API_KEY=QDRANT_API_KEY:latest"
+            [ "$HAS_AI_PRIVACY_DENYLIST" = "true" ] && secrets="${secrets},AI_PRIVACY_DENYLIST=AI_PRIVACY_DENYLIST:latest"
+            [ "$HAS_DOSSIER_PRIVACY_DENYLIST" = "true" ] && secrets="${secrets},DOSSIER_PRIVACY_DENYLIST=DOSSIER_PRIVACY_DENYLIST:latest"
+            [ "$HAS_RESEND_API_KEY" = "true" ] && secrets="${secrets},RESEND_API_KEY=RESEND_API_KEY:latest"
 
-      - name: Wave 1 — Reconcile ai-ask CONTACT_EMAIL_OIDC_AUDIENCE after first-ever deploy
-        if: >-
-          contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'ai-ask') &&
-          steps.pre-resolve-ai-ask-url.outputs.url == '' &&
-          steps.deploy-ai-ask.outputs.url != ''
+            local env_file="${LOG_DIR}/ai-ask.env.yaml"
+            node -e '
+              const fs = require("node:fs");
+              const vars = {
+                APP_ENV: "production",
+                PG_MAX_CONNS: "2",
+                AI_PROVIDER: process.env.AI_PROVIDER,
+                GCP_PROJECT_ID: process.env.GCP_PROJECT_ID,
+                GCP_LOCATION: process.env.GCP_LOCATION,
+                VERTEX_MODEL: process.env.VERTEX_MODEL,
+                VERTEX_THINKING_LEVEL: process.env.VERTEX_THINKING_LEVEL,
+                VERTEX_EMBED_MODEL: process.env.VERTEX_EMBED_MODEL,
+                QDRANT_URL: process.env.QDRANT_URL,
+                AGENSI_CREATOR_HANDLE: process.env.AGENSI_CREATOR_HANDLE,
+                CONTACT_EMAIL_OIDC_AUDIENCE: process.env.EXISTING_AI_ASK_URL,
+                GCP_TASKS_INVOKER_SERVICE_ACCOUNT: process.env.GCP_TASKS_INVOKER_SERVICE_ACCOUNT,
+                CONTACT_EMAIL_FROM: process.env.CONTACT_EMAIL_FROM,
+                CONTACT_EMAIL_REPLY_TO: process.env.CONTACT_EMAIL_REPLY_TO,
+                CONTACT_EMAIL_LLM_MAX_TOKENS: process.env.CONTACT_EMAIL_LLM_MAX_TOKENS,
+                CONTACT_EMAIL_AI_DAILY_MAX: process.env.CONTACT_EMAIL_AI_DAILY_MAX,
+                CONTACT_EMAIL_OWNER_TO: process.env.CONTACT_EMAIL_OWNER_TO,
+                CONTACT_EMAIL_OWNER_DAILY_MAX: process.env.CONTACT_EMAIL_OWNER_DAILY_MAX,
+              };
+              const yaml = Object.entries(vars).map(([k, v]) => `${k}: ${JSON.stringify(v ?? "")}`).join("\n") + "\n";
+              fs.writeFileSync(process.argv[1], yaml);
+            ' "$env_file"
+
+            gcloud run deploy ai-ask \
+              --quiet \
+              --project="$GCP_PROJECT_ID" \
+              --region="$GCP_REGION" \
+              --image="${REGISTRY}/ai-ask:${IMAGE_SHA}" \
+              --no-allow-unauthenticated \
+              --network=default \
+              --subnet=default \
+              --vpc-egress=private-ranges-only \
+              --service-account="$GCP_AI_ASK_SERVICE_ACCOUNT" \
+              --env-vars-file="$env_file" \
+              --set-secrets="$secrets" \
+              --port=8080 \
+              --use-http2 \
+              --timeout=300 \
+              --min-instances=0 \
+              --max-instances=2 \
+              --memory=512Mi \
+              --cpu=1 \
+              --cpu-throttling
+
+            if [ -z "$EXISTING_AI_ASK_URL" ]; then
+              local deployed_url
+              deployed_url="$(gcloud run services describe ai-ask --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)')"
+              deployed_url="${deployed_url%/}"
+              if [ -n "$deployed_url" ]; then
+                gcloud run services update ai-ask \
+                  --quiet \
+                  --project="$GCP_PROJECT_ID" \
+                  --region="$GCP_REGION" \
+                  --update-env-vars="CONTACT_EMAIL_OIDC_AUDIENCE=${deployed_url}"
+                EXISTING_AI_ASK_URL="$deployed_url"
+              fi
+            fi
+          }
+
+          deploy_portal_api() {
+            local secrets="PORTAL_DATABASE_URL=PORTAL_DATABASE_URL:latest,INTERNAL_AUTH_SECRET=INTERNAL_AUTH_SECRET:latest,ANALYTICS_DAILY_SALT=ANALYTICS_DAILY_SALT:latest"
+            [ "$HAS_AGENSI_API_KEY" = "true" ] && secrets="${secrets},AGENSI_API_KEY=AGENSI_API_KEY:latest"
+
+            local env_file="${LOG_DIR}/portal-api.env.yaml"
+            node -e '
+              const fs = require("node:fs");
+              const vars = {
+                APP_ENV: "production",
+                PG_MAX_CONNS: "3",
+                GCP_PROJECT_ID: process.env.GCP_PROJECT_ID,
+                GCP_REGION: process.env.GCP_REGION,
+                AI_ASK_URL: process.env.EXISTING_AI_ASK_URL,
+                CLOUD_TASKS_QUEUE: process.env.CLOUD_TASKS_QUEUE,
+                GCP_TASKS_INVOKER_SERVICE_ACCOUNT: process.env.GCP_TASKS_INVOKER_SERVICE_ACCOUNT,
+                CONTACT_EMAIL_ENABLED: process.env.CONTACT_EMAIL_ENABLED,
+                CONTACT_EMAIL_IP_MAX: process.env.CONTACT_EMAIL_IP_MAX,
+                CONTACT_EMAIL_RCPT_MAX: process.env.CONTACT_EMAIL_RCPT_MAX,
+                CONTACT_EMAIL_DAILY_MAX: process.env.CONTACT_EMAIL_DAILY_MAX,
+                AGENSI_API_BASE_URL: process.env.AGENSI_API_BASE_URL,
+                AGENSI_API_PATH: process.env.AGENSI_API_PATH,
+                AGENSI_CREATOR_HANDLE: process.env.AGENSI_CREATOR_HANDLE,
+                AGENSI_SYNC_DISABLED: process.env.AGENSI_SYNC_DISABLED,
+                AGENSI_CACHE_TTL_SECONDS: process.env.AGENSI_CACHE_TTL_SECONDS,
+                AGENSI_FETCH_TIMEOUT_MS: process.env.AGENSI_FETCH_TIMEOUT_MS,
+              };
+              const yaml = Object.entries(vars).map(([k, v]) => `${k}: ${JSON.stringify(v ?? "")}`).join("\n") + "\n";
+              fs.writeFileSync(process.argv[1], yaml);
+            ' "$env_file"
+
+            gcloud run deploy portal-api \
+              --quiet \
+              --project="$GCP_PROJECT_ID" \
+              --region="$GCP_REGION" \
+              --image="${REGISTRY}/portal-api:${IMAGE_SHA}" \
+              --no-allow-unauthenticated \
+              --network=default \
+              --subnet=default \
+              --vpc-egress=private-ranges-only \
+              --service-account="$GCP_PORTAL_API_SERVICE_ACCOUNT" \
+              --env-vars-file="$env_file" \
+              --set-secrets="$secrets" \
+              --port=8080 \
+              --use-http2 \
+              --timeout=300 \
+              --min-instances=0 \
+              --max-instances=2 \
+              --memory=512Mi \
+              --cpu=1 \
+              --cpu-throttling
+          }
+
+          deploy_admin_api() {
+            local secrets="ADMIN_DATABASE_URL=ADMIN_DATABASE_URL:latest,ADMIN_INTERNAL_AUTH_SECRET=ADMIN_INTERNAL_AUTH_SECRET:latest,TOTP_ENCRYPTION_KEY=TOTP_ENCRYPTION_KEY:latest,ANALYTICS_DAILY_SALT=ANALYTICS_DAILY_SALT:latest,INTERNAL_AUTH_SECRET=INTERNAL_AUTH_SECRET:latest"
+            [ -n "$QDRANT_URL" ] && secrets="${secrets},QDRANT_API_KEY=QDRANT_API_KEY:latest"
+            [ "$HAS_AGENSI_API_KEY" = "true" ] && secrets="${secrets},AGENSI_API_KEY=AGENSI_API_KEY:latest"
+            [ "$HAS_DOSSIER_PRIVACY_DENYLIST" = "true" ] && secrets="${secrets},DOSSIER_PRIVACY_DENYLIST=DOSSIER_PRIVACY_DENYLIST:latest"
+
+            local env_file="${LOG_DIR}/admin-api.env.yaml"
+            node -e '
+              const fs = require("node:fs");
+              const vars = {
+                APP_ENV: "production",
+                PG_MAX_CONNS: "2",
+                WEBAUTHN_RP_ID: process.env.WEBAUTHN_RP_ID,
+                WEBAUTHN_RP_NAME: process.env.WEBAUTHN_RP_NAME,
+                WEBAUTHN_ORIGIN: process.env.WEBAUTHN_ORIGIN,
+                QDRANT_URL: process.env.QDRANT_URL,
+                AI_ASK_URL: process.env.EXISTING_AI_ASK_URL,
+                AGENSI_API_BASE_URL: process.env.AGENSI_API_BASE_URL,
+                AGENSI_API_PATH: process.env.AGENSI_API_PATH,
+                AGENSI_CREATOR_HANDLE: process.env.AGENSI_CREATOR_HANDLE,
+                AGENSI_SYNC_DISABLED: process.env.AGENSI_SYNC_DISABLED,
+                AGENSI_CACHE_TTL_SECONDS: process.env.AGENSI_CACHE_TTL_SECONDS,
+                AGENSI_FETCH_TIMEOUT_MS: process.env.AGENSI_FETCH_TIMEOUT_MS,
+              };
+              const yaml = Object.entries(vars).map(([k, v]) => `${k}: ${JSON.stringify(v ?? "")}`).join("\n") + "\n";
+              fs.writeFileSync(process.argv[1], yaml);
+            ' "$env_file"
+
+            gcloud run deploy admin-api \
+              --quiet \
+              --project="$GCP_PROJECT_ID" \
+              --region="$GCP_REGION" \
+              --image="${REGISTRY}/admin-api:${IMAGE_SHA}" \
+              --no-allow-unauthenticated \
+              --network=default \
+              --subnet=default \
+              --vpc-egress=private-ranges-only \
+              --service-account="$GCP_ADMIN_API_SERVICE_ACCOUNT" \
+              --env-vars-file="$env_file" \
+              --set-secrets="$secrets" \
+              --port=8080 \
+              --use-http2 \
+              --timeout=300 \
+              --min-instances=0 \
+              --max-instances=2 \
+              --memory=512Mi \
+              --cpu=1 \
+              --cpu-throttling
+          }
+
+          deploy_cadence_demo() {
+            local secrets="DATABASE_URL=DATABASE_URL:latest,INTERNAL_AUTH_SECRET=INTERNAL_AUTH_SECRET:latest"
+            [ -n "$QDRANT_URL" ] && secrets="${secrets},QDRANT_API_KEY=QDRANT_API_KEY:latest"
+            [ "$HAS_AI_PRIVACY_DENYLIST" = "true" ] && secrets="${secrets},AI_PRIVACY_DENYLIST=AI_PRIVACY_DENYLIST:latest"
+            [ "$HAS_DOSSIER_PRIVACY_DENYLIST" = "true" ] && secrets="${secrets},DOSSIER_PRIVACY_DENYLIST=DOSSIER_PRIVACY_DENYLIST:latest"
+
+            local env_file="${LOG_DIR}/cadence-demo.env.yaml"
+            node -e '
+              const fs = require("node:fs");
+              const vars = {
+                APP_ENV: "production",
+                PG_MAX_CONNS: "2",
+                AI_PROVIDER: process.env.AI_PROVIDER,
+                GCP_PROJECT_ID: process.env.GCP_PROJECT_ID,
+                GCP_LOCATION: process.env.GCP_LOCATION,
+                VERTEX_MODEL: process.env.VERTEX_MODEL,
+                VERTEX_THINKING_LEVEL: process.env.VERTEX_THINKING_LEVEL,
+                VERTEX_EMBED_MODEL: process.env.VERTEX_EMBED_MODEL,
+                QDRANT_URL: process.env.QDRANT_URL,
+                AGENSI_CREATOR_HANDLE: process.env.AGENSI_CREATOR_HANDLE,
+              };
+              const yaml = Object.entries(vars).map(([k, v]) => `${k}: ${JSON.stringify(v ?? "")}`).join("\n") + "\n";
+              fs.writeFileSync(process.argv[1], yaml);
+            ' "$env_file"
+
+            gcloud run deploy cadence-demo \
+              --quiet \
+              --project="$GCP_PROJECT_ID" \
+              --region="$GCP_REGION" \
+              --image="${REGISTRY}/cadence-demo:${IMAGE_SHA}" \
+              --no-allow-unauthenticated \
+              --network=default \
+              --subnet=default \
+              --vpc-egress=private-ranges-only \
+              --service-account="$GCP_CADENCE_SERVICE_ACCOUNT" \
+              --env-vars-file="$env_file" \
+              --set-secrets="$secrets" \
+              --port=8080 \
+              --use-http2 \
+              --timeout=300 \
+              --min-instances=0 \
+              --max-instances=2 \
+              --memory=512Mi \
+              --cpu=1 \
+              --cpu-throttling
+          }
+
+          export EXISTING_AI_ASK_URL
+
+          # On first-ever bootstrap when ai-ask has no canonical URL yet, deploy ai-ask first so portal-api/admin-api get AI_ASK_URL.
+          ai_ask_already_deployed=false
+          if has_svc "ai-ask" && [ -z "$EXISTING_AI_ASK_URL" ]; then
+            deploy_ai_ask
+            export EXISTING_AI_ASK_URL
+            ai_ask_already_deployed=true
+          fi
+
+          declare -A PIDS=()
+          if has_svc "ai-ask" && [ "$ai_ask_already_deployed" = "false" ]; then
+            deploy_ai_ask > "${LOG_DIR}/ai-ask.log" 2>&1 &
+            PIDS[ai-ask]=$!
+          fi
+          if has_svc "portal-api"; then
+            deploy_portal_api > "${LOG_DIR}/portal-api.log" 2>&1 &
+            PIDS[portal-api]=$!
+          fi
+          if has_svc "admin-api"; then
+            deploy_admin_api > "${LOG_DIR}/admin-api.log" 2>&1 &
+            PIDS[admin-api]=$!
+          fi
+          if has_svc "cadence-demo"; then
+            deploy_cadence_demo > "${LOG_DIR}/cadence-demo.log" 2>&1 &
+            PIDS[cadence-demo]=$!
+          fi
+
+          FAILED=0
+          for svc in "${!PIDS[@]}"; do
+            if ! wait "${PIDS[$svc]}"; then
+              echo "::error::Wave 1 deploy failed for ${svc}"
+              FAILED=1
+            fi
+            echo "=== Wave 1 deploy log: ${svc} ==="
+            cat "${LOG_DIR}/${svc}.log"
+          done
+          exit "$FAILED"
+
+      - name: Wave 1 — Bind least-privilege roles/run.invoker before Wave 2 cutover (parallel)
         shell: bash
         env:
-          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-          GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
-          AI_ASK_DEPLOY_URL: ${{ steps.deploy-ai-ask.outputs.url }}
-        run: |
-          set -euo pipefail
-          CANONICAL_AUDIENCE="${AI_ASK_DEPLOY_URL%/}"
-          gcloud run services update ai-ask \
-            --quiet \
-            --project="$GCP_PROJECT_ID" \
-            --region="$GCP_REGION" \
-            --update-env-vars="CONTACT_EMAIL_OIDC_AUDIENCE=${CANONICAL_AUDIENCE}"
-
-      - name: Wave 1 — Bind Cloud Tasks invoker SA roles/run.invoker on ai-ask
-        if: >-
-          contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'ai-ask') ||
-          contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'portal-api')
-        shell: bash
-        env:
+          CLOUD_RUN_SERVICES_JSON: ${{ needs.resolve-plan.outputs.cloud_run_services_json }}
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
           GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
           GCP_TASKS_INVOKER_SERVICE_ACCOUNT: ${{ vars.GCP_TASKS_INVOKER_SERVICE_ACCOUNT }}
-        run: |
-          set -euo pipefail
-          if [ -z "${GCP_TASKS_INVOKER_SERVICE_ACCOUNT}" ]; then
-            echo "::error::Missing GCP_TASKS_INVOKER_SERVICE_ACCOUNT for ai-ask invoker binding."
-            exit 1
-          fi
-          gcloud run services add-iam-policy-binding ai-ask \
-            --quiet \
-            --project="$GCP_PROJECT_ID" \
-            --region="$GCP_REGION" \
-            --member="serviceAccount:${GCP_TASKS_INVOKER_SERVICE_ACCOUNT}" \
-            --role="roles/run.invoker"
-
-      - name: Wave 1 — Resolve existing ai-ask URL before deploying portal-api and admin-api
-        id: resolve-ai-ask-url
-        if: >-
-          contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'portal-api') ||
-          contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'admin-api')
-        shell: bash
-        env:
-          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-          GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
-          AI_ASK_DEPLOY_URL: ${{ steps.deploy-ai-ask.outputs.url }}
-          AI_ASK_VAR_URL: ${{ vars.AI_ASK_URL }}
-        run: |
-          set -euo pipefail
-          RESOLVED_AI_ASK_URL="${AI_ASK_DEPLOY_URL:-${AI_ASK_VAR_URL}}"
-          if [ -z "$RESOLVED_AI_ASK_URL" ]; then
-            RESOLVED_AI_ASK_URL="$(gcloud run services describe "ai-ask" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)' 2>/dev/null || true)"
-          fi
-          RESOLVED_AI_ASK_URL="${RESOLVED_AI_ASK_URL%/}"
-          echo "url=${RESOLVED_AI_ASK_URL}" >> "$GITHUB_OUTPUT"
-
-      - name: Wave 1 — Deploy portal-api Go service to Cloud Run (portal_app only)
-        id: deploy-portal-api
-        if: contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'portal-api')
-        uses: google-github-actions/deploy-cloudrun@v3
-        with:
-          project_id: ${{ vars.GCP_PROJECT_ID }}
-          region: ${{ vars.GCP_REGION || 'us-central1' }}
-          service: portal-api
-          image: ${{ vars.GCP_REGION || 'us-central1' }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.GAR_REPOSITORY || 'portfolio' }}/portal-api:${{ github.sha }}
-          env_vars: |
-            APP_ENV=production
-            PG_MAX_CONNS=3
-            GCP_PROJECT_ID=${{ vars.GCP_PROJECT_ID }}
-            GCP_REGION=${{ vars.GCP_REGION || 'us-central1' }}
-            AI_ASK_URL=${{ steps.resolve-ai-ask-url.outputs.url || '' }}
-            CLOUD_TASKS_QUEUE=${{ vars.CLOUD_TASKS_QUEUE || 'contact-thank-you-email' }}
-            GCP_TASKS_INVOKER_SERVICE_ACCOUNT=${{ vars.GCP_TASKS_INVOKER_SERVICE_ACCOUNT }}
-            CONTACT_EMAIL_ENABLED=${{ vars.CONTACT_EMAIL_ENABLED || 'false' }}
-            CONTACT_EMAIL_IP_MAX=${{ vars.CONTACT_EMAIL_IP_MAX || '3' }}
-            CONTACT_EMAIL_RCPT_MAX=${{ vars.CONTACT_EMAIL_RCPT_MAX || '2' }}
-            CONTACT_EMAIL_DAILY_MAX=${{ vars.CONTACT_EMAIL_DAILY_MAX || '45' }}
-            AGENSI_API_BASE_URL=${{ vars.AGENSI_API_BASE_URL || 'https://www.agensi.io' }}
-            AGENSI_API_PATH=${{ vars.AGENSI_API_PATH || '/creators/aklapper' }}
-            AGENSI_CREATOR_HANDLE=${{ vars.AGENSI_CREATOR_HANDLE || 'aklapper' }}
-            AGENSI_SYNC_DISABLED=${{ vars.AGENSI_SYNC_DISABLED || 'false' }}
-            AGENSI_CACHE_TTL_SECONDS=${{ vars.AGENSI_CACHE_TTL_SECONDS || '300' }}
-            AGENSI_FETCH_TIMEOUT_MS=${{ vars.AGENSI_FETCH_TIMEOUT_MS || '1800' }}
-          flags: >-
-            --no-allow-unauthenticated
-            --network=default
-            --subnet=default
-            --vpc-egress=private-ranges-only
-            --service-account=${{ vars.GCP_PORTAL_API_SERVICE_ACCOUNT }}
-            --remove-env-vars=DATABASE_URL,PORTAL_DATABASE_URL,INTERNAL_AUTH_SECRET,ANALYTICS_DAILY_SALT,AGENSI_API_KEY
-            --set-secrets=PORTAL_DATABASE_URL=PORTAL_DATABASE_URL:latest,INTERNAL_AUTH_SECRET=INTERNAL_AUTH_SECRET:latest,ANALYTICS_DAILY_SALT=ANALYTICS_DAILY_SALT:latest${{ steps.optional-secrets.outputs.has_agensi_api_key == 'true' && ',AGENSI_API_KEY=AGENSI_API_KEY:latest' || '' }}
-            --port=8080
-            --use-http2
-            --timeout=300
-            --min-instances=0
-            --max-instances=2
-            --memory=512Mi
-            --cpu=1
-            --cpu-throttling
-
-      - name: Wave 1 — Bind portal SA roles/run.invoker on portal-api before Wave 2 cutover
-        if: >-
-          contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'portal-api') ||
-          contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'portal')
-        shell: bash
-        env:
-          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-          GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
           GCP_PORTAL_SERVICE_ACCOUNT: ${{ vars.GCP_PORTAL_SERVICE_ACCOUNT }}
-        run: |
-          set -euo pipefail
-          if [ -z "${GCP_PORTAL_SERVICE_ACCOUNT}" ]; then
-            echo "::error::Missing GCP_PORTAL_SERVICE_ACCOUNT for portal-api invoker binding."
-            exit 1
-          fi
-          gcloud run services add-iam-policy-binding portal-api \
-            --quiet \
-            --project="$GCP_PROJECT_ID" \
-            --region="$GCP_REGION" \
-            --member="serviceAccount:${GCP_PORTAL_SERVICE_ACCOUNT}" \
-            --role="roles/run.invoker"
-
-      - name: Wave 1 — Deploy admin-api Go service to Cloud Run (admin_app only)
-        id: deploy-admin-api
-        if: contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'admin-api')
-        uses: google-github-actions/deploy-cloudrun@v3
-        with:
-          project_id: ${{ vars.GCP_PROJECT_ID }}
-          region: ${{ vars.GCP_REGION || 'us-central1' }}
-          service: admin-api
-          image: ${{ vars.GCP_REGION || 'us-central1' }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.GAR_REPOSITORY || 'portfolio' }}/admin-api:${{ github.sha }}
-          env_vars: |
-            APP_ENV=production
-            PG_MAX_CONNS=2
-            WEBAUTHN_RP_ID=${{ vars.WEBAUTHN_RP_ID || 'admin.andrew-k.us' }}
-            WEBAUTHN_RP_NAME=${{ vars.WEBAUTHN_RP_NAME || 'andrew-k.us Admin' }}
-            WEBAUTHN_ORIGIN=${{ vars.WEBAUTHN_ORIGIN || vars.PUBLIC_ADMIN_URL || 'https://admin.andrew-k.us' }}
-            QDRANT_URL=${{ vars.QDRANT_URL || '' }}
-            AI_ASK_URL=${{ steps.resolve-ai-ask-url.outputs.url || '' }}
-            AGENSI_API_BASE_URL=${{ vars.AGENSI_API_BASE_URL || 'https://www.agensi.io' }}
-            AGENSI_API_PATH=${{ vars.AGENSI_API_PATH || '/creators/aklapper' }}
-            AGENSI_CREATOR_HANDLE=${{ vars.AGENSI_CREATOR_HANDLE || 'aklapper' }}
-            AGENSI_SYNC_DISABLED=${{ vars.AGENSI_SYNC_DISABLED || 'false' }}
-            AGENSI_CACHE_TTL_SECONDS=${{ vars.AGENSI_CACHE_TTL_SECONDS || '300' }}
-            AGENSI_FETCH_TIMEOUT_MS=${{ vars.AGENSI_FETCH_TIMEOUT_MS || '1800' }}
-          flags: >-
-            --no-allow-unauthenticated
-            --network=default
-            --subnet=default
-            --vpc-egress=private-ranges-only
-            --service-account=${{ vars.GCP_ADMIN_API_SERVICE_ACCOUNT }}
-            --remove-env-vars=DATABASE_URL,PORTAL_DATABASE_URL,ADMIN_DATABASE_URL,ADMIN_INTERNAL_AUTH_SECRET,INTERNAL_AUTH_SECRET,TOTP_ENCRYPTION_KEY,ANALYTICS_DAILY_SALT,QDRANT_API_KEY,AGENSI_API_KEY,DOSSIER_PRIVACY_DENYLIST
-            --set-secrets=ADMIN_DATABASE_URL=ADMIN_DATABASE_URL:latest,ADMIN_INTERNAL_AUTH_SECRET=ADMIN_INTERNAL_AUTH_SECRET:latest,TOTP_ENCRYPTION_KEY=TOTP_ENCRYPTION_KEY:latest,ANALYTICS_DAILY_SALT=ANALYTICS_DAILY_SALT:latest,INTERNAL_AUTH_SECRET=INTERNAL_AUTH_SECRET:latest${{ vars.QDRANT_URL != '' && ',QDRANT_API_KEY=QDRANT_API_KEY:latest' || '' }}${{ steps.optional-secrets.outputs.has_agensi_api_key == 'true' && ',AGENSI_API_KEY=AGENSI_API_KEY:latest' || '' }}${{ steps.optional-secrets.outputs.has_dossier_privacy_denylist == 'true' && ',DOSSIER_PRIVACY_DENYLIST=DOSSIER_PRIVACY_DENYLIST:latest' || '' }}
-            --port=8080
-            --use-http2
-            --timeout=300
-            --min-instances=0
-            --max-instances=2
-            --memory=512Mi
-            --cpu=1
-            --cpu-throttling
-
-      - name: Wave 1 — Bind admin SA roles/run.invoker on admin-api and portal-api before Wave 2 cutover
-        if: >-
-          contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'admin-api') ||
-          contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'admin')
-        shell: bash
-        env:
-          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-          GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
           GCP_ADMIN_SERVICE_ACCOUNT: ${{ vars.GCP_ADMIN_SERVICE_ACCOUNT }}
         run: |
           set -euo pipefail
-          if [ -z "${GCP_ADMIN_SERVICE_ACCOUNT}" ]; then
-            echo "::error::Missing GCP_ADMIN_SERVICE_ACCOUNT for admin-api invoker binding."
-            exit 1
+          has_svc() {
+            echo "$CLOUD_RUN_SERVICES_JSON" | grep -q "\"$1\""
+          }
+
+          pids=()
+          if has_svc "ai-ask" || has_svc "portal-api"; then
+            gcloud run services add-iam-policy-binding ai-ask \
+              --quiet \
+              --project="$GCP_PROJECT_ID" \
+              --region="$GCP_REGION" \
+              --member="serviceAccount:${GCP_TASKS_INVOKER_SERVICE_ACCOUNT}" \
+              --role="roles/run.invoker" &
+            pids+=($!)
           fi
-          gcloud run services add-iam-policy-binding admin-api \
-            --quiet \
-            --project="$GCP_PROJECT_ID" \
-            --region="$GCP_REGION" \
-            --member="serviceAccount:${GCP_ADMIN_SERVICE_ACCOUNT}" \
-            --role="roles/run.invoker"
-          if gcloud run services describe portal-api --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)' >/dev/null 2>&1; then
+
+          if has_svc "portal-api" || has_svc "portal"; then
             gcloud run services add-iam-policy-binding portal-api \
               --quiet \
               --project="$GCP_PROJECT_ID" \
               --region="$GCP_REGION" \
-              --member="serviceAccount:${GCP_ADMIN_SERVICE_ACCOUNT}" \
-              --role="roles/run.invoker"
+              --member="serviceAccount:${GCP_PORTAL_SERVICE_ACCOUNT}" \
+              --role="roles/run.invoker" &
+            pids+=($!)
           fi
 
-      - name: Wave 1 — Deploy cadence-demo Go service to Cloud Run
-        id: deploy-cadence-demo
-        if: contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'cadence-demo')
-        uses: google-github-actions/deploy-cloudrun@v3
-        with:
-          project_id: ${{ vars.GCP_PROJECT_ID }}
-          region: ${{ vars.GCP_REGION || 'us-central1' }}
-          service: cadence-demo
-          image: ${{ vars.GCP_REGION || 'us-central1' }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.GAR_REPOSITORY || 'portfolio' }}/cadence-demo:${{ github.sha }}
-          env_vars: |
-            APP_ENV=production
-            PG_MAX_CONNS=2
-            AI_PROVIDER=${{ vars.AI_PROVIDER || 'vertex' }}
-            GCP_PROJECT_ID=${{ vars.GCP_PROJECT_ID }}
-            GCP_LOCATION=${{ vars.GCP_LOCATION || 'global' }}
-            VERTEX_MODEL=${{ vars.VERTEX_MODEL || 'gemini-3.8-flash' }}
-            VERTEX_THINKING_LEVEL=${{ vars.VERTEX_THINKING_LEVEL || 'LOW' }}
-            VERTEX_EMBED_MODEL=${{ vars.VERTEX_EMBED_MODEL || 'gemini-embedding-2' }}
-            QDRANT_URL=${{ vars.QDRANT_URL || '' }}
-            AGENSI_CREATOR_HANDLE=${{ vars.AGENSI_CREATOR_HANDLE || 'aklapper' }}
-          flags: >-
-            --no-allow-unauthenticated
-            --network=default
-            --subnet=default
-            --vpc-egress=private-ranges-only
-            --service-account=${{ vars.GCP_CLOUDRUN_SERVICE_ACCOUNT || secrets.GCP_WIF_SERVICE_ACCOUNT }}
-            --remove-env-vars=GRPC_PORT,VERTEX_THINKING_BUDGET,DATABASE_URL,INTERNAL_AUTH_SECRET,QDRANT_API_KEY,AI_PRIVACY_DENYLIST,DOSSIER_PRIVACY_DENYLIST
-            --set-secrets=DATABASE_URL=DATABASE_URL:latest,INTERNAL_AUTH_SECRET=INTERNAL_AUTH_SECRET:latest${{ vars.QDRANT_URL != '' && ',QDRANT_API_KEY=QDRANT_API_KEY:latest' || '' }}${{ steps.optional-secrets.outputs.has_ai_privacy_denylist == 'true' && ',AI_PRIVACY_DENYLIST=AI_PRIVACY_DENYLIST:latest' || '' }}${{ steps.optional-secrets.outputs.has_dossier_privacy_denylist == 'true' && ',DOSSIER_PRIVACY_DENYLIST=DOSSIER_PRIVACY_DENYLIST:latest' || '' }}
-            --port=8080
-            --use-http2
-            --timeout=300
-            --min-instances=0
-            --max-instances=2
-            --memory=512Mi
-            --cpu=1
-            --cpu-throttling
+          if has_svc "admin-api" || has_svc "admin"; then
+            (
+              gcloud run services add-iam-policy-binding admin-api \
+                --quiet \
+                --project="$GCP_PROJECT_ID" \
+                --region="$GCP_REGION" \
+                --member="serviceAccount:${GCP_ADMIN_SERVICE_ACCOUNT}" \
+                --role="roles/run.invoker"
+              if gcloud run services describe portal-api --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)' >/dev/null 2>&1; then
+                gcloud run services add-iam-policy-binding portal-api \
+                  --quiet \
+                  --project="$GCP_PROJECT_ID" \
+                  --region="$GCP_REGION" \
+                  --member="serviceAccount:${GCP_ADMIN_SERVICE_ACCOUNT}" \
+                  --role="roles/run.invoker"
+              fi
+            ) &
+            pids+=($!)
+          fi
+
+          for pid in "${pids[@]}"; do
+            wait "$pid"
+          done
 
       - name: Resolve Wave 1 canonical *.run.app URLs for Wave 2 OIDC injection
         id: resolve-wave1-urls
@@ -956,41 +1139,63 @@ jobs:
         env:
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
           GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
-          PORTAL_API_DEPLOY_URL: ${{ steps.deploy-portal-api.outputs.url }}
-          ADMIN_API_DEPLOY_URL: ${{ steps.deploy-admin-api.outputs.url }}
-          AI_ASK_DEPLOY_URL: ${{ steps.deploy-ai-ask.outputs.url }}
-          CADENCE_DEMO_DEPLOY_URL: ${{ steps.deploy-cadence-demo.outputs.url }}
         run: |
           set -euo pipefail
-          PORTAL_API_SERVICE_URL="$PORTAL_API_DEPLOY_URL"
-          if [ -z "$PORTAL_API_SERVICE_URL" ]; then
-            PORTAL_API_SERVICE_URL="$(gcloud run services describe "portal-api" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)' 2>/dev/null || true)"
-          fi
+          SERVICES_JSON="$(gcloud run services list --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format=json)"
+          SERVICES_JSON="$SERVICES_JSON" node -e '
+            const fs = require("node:fs");
+            const list = JSON.parse(process.env.SERVICES_JSON || "[]");
+            const byName = new Map(list.map(s => [s?.metadata?.name, (s?.status?.url || "").replace(/\/$/, "")]));
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, [
+              `portal_api_service_url=${byName.get("portal-api") || ""}`,
+              `admin_api_service_url=${byName.get("admin-api") || ""}`,
+              `ai_ask_service_url=${byName.get("ai-ask") || ""}`,
+              `cadence_demo_service_url=${byName.get("cadence-demo") || ""}`,
+            ].join("\n") + "\n");
+          '
 
-          ADMIN_API_SERVICE_URL="$ADMIN_API_DEPLOY_URL"
-          if [ -z "$ADMIN_API_SERVICE_URL" ]; then
-            ADMIN_API_SERVICE_URL="$(gcloud run services describe "admin-api" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)' 2>/dev/null || true)"
-          fi
+  deploy-portal:
+    name: Deploy Wave 2 portal SSR
+    needs:
+      - resolve-plan
+      - ci-gate
+      - build-and-push
+      - migrate-db
+      - deploy-wave1
+    if: >-
+      always() &&
+      needs.resolve-plan.result == 'success' &&
+      (needs.ci-gate.result == 'success' || needs.ci-gate.result == 'skipped') &&
+      (needs.build-and-push.result == 'success' || needs.build-and-push.result == 'skipped') &&
+      (needs.migrate-db.result == 'success' || needs.migrate-db.result == 'skipped') &&
+      (needs.deploy-wave1.result == 'success' || needs.deploy-wave1.result == 'skipped') &&
+      needs.resolve-plan.outputs.deploy_cloud_run == 'true' &&
+      needs.resolve-plan.outputs.has_portal == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    outputs:
+      portal_url: ${{ steps.resolve-portal-url.outputs.portal_url }}
+      portal_service_url: ${{ steps.resolve-portal-url.outputs.portal_service_url }}
 
-          AI_ASK_SERVICE_URL="$AI_ASK_DEPLOY_URL"
-          if [ -z "$AI_ASK_SERVICE_URL" ]; then
-            AI_ASK_SERVICE_URL="$(gcloud run services describe "ai-ask" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)' 2>/dev/null || true)"
-          fi
+    steps:
+      - name: Checkout workflow metadata
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/workflows
 
-          CADENCE_DEMO_SERVICE_URL="$CADENCE_DEMO_DEPLOY_URL"
-          if [ -z "$CADENCE_DEMO_SERVICE_URL" ]; then
-            CADENCE_DEMO_SERVICE_URL="$(gcloud run services describe "cadence-demo" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)' 2>/dev/null || true)"
-          fi
+      - name: Authenticate to Google Cloud (WIF)
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_WIF_SERVICE_ACCOUNT }}
 
-          echo "portal_api_service_url=${PORTAL_API_SERVICE_URL}" >> "$GITHUB_OUTPUT"
-          echo "admin_api_service_url=${ADMIN_API_SERVICE_URL}" >> "$GITHUB_OUTPUT"
-          echo "ai_ask_service_url=${AI_ASK_SERVICE_URL}" >> "$GITHUB_OUTPUT"
-          echo "cadence_demo_service_url=${CADENCE_DEMO_SERVICE_URL}" >> "$GITHUB_OUTPUT"
+      - name: Setup gcloud CLI
+        uses: google-github-actions/setup-gcloud@v3
 
-      # Wave 2: SSR frontends consuming canonical Wave 1 *.run.app URLs
+      # Wave 2: SSR frontend consuming canonical Wave 1 *.run.app URLs
       - name: Wave 2 — Deploy portal SSR to Cloud Run (zero VPC / zero DB / least-privilege SA)
         id: deploy-portal
-        if: contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'portal')
         uses: google-github-actions/deploy-cloudrun@v3
         with:
           project_id: ${{ vars.GCP_PROJECT_ID }}
@@ -1004,9 +1209,9 @@ jobs:
             PUBLIC_GA_MEASUREMENT_ID=${{ vars.PUBLIC_GA_MEASUREMENT_ID || '' }}
             PUBLIC_GTM_ID=${{ vars.PUBLIC_GTM_ID || '' }}
             PUBLIC_GSC_VERIFICATION=${{ vars.PUBLIC_GSC_VERIFICATION || '' }}
-            PORTAL_API_URL=${{ steps.resolve-wave1-urls.outputs.portal_api_service_url || vars.PORTAL_API_URL || '' }}
-            CADENCE_DEMO_URL=${{ steps.resolve-wave1-urls.outputs.cadence_demo_service_url || vars.CADENCE_DEMO_URL || '' }}
-            AI_ASK_URL=${{ steps.resolve-wave1-urls.outputs.ai_ask_service_url || vars.AI_ASK_URL || '' }}
+            PORTAL_API_URL=${{ needs.deploy-wave1.outputs.portal_api_service_url || vars.PORTAL_API_URL || '' }}
+            CADENCE_DEMO_URL=${{ needs.deploy-wave1.outputs.cadence_demo_service_url || vars.CADENCE_DEMO_URL || '' }}
+            AI_ASK_URL=${{ needs.deploy-wave1.outputs.ai_ask_service_url || vars.AI_ASK_URL || '' }}
           flags: >-
             --allow-unauthenticated
             --clear-network
@@ -1022,7 +1227,6 @@ jobs:
             --cpu-throttling
 
       - name: Verify portal Cloud Run zero-VPC and zero-DB/salt isolation
-        if: contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'portal')
         shell: bash
         env:
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
@@ -1075,9 +1279,61 @@ jobs:
             }));
           '
 
+      - name: Resolve deployed portal URLs
+        id: resolve-portal-url
+        shell: bash
+        run: |
+          PORTAL_SERVICE_URL="${{ steps.deploy-portal.outputs.url }}"
+          PORTAL_URL="${{ vars.PUBLIC_PORTAL_URL || '' }}"
+          if [ -z "$PORTAL_URL" ]; then
+            PORTAL_URL="$PORTAL_SERVICE_URL"
+          fi
+          echo "portal_url=${PORTAL_URL}" >> "$GITHUB_OUTPUT"
+          echo "portal_service_url=${PORTAL_SERVICE_URL}" >> "$GITHUB_OUTPUT"
+
+  deploy-admin:
+    name: Deploy Wave 2 admin SSR (Direct IAP)
+    needs:
+      - resolve-plan
+      - ci-gate
+      - build-and-push
+      - migrate-db
+      - deploy-wave1
+    if: >-
+      always() &&
+      needs.resolve-plan.result == 'success' &&
+      (needs.ci-gate.result == 'success' || needs.ci-gate.result == 'skipped') &&
+      (needs.build-and-push.result == 'success' || needs.build-and-push.result == 'skipped') &&
+      (needs.migrate-db.result == 'success' || needs.migrate-db.result == 'skipped') &&
+      (needs.deploy-wave1.result == 'success' || needs.deploy-wave1.result == 'skipped') &&
+      needs.resolve-plan.outputs.deploy_cloud_run == 'true' &&
+      needs.resolve-plan.outputs.has_admin == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    outputs:
+      admin_url: ${{ steps.resolve-admin-url.outputs.admin_url }}
+      admin_service_url: ${{ steps.resolve-admin-url.outputs.admin_service_url }}
+
+    steps:
+      - name: Checkout workflow metadata
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/workflows
+
+      - name: Authenticate to Google Cloud (WIF)
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_WIF_SERVICE_ACCOUNT }}
+
+      - name: Setup gcloud CLI (with beta for Direct IAP)
+        uses: google-github-actions/setup-gcloud@v3
+        with:
+          install_components: beta
+
       - name: Wave 2 — Deploy admin SSR to Cloud Run (Direct IAP + zero VPC / zero DB / least-privilege SA)
         id: deploy-admin
-        if: contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'admin')
         shell: bash
         env:
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
@@ -1090,10 +1346,10 @@ jobs:
           PUBLIC_ANALYTICS_ENDPOINT: ${{ vars.PUBLIC_ANALYTICS_ENDPOINT || '' }}
           PUBLIC_GA_MEASUREMENT_ID: ${{ vars.PUBLIC_GA_MEASUREMENT_ID || '' }}
           PUBLIC_GTM_ID: ${{ vars.PUBLIC_GTM_ID || '' }}
-          ADMIN_API_URL: ${{ steps.resolve-wave1-urls.outputs.admin_api_service_url || vars.ADMIN_API_URL || '' }}
-          PORTAL_API_URL: ${{ steps.resolve-wave1-urls.outputs.portal_api_service_url || vars.PORTAL_API_URL || '' }}
-          CADENCE_DEMO_URL: ${{ steps.resolve-wave1-urls.outputs.cadence_demo_service_url || vars.CADENCE_DEMO_URL || '' }}
-          AI_ASK_URL: ${{ steps.resolve-wave1-urls.outputs.ai_ask_service_url || vars.AI_ASK_URL || '' }}
+          ADMIN_API_URL: ${{ needs.deploy-wave1.outputs.admin_api_service_url || vars.ADMIN_API_URL || '' }}
+          PORTAL_API_URL: ${{ needs.deploy-wave1.outputs.portal_api_service_url || vars.PORTAL_API_URL || '' }}
+          CADENCE_DEMO_URL: ${{ needs.deploy-wave1.outputs.cadence_demo_service_url || vars.CADENCE_DEMO_URL || '' }}
+          AI_ASK_URL: ${{ needs.deploy-wave1.outputs.ai_ask_service_url || vars.AI_ASK_URL || '' }}
         run: |
           set -euo pipefail
           if [ -z "$ADMIN_SSR_SA" ]; then
@@ -1127,7 +1383,6 @@ jobs:
           echo "url=${ADMIN_URL_OUT}" >> "$GITHUB_OUTPUT"
 
       - name: Verify admin Cloud Run zero-VPC, IAP, and HMAC-only secret isolation
-        if: contains(fromJson(needs.resolve-plan.outputs.cloud_run_services_json), 'admin')
         shell: bash
         env:
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
@@ -1188,70 +1443,30 @@ jobs:
         env:
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
           GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
-          CLOUD_RUN_SERVICES_JSON: ${{ needs.resolve-plan.outputs.cloud_run_services_json }}
           ADMIN_URL: ${{ vars.PUBLIC_ADMIN_URL || 'https://admin.andrew-k.us' }}
         run: |
-          for svc in $(node -e 'console.log(JSON.parse(process.env.CLOUD_RUN_SERVICES_JSON).join(" "))'); do
-            if [ "$svc" = "admin" ]; then
-              domain="${ADMIN_URL#https://}"
-              domain="${domain#http://}"
-              domain="${domain%%/*}"
-              if [ -n "$domain" ] && [[ "$domain" != *.run.app ]]; then
-                if gcloud beta run domain-mappings describe --quiet --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --domain="$domain" >/dev/null 2>&1; then
-                  echo "✓ Domain mapping already exists: ${domain} -> admin"
-                else
-                  gcloud beta run domain-mappings create --quiet --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --service="admin" --domain="$domain"
-                fi
-              fi
+          domain="${ADMIN_URL#https://}"
+          domain="${domain#http://}"
+          domain="${domain%%/*}"
+          if [ -n "$domain" ] && [[ "$domain" != *.run.app ]]; then
+            if gcloud beta run domain-mappings describe --quiet --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --domain="$domain" >/dev/null 2>&1; then
+              echo "✓ Domain mapping already exists: ${domain} -> admin"
+            else
+              gcloud beta run domain-mappings create --quiet --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --service="admin" --domain="$domain"
             fi
-          done
+          fi
 
-      - name: Resolve deployed portal and admin URLs
-        id: resolve-urls
+      - name: Resolve deployed admin URLs
+        id: resolve-admin-url
         shell: bash
-        env:
-          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-          GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
         run: |
-          PORTAL_SERVICE_URL="${{ steps.deploy-portal.outputs.url }}"
-          if [ -z "$PORTAL_SERVICE_URL" ]; then
-            PORTAL_SERVICE_URL="$(gcloud run services describe "portal" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)' 2>/dev/null || true)"
-          fi
-
           ADMIN_SERVICE_URL="${{ steps.deploy-admin.outputs.url }}"
-          if [ -z "$ADMIN_SERVICE_URL" ]; then
-            ADMIN_SERVICE_URL="$(gcloud run services describe "admin" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)' 2>/dev/null || true)"
-          fi
-
-          PORTAL_URL="${{ vars.PUBLIC_PORTAL_URL || '' }}"
-          if [ -z "$PORTAL_URL" ]; then
-            PORTAL_URL="$PORTAL_SERVICE_URL"
-          fi
-
           ADMIN_URL="${{ vars.PUBLIC_ADMIN_URL || '' }}"
           if [ -z "$ADMIN_URL" ]; then
             ADMIN_URL="$ADMIN_SERVICE_URL"
           fi
-
-          echo "portal_url=${PORTAL_URL}" >> "$GITHUB_OUTPUT"
           echo "admin_url=${ADMIN_URL}" >> "$GITHUB_OUTPUT"
-          echo "portal_service_url=${PORTAL_SERVICE_URL}" >> "$GITHUB_OUTPUT"
           echo "admin_service_url=${ADMIN_SERVICE_URL}" >> "$GITHUB_OUTPUT"
-
-      - name: Write Cloud Run deployment summary
-        shell: bash
-        run: |
-          {
-            echo "### Pure Cloud Run 6-Service Deploy (production)"
-            echo "- Deployed services: \`${{ needs.resolve-plan.outputs.cloud_run_services_json }}\`"
-            echo "- Wave 1 portal-api (portal_app): ${{ steps.resolve-wave1-urls.outputs.portal_api_service_url }}"
-            echo "- Wave 1 admin-api (admin_app): ${{ steps.resolve-wave1-urls.outputs.admin_api_service_url }}"
-            echo "- Wave 1 ai-ask: ${{ steps.resolve-wave1-urls.outputs.ai_ask_service_url }}"
-            echo "- Wave 1 cadence-demo: ${{ steps.resolve-wave1-urls.outputs.cadence_demo_service_url }}"
-            echo "- Wave 2 portal (public, zero VPC/DB): ${{ steps.resolve-urls.outputs.portal_url }}"
-            echo "- Wave 2 admin (Direct IAP, zero VPC/DB): ${{ steps.resolve-urls.outputs.admin_url }}"
-            echo "- Image tag: \`${{ github.sha }}\`"
-          } >> "$GITHUB_STEP_SUMMARY"
 
   post-deploy-e2e:
     name: Live E2E & IAP smoke (${{ matrix.engine }})
@@ -1260,17 +1475,21 @@ jobs:
       - ci-gate
       - build-and-push
       - migrate-db
-      - deploy-cloud-run
+      - deploy-wave1
+      - deploy-portal
+      - deploy-admin
     if: >-
       always() &&
       needs.resolve-plan.result == 'success' &&
       (needs.ci-gate.result == 'success' || needs.ci-gate.result == 'skipped') &&
       (needs.build-and-push.result == 'success' || needs.build-and-push.result == 'skipped') &&
       (needs.migrate-db.result == 'success' || needs.migrate-db.result == 'skipped') &&
-      (needs.deploy-cloud-run.result == 'success' || needs.deploy-cloud-run.result == 'skipped') &&
+      (needs.deploy-wave1.result == 'success' || needs.deploy-wave1.result == 'skipped') &&
+      (needs.deploy-portal.result == 'success' || needs.deploy-portal.result == 'skipped') &&
+      (needs.deploy-admin.result == 'success' || needs.deploy-admin.result == 'skipped') &&
       needs.resolve-plan.outputs.run_smoke_e2e == 'true' &&
       (
-        needs.deploy-cloud-run.outputs.portal_url != '' ||
+        needs.resolve-plan.outputs.has_cloud_run == 'true' ||
         needs.resolve-plan.outputs.deploy_cloud_run == 'false'
       )
     runs-on: ubuntu-latest
@@ -1300,48 +1519,49 @@ jobs:
         env:
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
           GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
-          DEPLOYED_PORTAL_URL: ${{ needs.deploy-cloud-run.outputs.portal_url }}
-          DEPLOYED_ADMIN_URL: ${{ needs.deploy-cloud-run.outputs.admin_url }}
-          DEPLOYED_PORTAL_SERVICE_URL: ${{ needs.deploy-cloud-run.outputs.portal_service_url }}
-          DEPLOYED_ADMIN_SERVICE_URL: ${{ needs.deploy-cloud-run.outputs.admin_service_url }}
-          DEPLOYED_PORTAL_API_SERVICE_URL: ${{ needs.deploy-cloud-run.outputs.portal_api_service_url }}
-          DEPLOYED_ADMIN_API_SERVICE_URL: ${{ needs.deploy-cloud-run.outputs.admin_api_service_url }}
-          DEPLOYED_AI_ASK_SERVICE_URL: ${{ needs.deploy-cloud-run.outputs.ai_ask_service_url }}
-          DEPLOYED_CADENCE_DEMO_SERVICE_URL: ${{ needs.deploy-cloud-run.outputs.cadence_demo_service_url }}
+          DEPLOYED_PORTAL_URL: ${{ needs.deploy-portal.outputs.portal_url }}
+          DEPLOYED_ADMIN_URL: ${{ needs.deploy-admin.outputs.admin_url }}
+          DEPLOYED_PORTAL_SERVICE_URL: ${{ needs.deploy-portal.outputs.portal_service_url }}
+          DEPLOYED_ADMIN_SERVICE_URL: ${{ needs.deploy-admin.outputs.admin_service_url }}
+          DEPLOYED_PORTAL_API_SERVICE_URL: ${{ needs.deploy-wave1.outputs.portal_api_service_url }}
+          DEPLOYED_ADMIN_API_SERVICE_URL: ${{ needs.deploy-wave1.outputs.admin_api_service_url }}
+          DEPLOYED_AI_ASK_SERVICE_URL: ${{ needs.deploy-wave1.outputs.ai_ask_service_url }}
+          DEPLOYED_CADENCE_DEMO_SERVICE_URL: ${{ needs.deploy-wave1.outputs.cadence_demo_service_url }}
           PUBLIC_PORTAL_URL: ${{ vars.PUBLIC_PORTAL_URL || '' }}
           PUBLIC_ADMIN_URL: ${{ vars.PUBLIC_ADMIN_URL || '' }}
         run: |
           set -euo pipefail
-          describe_url() {
-            local svc="$1"
-            local existing="$2"
-            if [ -n "$existing" ]; then
-              echo "${existing%/}"
-              return
-            fi
-            local resolved
-            resolved="$(gcloud run services describe "$svc" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)' 2>/dev/null || true)"
-            echo "${resolved%/}"
-          }
+          SERVICES_JSON=""
+          if [ -z "$DEPLOYED_PORTAL_SERVICE_URL" ] || [ -z "$DEPLOYED_ADMIN_SERVICE_URL" ] || [ -z "$DEPLOYED_PORTAL_API_SERVICE_URL" ] || [ -z "$DEPLOYED_ADMIN_API_SERVICE_URL" ] || [ -z "$DEPLOYED_AI_ASK_SERVICE_URL" ] || [ -z "$DEPLOYED_CADENCE_DEMO_SERVICE_URL" ]; then
+            SERVICES_JSON="$(gcloud run services list --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format=json)"
+          fi
 
-          PORTAL_SERVICE_URL="$(describe_url portal "$DEPLOYED_PORTAL_SERVICE_URL")"
-          ADMIN_SERVICE_URL="$(describe_url admin "$DEPLOYED_ADMIN_SERVICE_URL")"
-          PORTAL_API_SERVICE_URL="$(describe_url portal-api "$DEPLOYED_PORTAL_API_SERVICE_URL")"
-          ADMIN_API_SERVICE_URL="$(describe_url admin-api "$DEPLOYED_ADMIN_API_SERVICE_URL")"
-          AI_ASK_SERVICE_URL="$(describe_url ai-ask "$DEPLOYED_AI_ASK_SERVICE_URL")"
-          CADENCE_DEMO_SERVICE_URL="$(describe_url cadence-demo "$DEPLOYED_CADENCE_DEMO_SERVICE_URL")"
+          SERVICES_JSON="$SERVICES_JSON" node -e '
+            const fs = require("node:fs");
+            const list = process.env.SERVICES_JSON ? JSON.parse(process.env.SERVICES_JSON) : [];
+            const byName = new Map(list.map(s => [s?.metadata?.name, (s?.status?.url || "").replace(/\/$/, "")]));
+            const pick = (envVal, name) => (envVal || byName.get(name) || "").replace(/\/$/, "");
 
-          PORTAL_URL="${DEPLOYED_PORTAL_URL:-${PUBLIC_PORTAL_URL:-$PORTAL_SERVICE_URL}}"
-          ADMIN_URL="${DEPLOYED_ADMIN_URL:-${PUBLIC_ADMIN_URL:-$ADMIN_SERVICE_URL}}"
+            const portalServiceUrl = pick(process.env.DEPLOYED_PORTAL_SERVICE_URL, "portal");
+            const adminServiceUrl = pick(process.env.DEPLOYED_ADMIN_SERVICE_URL, "admin");
+            const portalApiServiceUrl = pick(process.env.DEPLOYED_PORTAL_API_SERVICE_URL, "portal-api");
+            const adminApiServiceUrl = pick(process.env.DEPLOYED_ADMIN_API_SERVICE_URL, "admin-api");
+            const aiAskServiceUrl = pick(process.env.DEPLOYED_AI_ASK_SERVICE_URL, "ai-ask");
+            const cadenceDemoServiceUrl = pick(process.env.DEPLOYED_CADENCE_DEMO_SERVICE_URL, "cadence-demo");
+            const portalUrl = (process.env.DEPLOYED_PORTAL_URL || process.env.PUBLIC_PORTAL_URL || portalServiceUrl).replace(/\/$/, "");
+            const adminUrl = (process.env.DEPLOYED_ADMIN_URL || process.env.PUBLIC_ADMIN_URL || adminServiceUrl).replace(/\/$/, "");
 
-          echo "portal_url=${PORTAL_URL%/}" >> "$GITHUB_OUTPUT"
-          echo "admin_url=${ADMIN_URL%/}" >> "$GITHUB_OUTPUT"
-          echo "portal_service_url=${PORTAL_SERVICE_URL}" >> "$GITHUB_OUTPUT"
-          echo "admin_service_url=${ADMIN_SERVICE_URL}" >> "$GITHUB_OUTPUT"
-          echo "portal_api_service_url=${PORTAL_API_SERVICE_URL}" >> "$GITHUB_OUTPUT"
-          echo "admin_api_service_url=${ADMIN_API_SERVICE_URL}" >> "$GITHUB_OUTPUT"
-          echo "ai_ask_service_url=${AI_ASK_SERVICE_URL}" >> "$GITHUB_OUTPUT"
-          echo "cadence_demo_service_url=${CADENCE_DEMO_SERVICE_URL}" >> "$GITHUB_OUTPUT"
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, [
+              `portal_url=${portalUrl}`,
+              `admin_url=${adminUrl}`,
+              `portal_service_url=${portalServiceUrl}`,
+              `admin_service_url=${adminServiceUrl}`,
+              `portal_api_service_url=${portalApiServiceUrl}`,
+              `admin_api_service_url=${adminApiServiceUrl}`,
+              `ai_ask_service_url=${aiAskServiceUrl}`,
+              `cadence_demo_service_url=${cadenceDemoServiceUrl}`,
+            ].join("\n") + "\n");
+          '
 
       - name: Mint WIF OIDC ID token (portal)
         id: id-token-portal
@@ -1459,7 +1679,7 @@ jobs:
             echo "{\"event\":\"cd.post_deploy_smoke.verified\",\"seam\":\"DELTA_AUDIT_GAP\",\"service\":\"admin-iap-edge\",\"httpStatus\":${unauth_status}}"
           fi
 
-          # 2. Verify WIF-authenticated /health on all 5 Cloud Run services (/healthz is reserved by Cloud Run GFE).
+          # 2. Verify WIF-authenticated /health on all 6 Cloud Run services (/healthz is reserved by Cloud Run GFE).
           probe_service() {
             local svc="$1"
             local url="$2"
@@ -1519,8 +1739,7 @@ jobs:
           if [ "${{ matrix.engine }}" = "chromium" ]; then
             if ! command -v google-chrome >/dev/null 2>&1 && ! command -v google-chrome-stable >/dev/null 2>&1; then
               pnpm exec playwright install --with-deps chrome ffmpeg
-            else
-              pnpm exec playwright install-deps chrome
+            elif [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
               pnpm exec playwright install ffmpeg
             fi
           elif [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
@@ -1540,6 +1759,22 @@ jobs:
           else
             pnpm --dir apps/portal/portal-e2e exec playwright test --grep @smoke --project="${{ matrix.engine }}"
           fi
+
+      - name: Write Cloud Run deployment summary
+        if: matrix.engine == 'chromium'
+        shell: bash
+        run: |
+          {
+            echo "### Pure Cloud Run 6-Service Deploy (production)"
+            echo "- Deployed services: \`${{ needs.resolve-plan.outputs.cloud_run_services_json }}\`"
+            echo "- Wave 1 portal-api (portal_app): ${{ steps.resolve-smoke-urls.outputs.portal_api_service_url }}"
+            echo "- Wave 1 admin-api (admin_app): ${{ steps.resolve-smoke-urls.outputs.admin_api_service_url }}"
+            echo "- Wave 1 ai-ask: ${{ steps.resolve-smoke-urls.outputs.ai_ask_service_url }}"
+            echo "- Wave 1 cadence-demo: ${{ steps.resolve-smoke-urls.outputs.cadence_demo_service_url }}"
+            echo "- Wave 2 portal (public, zero VPC/DB): ${{ steps.resolve-smoke-urls.outputs.portal_url }}"
+            echo "- Wave 2 admin (Direct IAP, zero VPC/DB): ${{ steps.resolve-smoke-urls.outputs.admin_url }}"
+            echo "- Image tag: \`${{ github.sha }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload live smoke Playwright report
         if: failure()

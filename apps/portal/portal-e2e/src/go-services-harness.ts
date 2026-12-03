@@ -57,6 +57,13 @@ function ensureSharedBinaryDir(): string {
   return dir;
 }
 
+const PREBUILT_BINARY_ENV_KEYS: Readonly<Record<'portal-api' | 'ai-ask' | 'cadence-demo', string>> =
+  {
+    'portal-api': 'PORTAL_API_BIN',
+    'ai-ask': 'AI_ASK_BIN',
+    'cadence-demo': 'CADENCE_DEMO_BIN',
+  };
+
 export function compileGoServiceBinary(
   serviceName: 'portal-api' | 'ai-ask' | 'cadence-demo',
   appDir: string,
@@ -65,6 +72,11 @@ export function compileGoServiceBinary(
   const cached = compiledBinaries.get(key);
   if (cached && existsSync(cached)) {
     return cached;
+  }
+  const prebuiltPath = process.env[PREBUILT_BINARY_ENV_KEYS[serviceName]]?.trim();
+  if (prebuiltPath && existsSync(prebuiltPath)) {
+    compiledBinaries.set(key, prebuiltPath);
+    return prebuiltPath;
   }
   const dir = ensureSharedBinaryDir();
   const outPath = join(dir, serviceName);

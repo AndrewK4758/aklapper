@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 export interface DockerServiceSpec {
   readonly service: string;
@@ -66,6 +68,20 @@ const DB_BACKED_API_E2E_PROJECTS = new Set([
   'go-cadence-demo-e2e',
 ]);
 const GO_DEPENDENT_NON_GO_PROJECTS = new Set(['node-db', 'tooling', 'admin-e2e']);
+const PROTO_EXACT_PATHS = new Set(['buf.yaml', 'buf.gen.yaml']);
+const PROTO_PATH_PREFIXES = [
+  'proto/',
+  'packages/go/kit/gen/',
+  'packages/node/runtime/src/grpc/gen/',
+] as const;
+
+export function isProtoCheckTriggerPath(filePath: string): boolean {
+  const normalized = filePath.replaceAll('\\', '/').replace(/^\.\//, '');
+  if (PROTO_EXACT_PATHS.has(normalized)) {
+    return true;
+  }
+  return PROTO_PATH_PREFIXES.some(prefix => normalized.startsWith(prefix));
+}
 
 export interface CiPlanInput {
   readonly runAll: boolean;
@@ -78,12 +94,14 @@ export interface CiPlanInput {
   readonly testProjects: readonly string[];
   readonly e2eProjects: readonly string[];
   readonly migrateDb?: boolean;
+  readonly changedFiles?: readonly string[];
 }
 
 export interface CiPlanOutput {
   readonly runAll: boolean;
   readonly base: string;
   readonly head: string;
+  readonly hasProtoCheck: boolean;
   readonly hasLint: boolean;
   readonly hasTypecheck: boolean;
   readonly hasBuild: boolean;
@@ -142,11 +160,17 @@ export function buildCiPlan(input: CiPlanInput): CiPlanOutput {
   );
   const needsTestDb = input.testProjects.some(project => DB_BACKED_TEST_PROJECTS.has(project));
   const needsApiE2eDb = apiE2eProjects.some(project => DB_BACKED_API_E2E_PROJECTS.has(project));
+  const hasProtoCheck = Boolean(
+    input.runAll ||
+    input.changedFiles === undefined ||
+    input.changedFiles.some(isProtoCheckTriggerPath),
+  );
 
   return {
     runAll: input.runAll,
     base: input.base ?? '',
     head: input.head ?? 'HEAD',
+    hasProtoCheck,
     hasLint: input.lintProjects.length > 0,
     hasTypecheck: input.typecheckProjects.length > 0,
     hasBuild: input.buildProjects.length > 0 || playwrightBuildProjects.length > 0,
@@ -172,6 +196,7 @@ export function formatGithubOutputs(plan: CiPlanOutput): Record<string, string> 
     run_all: String(plan.runAll),
     base: plan.base,
     head: plan.head,
+    has_proto_check: String(plan.hasProtoCheck),
     has_lint: String(plan.hasLint),
     has_typecheck: String(plan.hasTypecheck),
     has_build: String(plan.hasBuild),
@@ -232,22 +257,55 @@ export function parseCiPlanCliArgs(argv: readonly string[]): ParsedCiPlanCliArgs
   return migrateDb !== undefined ? { runAll, base, head, migrateDb } : { runAll, base, head };
 }
 
-function queryNxProjects(
-  options: { runAll: boolean; base?: string; head?: string },
-  target?: string,
-): string[] {
-  const args = ['exec', 'nx', 'show', 'projects', '--json'];
-  if (!options.runAll) {
-    args.push('--affected');
-    if (options.base) {
-      args.push(`--base=${options.base}`);
+interface NxGraphNode {
+  readonly data?: {
+    readonly targets?: Readonly<Record<string, unknown>>;
+  };
+}
+
+interface NxGraphFile {
+  readonly graph?: {
+    readonly nodes?: Readonly<Record<string, NxGraphNode>>;
+  };
+}
+
+function loadNxProjectTargets(): Map<string, ReadonlySet<string>> {
+  const tempDir = mkdtempSync(join(tmpdir(), 'aklapper-ci-plan-'));
+  const graphFile = join(tempDir, 'graph.json');
+  try {
+    execFileSync('pnpm', ['exec', 'nx', 'graph', `--file=${graphFile}`], {
+      stdio: 'pipe',
+      env: {
+        ...process.env,
+        NX_DAEMON: 'false',
+      },
+    });
+    const parsed = JSON.parse(readFileSync(graphFile, 'utf8')) as NxGraphFile;
+    const nodes = parsed.graph?.nodes;
+    if (!nodes || typeof nodes !== 'object') {
+      throw new Error('Expected graph.nodes object from nx graph output');
     }
-    if (options.head) {
-      args.push(`--head=${options.head}`);
+    const targetMap = new Map<string, ReadonlySet<string>>();
+    for (const [projectName, node] of Object.entries(nodes)) {
+      const targets = node?.data?.targets;
+      targetMap.set(
+        projectName,
+        new Set(targets && typeof targets === 'object' ? Object.keys(targets) : []),
+      );
     }
+    return targetMap;
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
   }
-  if (target) {
-    args.push(`--with-target=${target}`);
+}
+
+function queryNxAffectedProjects(options: { base?: string; head?: string }): string[] {
+  const args = ['exec', 'nx', 'show', 'projects', '--json', '--affected'];
+  if (options.base) {
+    args.push(`--base=${options.base}`);
+  }
+  if (options.head) {
+    args.push(`--head=${options.head}`);
   }
 
   const raw = execFileSync('pnpm', args, {
@@ -268,19 +326,52 @@ function queryNxProjects(
   return parsed.filter((item): item is string => typeof item === 'string');
 }
 
+function queryChangedFiles(base: string, head: string): readonly string[] | undefined {
+  if (!base) {
+    return undefined;
+  }
+  try {
+    const raw = execFileSync('git', ['diff', '--name-only', `${base}...${head}`], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+    if (!raw) {
+      return [];
+    }
+    return raw
+      .split('\n')
+      .map(line => line.trim())
+      .filter(Boolean);
+  } catch {
+    // Fail-closed: if git diff cannot resolve base...head, treat changedFiles as unknown so proto-check runs.
+    return undefined;
+  }
+}
+
+function projectsWithTarget(
+  projects: readonly string[],
+  targetMap: ReadonlyMap<string, ReadonlySet<string>>,
+  target: string,
+): string[] {
+  return projects.filter(project => targetMap.get(project)?.has(target) ?? false);
+}
+
 function main(): void {
   const parsed = parseCiPlanCliArgs(process.argv.slice(2));
   const base = parsed.base ?? process.env['NX_BASE']?.trim() ?? '';
   const head = parsed.head ?? process.env['NX_HEAD']?.trim() ?? 'HEAD';
   const runAll = parsed.runAll || !base;
 
-  const queryOptions = { runAll, base: base || undefined, head };
-  const affectedAll = queryNxProjects(queryOptions);
-  const lintProjects = queryNxProjects(queryOptions, 'lint');
-  const typecheckProjects = queryNxProjects(queryOptions, 'typecheck');
-  const buildProjects = queryNxProjects(queryOptions, 'build');
-  const testProjects = queryNxProjects(queryOptions, 'test');
-  const e2eProjects = queryNxProjects(queryOptions, 'e2e');
+  const targetMap = loadNxProjectTargets();
+  const affectedAll = runAll
+    ? Array.from(targetMap.keys()).sort()
+    : queryNxAffectedProjects({ base: base || undefined, head });
+  const lintProjects = projectsWithTarget(affectedAll, targetMap, 'lint');
+  const typecheckProjects = projectsWithTarget(affectedAll, targetMap, 'typecheck');
+  const buildProjects = projectsWithTarget(affectedAll, targetMap, 'build');
+  const testProjects = projectsWithTarget(affectedAll, targetMap, 'test');
+  const e2eProjects = projectsWithTarget(affectedAll, targetMap, 'e2e');
+  const changedFiles = runAll ? undefined : queryChangedFiles(base, head);
 
   const plan = buildCiPlan({
     runAll,
@@ -293,6 +384,7 @@ function main(): void {
     testProjects,
     e2eProjects,
     migrateDb: parsed.migrateDb ?? process.env['INPUT_MIGRATE_DB'] === 'true',
+    changedFiles,
   });
 
   const outputs = formatGithubOutputs(plan);
@@ -310,7 +402,7 @@ function main(): void {
       '### Nx Affected Execution Plan',
       `- **Mode:** ${plan.runAll ? 'all projects' : `affected (\`${plan.base.slice(0, 12)}\` → \`${plan.head.slice(0, 12)}\`)`}`,
       `- **Affected projects (${affectedAll.length}):** ${affectedAll.length > 0 ? affectedAll.map(p => `\`${p}\``).join(', ') : '_none_'}`,
-      `- **Jobs scheduled:** lint=${plan.hasLint}, typecheck=${plan.hasTypecheck}, build=${plan.hasBuild}, test=${plan.hasTest} (pg=${plan.needsTestDb}), api-e2e=${plan.hasApiE2e} (pg=${plan.needsApiE2eDb}), playwright=${plan.playwrightApps.join(', ') || 'none'}, docker=${plan.dockerServices.map(s => s.service).join(', ') || 'none'}`,
+      `- **Jobs scheduled:** proto=${plan.hasProtoCheck}, lint=${plan.hasLint}, typecheck=${plan.hasTypecheck}, build=${plan.hasBuild}, test=${plan.hasTest} (pg=${plan.needsTestDb}), api-e2e=${plan.hasApiE2e} (pg=${plan.needsApiE2eDb}), playwright=${plan.playwrightApps.join(', ') || 'none'}, docker=${plan.dockerServices.map(s => s.service).join(', ') || 'none'}`,
       `- **Go toolchain required:** ${plan.needsGo}`,
       '',
     ].join('\n');
