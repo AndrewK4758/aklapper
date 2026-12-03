@@ -14,8 +14,10 @@ import { createRequestHandler, RouterContextProvider, type ServerBuild } from 'r
 
 import { AUTH_LOG_REDACT_PATHS } from './auth.ts';
 import { loadWorkspaceEnv } from './env.ts';
+import { listActivePortalIpBlocks, recordPortalBlockedIpHit } from './grpc/portal-client.ts';
 import { collectHopByHopNames } from './http-hygiene.ts';
 import { SINGLE_PROXY_HOP } from './http.ts';
+import { createDynamicIpBlocklist, parseStaticBlockedCidrs } from './ip-blocklist.ts';
 import { extractCorrelationId, logDiagnosticError, requestContextKey } from './request-context.ts';
 
 export interface SsrServerOptions {
@@ -252,6 +254,60 @@ export async function createSsrServer(options: SsrServerOptions): Promise<SsrSer
       message: `Too many requests. Retry in ${context.after}.`,
     }),
   });
+
+  if (serviceName === 'portal-ssr') {
+    const portalApiBaseUrl = process.env['PORTAL_API_URL']?.trim();
+    const blocklist = createDynamicIpBlocklist({
+      staticCidrs: parseStaticBlockedCidrs(process.env['PORTAL_BLOCKED_CIDRS']),
+      ttlMs: 30_000,
+      fetchDynamicCidrs: async () => {
+        if (!portalApiBaseUrl) return [];
+        return listActivePortalIpBlocks({
+          baseUrl: portalApiBaseUrl,
+          correlationId: 'portal-ip-blocklist-sync',
+          internalAuth: { role: 'service', subject: 'portal-ssr' },
+          timeoutMs: 1_500,
+        });
+      },
+    });
+
+    app.addHook('onRequest', async (request, reply) => {
+      const pathOnly = request.url.split('?', 1)[0] ?? '';
+      if (pathOnly === '/health' || pathOnly === '/healthz') {
+        return;
+      }
+      const matchedCidr = await blocklist.match(request.ip);
+      if (!matchedCidr) return;
+      const { correlationId } = extractCorrelationId(request.headers);
+      request.log.warn(
+        {
+          seam_type: 'RULE_DIVERGENCE',
+          event: 'portal.ip_blocklist.blocked',
+          matchedCidr,
+          path: pathOnly,
+          correlationId,
+          service: serviceName,
+        },
+        'Blocked request from denied IP/CIDR',
+      );
+      if (portalApiBaseUrl) {
+        void recordPortalBlockedIpHit(
+          {
+            baseUrl: portalApiBaseUrl,
+            correlationId,
+            internalAuth: { role: 'service', subject: 'portal-ssr' },
+            timeoutMs: 1_000,
+          },
+          matchedCidr,
+        ).catch(() => undefined);
+      }
+      return reply.code(403).send({
+        statusCode: 403,
+        error: 'FORBIDDEN',
+        message: 'Access denied.',
+      });
+    });
+  }
 
   if (serviceName === 'admin-ssr') {
     const passwordLoginLimiter = app.rateLimit({ max: 20, timeWindow: '1 minute' });

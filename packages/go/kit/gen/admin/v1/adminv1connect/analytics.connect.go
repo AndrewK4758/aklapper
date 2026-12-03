@@ -45,6 +45,18 @@ const (
 	// AdminAnalyticsServiceIngestAdminAnalyticsProcedure is the fully-qualified name of the
 	// AdminAnalyticsService's IngestAdminAnalytics RPC.
 	AdminAnalyticsServiceIngestAdminAnalyticsProcedure = "/admin.v1.AdminAnalyticsService/IngestAdminAnalytics"
+	// AdminAnalyticsServiceGetAnalyticsSessionDetailProcedure is the fully-qualified name of the
+	// AdminAnalyticsService's GetAnalyticsSessionDetail RPC.
+	AdminAnalyticsServiceGetAnalyticsSessionDetailProcedure = "/admin.v1.AdminAnalyticsService/GetAnalyticsSessionDetail"
+	// AdminAnalyticsServiceSetAnalyticsSessionBotFlagProcedure is the fully-qualified name of the
+	// AdminAnalyticsService's SetAnalyticsSessionBotFlag RPC.
+	AdminAnalyticsServiceSetAnalyticsSessionBotFlagProcedure = "/admin.v1.AdminAnalyticsService/SetAnalyticsSessionBotFlag"
+	// AdminAnalyticsServiceUpsertIpBlockRuleProcedure is the fully-qualified name of the
+	// AdminAnalyticsService's UpsertIpBlockRule RPC.
+	AdminAnalyticsServiceUpsertIpBlockRuleProcedure = "/admin.v1.AdminAnalyticsService/UpsertIpBlockRule"
+	// AdminAnalyticsServiceDeleteIpBlockRuleProcedure is the fully-qualified name of the
+	// AdminAnalyticsService's DeleteIpBlockRule RPC.
+	AdminAnalyticsServiceDeleteIpBlockRuleProcedure = "/admin.v1.AdminAnalyticsService/DeleteIpBlockRule"
 )
 
 // AdminAnalyticsServiceClient is a client for the admin.v1.AdminAnalyticsService service.
@@ -53,6 +65,10 @@ type AdminAnalyticsServiceClient interface {
 	GetAnalyticsSummary(context.Context, *connect.Request[v1.GetAnalyticsSummaryRequest]) (*connect.Response[v1.GetAnalyticsSummaryResponse], error)
 	GetAnalyticsBreakdowns(context.Context, *connect.Request[v1.GetAnalyticsBreakdownsRequest]) (*connect.Response[v1.GetAnalyticsBreakdownsResponse], error)
 	IngestAdminAnalytics(context.Context, *connect.Request[v1.IngestAdminAnalyticsRequest]) (*connect.Response[v1.IngestAdminAnalyticsResponse], error)
+	GetAnalyticsSessionDetail(context.Context, *connect.Request[v1.GetAnalyticsSessionDetailRequest]) (*connect.Response[v1.GetAnalyticsSessionDetailResponse], error)
+	SetAnalyticsSessionBotFlag(context.Context, *connect.Request[v1.SetAnalyticsSessionBotFlagRequest]) (*connect.Response[v1.SetAnalyticsSessionBotFlagResponse], error)
+	UpsertIpBlockRule(context.Context, *connect.Request[v1.UpsertIpBlockRuleRequest]) (*connect.Response[v1.UpsertIpBlockRuleResponse], error)
+	DeleteIpBlockRule(context.Context, *connect.Request[v1.DeleteIpBlockRuleRequest]) (*connect.Response[v1.DeleteIpBlockRuleResponse], error)
 }
 
 // NewAdminAnalyticsServiceClient constructs a client for the admin.v1.AdminAnalyticsService
@@ -90,15 +106,43 @@ func NewAdminAnalyticsServiceClient(httpClient connect.HTTPClient, baseURL strin
 			connect.WithSchema(adminAnalyticsServiceMethods.ByName("IngestAdminAnalytics")),
 			connect.WithClientOptions(opts...),
 		),
+		getAnalyticsSessionDetail: connect.NewClient[v1.GetAnalyticsSessionDetailRequest, v1.GetAnalyticsSessionDetailResponse](
+			httpClient,
+			baseURL+AdminAnalyticsServiceGetAnalyticsSessionDetailProcedure,
+			connect.WithSchema(adminAnalyticsServiceMethods.ByName("GetAnalyticsSessionDetail")),
+			connect.WithClientOptions(opts...),
+		),
+		setAnalyticsSessionBotFlag: connect.NewClient[v1.SetAnalyticsSessionBotFlagRequest, v1.SetAnalyticsSessionBotFlagResponse](
+			httpClient,
+			baseURL+AdminAnalyticsServiceSetAnalyticsSessionBotFlagProcedure,
+			connect.WithSchema(adminAnalyticsServiceMethods.ByName("SetAnalyticsSessionBotFlag")),
+			connect.WithClientOptions(opts...),
+		),
+		upsertIpBlockRule: connect.NewClient[v1.UpsertIpBlockRuleRequest, v1.UpsertIpBlockRuleResponse](
+			httpClient,
+			baseURL+AdminAnalyticsServiceUpsertIpBlockRuleProcedure,
+			connect.WithSchema(adminAnalyticsServiceMethods.ByName("UpsertIpBlockRule")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteIpBlockRule: connect.NewClient[v1.DeleteIpBlockRuleRequest, v1.DeleteIpBlockRuleResponse](
+			httpClient,
+			baseURL+AdminAnalyticsServiceDeleteIpBlockRuleProcedure,
+			connect.WithSchema(adminAnalyticsServiceMethods.ByName("DeleteIpBlockRule")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // adminAnalyticsServiceClient implements AdminAnalyticsServiceClient.
 type adminAnalyticsServiceClient struct {
-	getOverviewData        *connect.Client[v1.GetOverviewDataRequest, v1.GetOverviewDataResponse]
-	getAnalyticsSummary    *connect.Client[v1.GetAnalyticsSummaryRequest, v1.GetAnalyticsSummaryResponse]
-	getAnalyticsBreakdowns *connect.Client[v1.GetAnalyticsBreakdownsRequest, v1.GetAnalyticsBreakdownsResponse]
-	ingestAdminAnalytics   *connect.Client[v1.IngestAdminAnalyticsRequest, v1.IngestAdminAnalyticsResponse]
+	getOverviewData            *connect.Client[v1.GetOverviewDataRequest, v1.GetOverviewDataResponse]
+	getAnalyticsSummary        *connect.Client[v1.GetAnalyticsSummaryRequest, v1.GetAnalyticsSummaryResponse]
+	getAnalyticsBreakdowns     *connect.Client[v1.GetAnalyticsBreakdownsRequest, v1.GetAnalyticsBreakdownsResponse]
+	ingestAdminAnalytics       *connect.Client[v1.IngestAdminAnalyticsRequest, v1.IngestAdminAnalyticsResponse]
+	getAnalyticsSessionDetail  *connect.Client[v1.GetAnalyticsSessionDetailRequest, v1.GetAnalyticsSessionDetailResponse]
+	setAnalyticsSessionBotFlag *connect.Client[v1.SetAnalyticsSessionBotFlagRequest, v1.SetAnalyticsSessionBotFlagResponse]
+	upsertIpBlockRule          *connect.Client[v1.UpsertIpBlockRuleRequest, v1.UpsertIpBlockRuleResponse]
+	deleteIpBlockRule          *connect.Client[v1.DeleteIpBlockRuleRequest, v1.DeleteIpBlockRuleResponse]
 }
 
 // GetOverviewData calls admin.v1.AdminAnalyticsService.GetOverviewData.
@@ -121,12 +165,36 @@ func (c *adminAnalyticsServiceClient) IngestAdminAnalytics(ctx context.Context, 
 	return c.ingestAdminAnalytics.CallUnary(ctx, req)
 }
 
+// GetAnalyticsSessionDetail calls admin.v1.AdminAnalyticsService.GetAnalyticsSessionDetail.
+func (c *adminAnalyticsServiceClient) GetAnalyticsSessionDetail(ctx context.Context, req *connect.Request[v1.GetAnalyticsSessionDetailRequest]) (*connect.Response[v1.GetAnalyticsSessionDetailResponse], error) {
+	return c.getAnalyticsSessionDetail.CallUnary(ctx, req)
+}
+
+// SetAnalyticsSessionBotFlag calls admin.v1.AdminAnalyticsService.SetAnalyticsSessionBotFlag.
+func (c *adminAnalyticsServiceClient) SetAnalyticsSessionBotFlag(ctx context.Context, req *connect.Request[v1.SetAnalyticsSessionBotFlagRequest]) (*connect.Response[v1.SetAnalyticsSessionBotFlagResponse], error) {
+	return c.setAnalyticsSessionBotFlag.CallUnary(ctx, req)
+}
+
+// UpsertIpBlockRule calls admin.v1.AdminAnalyticsService.UpsertIpBlockRule.
+func (c *adminAnalyticsServiceClient) UpsertIpBlockRule(ctx context.Context, req *connect.Request[v1.UpsertIpBlockRuleRequest]) (*connect.Response[v1.UpsertIpBlockRuleResponse], error) {
+	return c.upsertIpBlockRule.CallUnary(ctx, req)
+}
+
+// DeleteIpBlockRule calls admin.v1.AdminAnalyticsService.DeleteIpBlockRule.
+func (c *adminAnalyticsServiceClient) DeleteIpBlockRule(ctx context.Context, req *connect.Request[v1.DeleteIpBlockRuleRequest]) (*connect.Response[v1.DeleteIpBlockRuleResponse], error) {
+	return c.deleteIpBlockRule.CallUnary(ctx, req)
+}
+
 // AdminAnalyticsServiceHandler is an implementation of the admin.v1.AdminAnalyticsService service.
 type AdminAnalyticsServiceHandler interface {
 	GetOverviewData(context.Context, *connect.Request[v1.GetOverviewDataRequest]) (*connect.Response[v1.GetOverviewDataResponse], error)
 	GetAnalyticsSummary(context.Context, *connect.Request[v1.GetAnalyticsSummaryRequest]) (*connect.Response[v1.GetAnalyticsSummaryResponse], error)
 	GetAnalyticsBreakdowns(context.Context, *connect.Request[v1.GetAnalyticsBreakdownsRequest]) (*connect.Response[v1.GetAnalyticsBreakdownsResponse], error)
 	IngestAdminAnalytics(context.Context, *connect.Request[v1.IngestAdminAnalyticsRequest]) (*connect.Response[v1.IngestAdminAnalyticsResponse], error)
+	GetAnalyticsSessionDetail(context.Context, *connect.Request[v1.GetAnalyticsSessionDetailRequest]) (*connect.Response[v1.GetAnalyticsSessionDetailResponse], error)
+	SetAnalyticsSessionBotFlag(context.Context, *connect.Request[v1.SetAnalyticsSessionBotFlagRequest]) (*connect.Response[v1.SetAnalyticsSessionBotFlagResponse], error)
+	UpsertIpBlockRule(context.Context, *connect.Request[v1.UpsertIpBlockRuleRequest]) (*connect.Response[v1.UpsertIpBlockRuleResponse], error)
+	DeleteIpBlockRule(context.Context, *connect.Request[v1.DeleteIpBlockRuleRequest]) (*connect.Response[v1.DeleteIpBlockRuleResponse], error)
 }
 
 // NewAdminAnalyticsServiceHandler builds an HTTP handler from the service implementation. It
@@ -160,6 +228,30 @@ func NewAdminAnalyticsServiceHandler(svc AdminAnalyticsServiceHandler, opts ...c
 		connect.WithSchema(adminAnalyticsServiceMethods.ByName("IngestAdminAnalytics")),
 		connect.WithHandlerOptions(opts...),
 	)
+	adminAnalyticsServiceGetAnalyticsSessionDetailHandler := connect.NewUnaryHandler(
+		AdminAnalyticsServiceGetAnalyticsSessionDetailProcedure,
+		svc.GetAnalyticsSessionDetail,
+		connect.WithSchema(adminAnalyticsServiceMethods.ByName("GetAnalyticsSessionDetail")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminAnalyticsServiceSetAnalyticsSessionBotFlagHandler := connect.NewUnaryHandler(
+		AdminAnalyticsServiceSetAnalyticsSessionBotFlagProcedure,
+		svc.SetAnalyticsSessionBotFlag,
+		connect.WithSchema(adminAnalyticsServiceMethods.ByName("SetAnalyticsSessionBotFlag")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminAnalyticsServiceUpsertIpBlockRuleHandler := connect.NewUnaryHandler(
+		AdminAnalyticsServiceUpsertIpBlockRuleProcedure,
+		svc.UpsertIpBlockRule,
+		connect.WithSchema(adminAnalyticsServiceMethods.ByName("UpsertIpBlockRule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminAnalyticsServiceDeleteIpBlockRuleHandler := connect.NewUnaryHandler(
+		AdminAnalyticsServiceDeleteIpBlockRuleProcedure,
+		svc.DeleteIpBlockRule,
+		connect.WithSchema(adminAnalyticsServiceMethods.ByName("DeleteIpBlockRule")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/admin.v1.AdminAnalyticsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AdminAnalyticsServiceGetOverviewDataProcedure:
@@ -170,6 +262,14 @@ func NewAdminAnalyticsServiceHandler(svc AdminAnalyticsServiceHandler, opts ...c
 			adminAnalyticsServiceGetAnalyticsBreakdownsHandler.ServeHTTP(w, r)
 		case AdminAnalyticsServiceIngestAdminAnalyticsProcedure:
 			adminAnalyticsServiceIngestAdminAnalyticsHandler.ServeHTTP(w, r)
+		case AdminAnalyticsServiceGetAnalyticsSessionDetailProcedure:
+			adminAnalyticsServiceGetAnalyticsSessionDetailHandler.ServeHTTP(w, r)
+		case AdminAnalyticsServiceSetAnalyticsSessionBotFlagProcedure:
+			adminAnalyticsServiceSetAnalyticsSessionBotFlagHandler.ServeHTTP(w, r)
+		case AdminAnalyticsServiceUpsertIpBlockRuleProcedure:
+			adminAnalyticsServiceUpsertIpBlockRuleHandler.ServeHTTP(w, r)
+		case AdminAnalyticsServiceDeleteIpBlockRuleProcedure:
+			adminAnalyticsServiceDeleteIpBlockRuleHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -193,4 +293,20 @@ func (UnimplementedAdminAnalyticsServiceHandler) GetAnalyticsBreakdowns(context.
 
 func (UnimplementedAdminAnalyticsServiceHandler) IngestAdminAnalytics(context.Context, *connect.Request[v1.IngestAdminAnalyticsRequest]) (*connect.Response[v1.IngestAdminAnalyticsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminAnalyticsService.IngestAdminAnalytics is not implemented"))
+}
+
+func (UnimplementedAdminAnalyticsServiceHandler) GetAnalyticsSessionDetail(context.Context, *connect.Request[v1.GetAnalyticsSessionDetailRequest]) (*connect.Response[v1.GetAnalyticsSessionDetailResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminAnalyticsService.GetAnalyticsSessionDetail is not implemented"))
+}
+
+func (UnimplementedAdminAnalyticsServiceHandler) SetAnalyticsSessionBotFlag(context.Context, *connect.Request[v1.SetAnalyticsSessionBotFlagRequest]) (*connect.Response[v1.SetAnalyticsSessionBotFlagResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminAnalyticsService.SetAnalyticsSessionBotFlag is not implemented"))
+}
+
+func (UnimplementedAdminAnalyticsServiceHandler) UpsertIpBlockRule(context.Context, *connect.Request[v1.UpsertIpBlockRuleRequest]) (*connect.Response[v1.UpsertIpBlockRuleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminAnalyticsService.UpsertIpBlockRule is not implemented"))
+}
+
+func (UnimplementedAdminAnalyticsServiceHandler) DeleteIpBlockRule(context.Context, *connect.Request[v1.DeleteIpBlockRuleRequest]) (*connect.Response[v1.DeleteIpBlockRuleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminAnalyticsService.DeleteIpBlockRule is not implemented"))
 }

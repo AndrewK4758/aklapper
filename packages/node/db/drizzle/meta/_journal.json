@@ -120,6 +120,13 @@
       "when": 1795680000000,
       "tag": "0016_contact_anti_spam_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795690000000,
+      "tag": "0017_ip_blocklist_and_analytics_guards",
+      "breakpoints": true
     }
   ]
 }

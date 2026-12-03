@@ -155,6 +155,42 @@ func (s *adminAnalyticsServiceServer) GetAnalyticsSummary(
 		return nil, mapAdminStoreError(err, corrID)
 	}
 
+	var tq adminv1.AnalyticsTrafficQuality
+	if err := pool.QueryRow(ctx, `
+		SELECT
+			COUNT(*) FILTER (WHERE s.has_client_events = true)::int,
+			COUNT(*) FILTER (WHERE s.has_client_events = false)::int
+		FROM analytics_sessions s WHERE `+whereS, argsS...,
+	).Scan(&tq.JsVerifiedSessions, &tq.SsrOnlySessions); err != nil {
+		return nil, mapAdminStoreError(err, corrID)
+	}
+	if err := pool.QueryRow(ctx, `
+		SELECT
+			COALESCE(SUM(hit_count), 0)::int,
+			COUNT(*) FILTER (WHERE expires_at IS NULL OR expires_at > now())::int
+		FROM ip_blocklist`,
+	).Scan(&tq.BlockedIpHits, &tq.ActiveIpBlocks); err != nil {
+		return nil, mapAdminStoreError(err, corrID)
+	}
+	if err := pool.QueryRow(ctx, `
+		SELECT COUNT(*)::int
+		FROM rate_limit_buckets
+		WHERE window_end > now()
+		  AND (starts_with(scope_key, 'ssr:ip:') OR starts_with(scope_key, 'contact:abuse:ip:') OR starts_with(scope_key, 'analytics:ip:'))`,
+	).Scan(&tq.RateLimitedBuckets); err != nil {
+		return nil, mapAdminStoreError(err, corrID)
+	}
+	var topBotOrgs []*adminv1.AnalyticsBreakdownRow
+	if f.Cutoff != nil {
+		topBotOrgs, err = s.querySimpleBreakdown(ctx, `SELECT BTRIM(asn_org), COUNT(*)::int FROM analytics_sessions WHERE app = 'portal' AND is_bot = true AND started_at >= $1 AND asn_org IS NOT NULL AND BTRIM(asn_org) <> '' GROUP BY 1 ORDER BY 2 DESC, 1 ASC LIMIT 8`, []any{*f.Cutoff}, false, true)
+	} else {
+		topBotOrgs, err = s.querySimpleBreakdown(ctx, `SELECT BTRIM(asn_org), COUNT(*)::int FROM analytics_sessions WHERE app = 'portal' AND is_bot = true AND asn_org IS NOT NULL AND BTRIM(asn_org) <> '' GROUP BY 1 ORDER BY 2 DESC, 1 ASC LIMIT 8`, nil, false, true)
+	}
+	if err != nil {
+		return nil, mapAdminStoreError(err, corrID)
+	}
+	tq.TopBotOrgs = topBotOrgs
+
 	return connect.NewResponse(&adminv1.GetAnalyticsSummaryResponse{
 		ContentJson:         contentJSON,
 		Window:              f.Window,
@@ -171,6 +207,7 @@ func (s *adminAnalyticsServiceServer) GetAnalyticsSummary(
 		DailyTrend:          dailyTrend,
 		Cwv:                 cwv,
 		AiMetrics:           &ai,
+		TrafficQuality:      &tq,
 	}), nil
 }
 
@@ -186,7 +223,8 @@ func (s *adminAnalyticsServiceServer) GetAnalyticsBreakdowns(
 	whereS, argsS := buildAnalyticsWhere(f, "s", 1)
 	pool := s.deps.store.Pool()
 
-	topPaths, err := queryRows(ctx, pool, `SELECT e.path, COUNT(*)::int, COUNT(DISTINCT COALESCE(s.visitor_hash, s.ip_hash, s.session_id))::int FROM analytics_events e INNER JOIN analytics_sessions s ON s.session_id = e.session_id WHERE e.type = 'page_view' AND `+whereS+` GROUP BY e.path ORDER BY 2 DESC, e.path ASC LIMIT 10`, argsS,
+	lim := fmt.Sprintf("%d", f.BreakdownLimit)
+	topPaths, err := queryRows(ctx, pool, `SELECT e.path, COUNT(*)::int, COUNT(DISTINCT COALESCE(s.visitor_hash, s.ip_hash, s.session_id))::int FROM analytics_events e INNER JOIN analytics_sessions s ON s.session_id = e.session_id WHERE e.type = 'page_view' AND `+whereS+` GROUP BY e.path ORDER BY 2 DESC, e.path ASC LIMIT `+lim, argsS,
 		func(scan func(...any) error) (*adminv1.AnalyticsBreakdownRow, error) {
 			var label string
 			var cnt, uniq int32
@@ -201,7 +239,7 @@ func (s *adminAnalyticsServiceServer) GetAnalyticsBreakdowns(
 		return nil, mapAdminStoreError(err, corrID)
 	}
 
-	topReferrers, err := queryRows(ctx, pool, `SELECT COALESCE(NULLIF(BTRIM(s.referrer_host), ''), 'direct'), COALESCE(NULLIF(BTRIM(s.referrer_category), ''), 'direct'), COUNT(*)::int FROM analytics_sessions s WHERE `+whereS+` GROUP BY 1, 2 ORDER BY 3 DESC, 1 ASC LIMIT 10`, argsS,
+	topReferrers, err := queryRows(ctx, pool, `SELECT COALESCE(NULLIF(BTRIM(s.referrer_host), ''), 'direct'), COALESCE(NULLIF(BTRIM(s.referrer_category), ''), 'direct'), COUNT(*)::int FROM analytics_sessions s WHERE `+whereS+` GROUP BY 1, 2 ORDER BY 3 DESC, 1 ASC LIMIT `+lim, argsS,
 		func(scan func(...any) error) (*adminv1.AnalyticsBreakdownRow, error) {
 			var label, cat string
 			var cnt int32
@@ -215,7 +253,7 @@ func (s *adminAnalyticsServiceServer) GetAnalyticsBreakdowns(
 		return nil, mapAdminStoreError(err, corrID)
 	}
 
-	geoBreakdown, err := queryRows(ctx, pool, `SELECT COALESCE(NULLIF(BTRIM(s.country), ''), 'Unknown'), COALESCE(NULLIF(BTRIM(s.region), ''), '—'), NULLIF(BTRIM(s.city), ''), COUNT(*)::int FROM analytics_sessions s WHERE `+whereS+` GROUP BY 1, 2, 3 ORDER BY 4 DESC, 1 ASC LIMIT 10`, argsS,
+	geoBreakdown, err := queryRows(ctx, pool, `SELECT COALESCE(NULLIF(BTRIM(s.country), ''), 'Unknown'), COALESCE(NULLIF(BTRIM(s.region), ''), '—'), NULLIF(BTRIM(s.city), ''), COUNT(*)::int FROM analytics_sessions s WHERE `+whereS+` GROUP BY 1, 2, 3 ORDER BY 4 DESC, 1 ASC LIMIT `+lim, argsS,
 		func(scan func(...any) error) (*adminv1.AnalyticsBreakdownRow, error) {
 			var country, region string
 			var city *string
@@ -246,23 +284,23 @@ func (s *adminAnalyticsServiceServer) GetAnalyticsBreakdowns(
 		return nil, mapAdminStoreError(err, corrID)
 	}
 
-	orgBreakdown, err := s.querySimpleBreakdown(ctx, `SELECT BTRIM(s.asn_org), COUNT(*)::int FROM analytics_sessions s WHERE `+whereS+` AND s.asn_org IS NOT NULL AND BTRIM(s.asn_org) <> '' GROUP BY 1 ORDER BY 2 DESC, 1 ASC LIMIT 10`, argsS, false, false)
+	orgBreakdown, err := s.querySimpleBreakdown(ctx, `SELECT BTRIM(s.asn_org), COUNT(*)::int FROM analytics_sessions s WHERE `+whereS+` AND s.asn_org IS NOT NULL AND BTRIM(s.asn_org) <> '' GROUP BY 1 ORDER BY 2 DESC, 1 ASC LIMIT `+lim, argsS, false, true)
 	if err != nil {
 		return nil, mapAdminStoreError(err, corrID)
 	}
-	campaignBreakdown, err := s.querySimpleBreakdown(ctx, `SELECT COALESCE(NULLIF(BTRIM(s.utm_campaign), ''), NULLIF(BTRIM(s.ref_param), ''), NULLIF(BTRIM(s.utm_source), '')), COALESCE(NULLIF(BTRIM(s.utm_source), ''), NULLIF(BTRIM(s.ref_param), '')), COALESCE(NULLIF(BTRIM(s.utm_campaign), ''), NULLIF(BTRIM(s.ref_param), ''), NULLIF(BTRIM(s.utm_source), '')), COUNT(*)::int FROM analytics_sessions s WHERE `+whereS+` AND ((s.utm_campaign IS NOT NULL AND BTRIM(s.utm_campaign) <> '') OR (s.ref_param IS NOT NULL AND BTRIM(s.ref_param) <> '') OR (s.utm_source IS NOT NULL AND BTRIM(s.utm_source) <> '')) GROUP BY 1, 2, 3 ORDER BY 4 DESC, 1 ASC LIMIT 10`, argsS, true, true)
+	campaignBreakdown, err := s.querySimpleBreakdown(ctx, `SELECT COALESCE(NULLIF(BTRIM(s.utm_campaign), ''), NULLIF(BTRIM(s.ref_param), ''), NULLIF(BTRIM(s.utm_source), '')), COALESCE(NULLIF(BTRIM(s.utm_source), ''), NULLIF(BTRIM(s.ref_param), '')), COALESCE(NULLIF(BTRIM(s.utm_campaign), ''), NULLIF(BTRIM(s.ref_param), ''), NULLIF(BTRIM(s.utm_source), '')), COUNT(*)::int FROM analytics_sessions s WHERE `+whereS+` AND ((s.utm_campaign IS NOT NULL AND BTRIM(s.utm_campaign) <> '') OR (s.ref_param IS NOT NULL AND BTRIM(s.ref_param) <> '') OR (s.utm_source IS NOT NULL AND BTRIM(s.utm_source) <> '')) GROUP BY 1, 2, 3 ORDER BY 4 DESC, 1 ASC LIMIT `+lim, argsS, true, true)
 	if err != nil {
 		return nil, mapAdminStoreError(err, corrID)
 	}
-	deviceBreakdown, err := s.querySimpleBreakdown(ctx, `SELECT COALESCE(NULLIF(BTRIM(s.device_type), ''), 'unknown'), COUNT(*)::int FROM analytics_sessions s WHERE `+whereS+` GROUP BY 1 ORDER BY 2 DESC, 1 ASC LIMIT 6`, argsS, false, false)
+	deviceBreakdown, err := s.querySimpleBreakdown(ctx, `SELECT COALESCE(NULLIF(BTRIM(s.device_type), ''), 'unknown'), COUNT(*)::int FROM analytics_sessions s WHERE `+whereS+` GROUP BY 1 ORDER BY 2 DESC, 1 ASC LIMIT `+lim, argsS, false, true)
 	if err != nil {
 		return nil, mapAdminStoreError(err, corrID)
 	}
-	osBreakdown, err := s.querySimpleBreakdown(ctx, `SELECT COALESCE(NULLIF(BTRIM(s.os_name), ''), 'Unknown'), COUNT(*)::int FROM analytics_sessions s WHERE `+whereS+` GROUP BY 1 ORDER BY 2 DESC, 1 ASC LIMIT 8`, argsS, false, false)
+	osBreakdown, err := s.querySimpleBreakdown(ctx, `SELECT COALESCE(NULLIF(BTRIM(s.os_name), ''), 'Unknown'), COUNT(*)::int FROM analytics_sessions s WHERE `+whereS+` GROUP BY 1 ORDER BY 2 DESC, 1 ASC LIMIT `+lim, argsS, false, true)
 	if err != nil {
 		return nil, mapAdminStoreError(err, corrID)
 	}
-	browserBreakdown, err := s.querySimpleBreakdown(ctx, `SELECT COALESCE(NULLIF(BTRIM(s.browser_name), ''), 'Unknown'), COUNT(*)::int FROM analytics_sessions s WHERE `+whereS+` GROUP BY 1 ORDER BY 2 DESC, 1 ASC LIMIT 8`, argsS, false, false)
+	browserBreakdown, err := s.querySimpleBreakdown(ctx, `SELECT COALESCE(NULLIF(BTRIM(s.browser_name), ''), 'Unknown'), COUNT(*)::int FROM analytics_sessions s WHERE `+whereS+` GROUP BY 1 ORDER BY 2 DESC, 1 ASC LIMIT `+lim, argsS, false, true)
 	if err != nil {
 		return nil, mapAdminStoreError(err, corrID)
 	}
@@ -293,22 +331,35 @@ func (s *adminAnalyticsServiceServer) GetAnalyticsBreakdowns(
 		{Step: "submitted_contact", Label: "Submitted Contact", Sessions: submitted, ConversionRate: rate(submitted)},
 	}
 
-	visitors, askFeed, err := s.loadRecentVisitorsAndAskFeed(ctx, f)
+	recentRes, err := s.loadRecentVisitorsAndAskFeed(ctx, f)
 	if err != nil {
 		return nil, mapAdminStoreError(err, corrID)
 	}
+	rawBlocks, err := s.deps.store.ListIPBlockRules(ctx)
+	if err != nil {
+		return nil, mapAdminStoreError(err, corrID)
+	}
+	ipBlocks := make([]*adminv1.IpBlockRule, 0, len(rawBlocks))
+	for _, b := range rawBlocks {
+		ipBlocks = append(ipBlocks, ipBlockRuleToProto(b))
+	}
 	return connect.NewResponse(&adminv1.GetAnalyticsBreakdownsResponse{
-		TopPaths:          topPaths,
-		TopReferrers:      topReferrers,
-		GeoBreakdown:      geoBreakdown,
-		AgensiConversions: agensiConv,
-		OrgBreakdown:      orgBreakdown,
-		CampaignBreakdown: campaignBreakdown,
-		DeviceBreakdown:   deviceBreakdown,
-		OsBreakdown:       osBreakdown,
-		BrowserBreakdown:  browserBreakdown,
-		ConversionFunnel:  funnel,
-		RecentVisitors:    visitors,
-		AskTurnsFeed:      askFeed,
+		TopPaths:           topPaths,
+		TopReferrers:       topReferrers,
+		GeoBreakdown:       geoBreakdown,
+		AgensiConversions:  agensiConv,
+		OrgBreakdown:       orgBreakdown,
+		CampaignBreakdown:  campaignBreakdown,
+		DeviceBreakdown:    deviceBreakdown,
+		OsBreakdown:        osBreakdown,
+		BrowserBreakdown:   browserBreakdown,
+		ConversionFunnel:   funnel,
+		RecentVisitors:     recentRes.Visitors,
+		AskTurnsFeed:       recentRes.AskFeed,
+		TotalVisitorsCount: recentRes.TotalVisitors,
+		TotalAskTurnsCount: recentRes.TotalAskTurns,
+		Page:               f.Page,
+		PageSize:           f.PageSize,
+		IpBlocks:           ipBlocks,
 	}), nil
 }

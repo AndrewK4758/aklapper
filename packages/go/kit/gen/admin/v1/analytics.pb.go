@@ -379,16 +379,26 @@ func (x *GetOverviewDataResponse) GetSecurity() *AdminSecuritySummary {
 }
 
 type AdminAnalyticsFilter struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Window        string                 `protobuf:"bytes,1,opt,name=window,proto3" json:"window,omitempty"`
-	Source        *string                `protobuf:"bytes,2,opt,name=source,proto3,oneof" json:"source,omitempty"`
-	Country       *string                `protobuf:"bytes,3,opt,name=country,proto3,oneof" json:"country,omitempty"`
-	Path          *string                `protobuf:"bytes,4,opt,name=path,proto3,oneof" json:"path,omitempty"`
-	Campaign      *string                `protobuf:"bytes,5,opt,name=campaign,proto3,oneof" json:"campaign,omitempty"`
-	Bots          string                 `protobuf:"bytes,6,opt,name=bots,proto3" json:"bots,omitempty"`
-	Identified    string                 `protobuf:"bytes,7,opt,name=identified,proto3" json:"identified,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Window         string                 `protobuf:"bytes,1,opt,name=window,proto3" json:"window,omitempty"`
+	Source         *string                `protobuf:"bytes,2,opt,name=source,proto3,oneof" json:"source,omitempty"`
+	Country        *string                `protobuf:"bytes,3,opt,name=country,proto3,oneof" json:"country,omitempty"`
+	Path           *string                `protobuf:"bytes,4,opt,name=path,proto3,oneof" json:"path,omitempty"`
+	Campaign       *string                `protobuf:"bytes,5,opt,name=campaign,proto3,oneof" json:"campaign,omitempty"`
+	Bots           string                 `protobuf:"bytes,6,opt,name=bots,proto3" json:"bots,omitempty"`
+	Identified     string                 `protobuf:"bytes,7,opt,name=identified,proto3" json:"identified,omitempty"`
+	Org            *string                `protobuf:"bytes,8,opt,name=org,proto3,oneof" json:"org,omitempty"`
+	ExcludeOrg     *string                `protobuf:"bytes,9,opt,name=exclude_org,json=excludeOrg,proto3,oneof" json:"exclude_org,omitempty"`
+	Device         *string                `protobuf:"bytes,10,opt,name=device,proto3,oneof" json:"device,omitempty"`
+	Os             *string                `protobuf:"bytes,11,opt,name=os,proto3,oneof" json:"os,omitempty"`
+	Browser        *string                `protobuf:"bytes,12,opt,name=browser,proto3,oneof" json:"browser,omitempty"`
+	JsVerified     string                 `protobuf:"bytes,13,opt,name=js_verified,json=jsVerified,proto3" json:"js_verified,omitempty"`
+	Query          *string                `protobuf:"bytes,14,opt,name=query,proto3,oneof" json:"query,omitempty"`
+	Page           int32                  `protobuf:"varint,15,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize       int32                  `protobuf:"varint,16,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	BreakdownLimit int32                  `protobuf:"varint,17,opt,name=breakdown_limit,json=breakdownLimit,proto3" json:"breakdown_limit,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *AdminAnalyticsFilter) Reset() {
@@ -470,6 +480,268 @@ func (x *AdminAnalyticsFilter) GetIdentified() string {
 	return ""
 }
 
+func (x *AdminAnalyticsFilter) GetOrg() string {
+	if x != nil && x.Org != nil {
+		return *x.Org
+	}
+	return ""
+}
+
+func (x *AdminAnalyticsFilter) GetExcludeOrg() string {
+	if x != nil && x.ExcludeOrg != nil {
+		return *x.ExcludeOrg
+	}
+	return ""
+}
+
+func (x *AdminAnalyticsFilter) GetDevice() string {
+	if x != nil && x.Device != nil {
+		return *x.Device
+	}
+	return ""
+}
+
+func (x *AdminAnalyticsFilter) GetOs() string {
+	if x != nil && x.Os != nil {
+		return *x.Os
+	}
+	return ""
+}
+
+func (x *AdminAnalyticsFilter) GetBrowser() string {
+	if x != nil && x.Browser != nil {
+		return *x.Browser
+	}
+	return ""
+}
+
+func (x *AdminAnalyticsFilter) GetJsVerified() string {
+	if x != nil {
+		return x.JsVerified
+	}
+	return ""
+}
+
+func (x *AdminAnalyticsFilter) GetQuery() string {
+	if x != nil && x.Query != nil {
+		return *x.Query
+	}
+	return ""
+}
+
+func (x *AdminAnalyticsFilter) GetPage() int32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *AdminAnalyticsFilter) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *AdminAnalyticsFilter) GetBreakdownLimit() int32 {
+	if x != nil {
+		return x.BreakdownLimit
+	}
+	return 0
+}
+
+type AnalyticsTrafficQuality struct {
+	state              protoimpl.MessageState   `protogen:"open.v1"`
+	JsVerifiedSessions int32                    `protobuf:"varint,1,opt,name=js_verified_sessions,json=jsVerifiedSessions,proto3" json:"js_verified_sessions,omitempty"`
+	SsrOnlySessions    int32                    `protobuf:"varint,2,opt,name=ssr_only_sessions,json=ssrOnlySessions,proto3" json:"ssr_only_sessions,omitempty"`
+	BlockedIpHits      int32                    `protobuf:"varint,3,opt,name=blocked_ip_hits,json=blockedIpHits,proto3" json:"blocked_ip_hits,omitempty"`
+	ActiveIpBlocks     int32                    `protobuf:"varint,4,opt,name=active_ip_blocks,json=activeIpBlocks,proto3" json:"active_ip_blocks,omitempty"`
+	RateLimitedBuckets int32                    `protobuf:"varint,5,opt,name=rate_limited_buckets,json=rateLimitedBuckets,proto3" json:"rate_limited_buckets,omitempty"`
+	TopBotOrgs         []*AnalyticsBreakdownRow `protobuf:"bytes,6,rep,name=top_bot_orgs,json=topBotOrgs,proto3" json:"top_bot_orgs,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *AnalyticsTrafficQuality) Reset() {
+	*x = AnalyticsTrafficQuality{}
+	mi := &file_admin_v1_analytics_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AnalyticsTrafficQuality) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AnalyticsTrafficQuality) ProtoMessage() {}
+
+func (x *AnalyticsTrafficQuality) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_analytics_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AnalyticsTrafficQuality.ProtoReflect.Descriptor instead.
+func (*AnalyticsTrafficQuality) Descriptor() ([]byte, []int) {
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *AnalyticsTrafficQuality) GetJsVerifiedSessions() int32 {
+	if x != nil {
+		return x.JsVerifiedSessions
+	}
+	return 0
+}
+
+func (x *AnalyticsTrafficQuality) GetSsrOnlySessions() int32 {
+	if x != nil {
+		return x.SsrOnlySessions
+	}
+	return 0
+}
+
+func (x *AnalyticsTrafficQuality) GetBlockedIpHits() int32 {
+	if x != nil {
+		return x.BlockedIpHits
+	}
+	return 0
+}
+
+func (x *AnalyticsTrafficQuality) GetActiveIpBlocks() int32 {
+	if x != nil {
+		return x.ActiveIpBlocks
+	}
+	return 0
+}
+
+func (x *AnalyticsTrafficQuality) GetRateLimitedBuckets() int32 {
+	if x != nil {
+		return x.RateLimitedBuckets
+	}
+	return 0
+}
+
+func (x *AnalyticsTrafficQuality) GetTopBotOrgs() []*AnalyticsBreakdownRow {
+	if x != nil {
+		return x.TopBotOrgs
+	}
+	return nil
+}
+
+type IpBlockRule struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Cidr          string                 `protobuf:"bytes,2,opt,name=cidr,proto3" json:"cidr,omitempty"`
+	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	Source        string                 `protobuf:"bytes,4,opt,name=source,proto3" json:"source,omitempty"`
+	CreatedBy     *string                `protobuf:"bytes,5,opt,name=created_by,json=createdBy,proto3,oneof" json:"created_by,omitempty"`
+	ExpiresAt     *string                `protobuf:"bytes,6,opt,name=expires_at,json=expiresAt,proto3,oneof" json:"expires_at,omitempty"`
+	HitCount      int32                  `protobuf:"varint,7,opt,name=hit_count,json=hitCount,proto3" json:"hit_count,omitempty"`
+	LastHitAt     *string                `protobuf:"bytes,8,opt,name=last_hit_at,json=lastHitAt,proto3,oneof" json:"last_hit_at,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IpBlockRule) Reset() {
+	*x = IpBlockRule{}
+	mi := &file_admin_v1_analytics_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IpBlockRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IpBlockRule) ProtoMessage() {}
+
+func (x *IpBlockRule) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_analytics_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IpBlockRule.ProtoReflect.Descriptor instead.
+func (*IpBlockRule) Descriptor() ([]byte, []int) {
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *IpBlockRule) GetId() int32 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *IpBlockRule) GetCidr() string {
+	if x != nil {
+		return x.Cidr
+	}
+	return ""
+}
+
+func (x *IpBlockRule) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *IpBlockRule) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *IpBlockRule) GetCreatedBy() string {
+	if x != nil && x.CreatedBy != nil {
+		return *x.CreatedBy
+	}
+	return ""
+}
+
+func (x *IpBlockRule) GetExpiresAt() string {
+	if x != nil && x.ExpiresAt != nil {
+		return *x.ExpiresAt
+	}
+	return ""
+}
+
+func (x *IpBlockRule) GetHitCount() int32 {
+	if x != nil {
+		return x.HitCount
+	}
+	return 0
+}
+
+func (x *IpBlockRule) GetLastHitAt() string {
+	if x != nil && x.LastHitAt != nil {
+		return *x.LastHitAt
+	}
+	return ""
+}
+
+func (x *IpBlockRule) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
 type AnalyticsDailyTrendPoint struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Date           string                 `protobuf:"bytes,1,opt,name=date,proto3" json:"date,omitempty"`
@@ -482,7 +754,7 @@ type AnalyticsDailyTrendPoint struct {
 
 func (x *AnalyticsDailyTrendPoint) Reset() {
 	*x = AnalyticsDailyTrendPoint{}
-	mi := &file_admin_v1_analytics_proto_msgTypes[6]
+	mi := &file_admin_v1_analytics_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -494,7 +766,7 @@ func (x *AnalyticsDailyTrendPoint) String() string {
 func (*AnalyticsDailyTrendPoint) ProtoMessage() {}
 
 func (x *AnalyticsDailyTrendPoint) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_analytics_proto_msgTypes[6]
+	mi := &file_admin_v1_analytics_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -507,7 +779,7 @@ func (x *AnalyticsDailyTrendPoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalyticsDailyTrendPoint.ProtoReflect.Descriptor instead.
 func (*AnalyticsDailyTrendPoint) Descriptor() ([]byte, []int) {
-	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{6}
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *AnalyticsDailyTrendPoint) GetDate() string {
@@ -551,7 +823,7 @@ type CwvPercentileRow struct {
 
 func (x *CwvPercentileRow) Reset() {
 	*x = CwvPercentileRow{}
-	mi := &file_admin_v1_analytics_proto_msgTypes[7]
+	mi := &file_admin_v1_analytics_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -563,7 +835,7 @@ func (x *CwvPercentileRow) String() string {
 func (*CwvPercentileRow) ProtoMessage() {}
 
 func (x *CwvPercentileRow) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_analytics_proto_msgTypes[7]
+	mi := &file_admin_v1_analytics_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -576,7 +848,7 @@ func (x *CwvPercentileRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CwvPercentileRow.ProtoReflect.Descriptor instead.
 func (*CwvPercentileRow) Descriptor() ([]byte, []int) {
-	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{7}
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CwvPercentileRow) GetMetric() string {
@@ -629,7 +901,7 @@ type AdminAiMetrics struct {
 
 func (x *AdminAiMetrics) Reset() {
 	*x = AdminAiMetrics{}
-	mi := &file_admin_v1_analytics_proto_msgTypes[8]
+	mi := &file_admin_v1_analytics_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -641,7 +913,7 @@ func (x *AdminAiMetrics) String() string {
 func (*AdminAiMetrics) ProtoMessage() {}
 
 func (x *AdminAiMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_analytics_proto_msgTypes[8]
+	mi := &file_admin_v1_analytics_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -654,7 +926,7 @@ func (x *AdminAiMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminAiMetrics.ProtoReflect.Descriptor instead.
 func (*AdminAiMetrics) Descriptor() ([]byte, []int) {
-	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{8}
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *AdminAiMetrics) GetTotalRuns() int32 {
@@ -715,7 +987,7 @@ type GetAnalyticsSummaryRequest struct {
 
 func (x *GetAnalyticsSummaryRequest) Reset() {
 	*x = GetAnalyticsSummaryRequest{}
-	mi := &file_admin_v1_analytics_proto_msgTypes[9]
+	mi := &file_admin_v1_analytics_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -727,7 +999,7 @@ func (x *GetAnalyticsSummaryRequest) String() string {
 func (*GetAnalyticsSummaryRequest) ProtoMessage() {}
 
 func (x *GetAnalyticsSummaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_analytics_proto_msgTypes[9]
+	mi := &file_admin_v1_analytics_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -740,7 +1012,7 @@ func (x *GetAnalyticsSummaryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAnalyticsSummaryRequest.ProtoReflect.Descriptor instead.
 func (*GetAnalyticsSummaryRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{9}
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetAnalyticsSummaryRequest) GetFilter() *AdminAnalyticsFilter {
@@ -767,13 +1039,14 @@ type GetAnalyticsSummaryResponse struct {
 	DailyTrend          []*AnalyticsDailyTrendPoint `protobuf:"bytes,13,rep,name=daily_trend,json=dailyTrend,proto3" json:"daily_trend,omitempty"`
 	Cwv                 []*CwvPercentileRow         `protobuf:"bytes,14,rep,name=cwv,proto3" json:"cwv,omitempty"`
 	AiMetrics           *AdminAiMetrics             `protobuf:"bytes,15,opt,name=ai_metrics,json=aiMetrics,proto3" json:"ai_metrics,omitempty"`
+	TrafficQuality      *AnalyticsTrafficQuality    `protobuf:"bytes,16,opt,name=traffic_quality,json=trafficQuality,proto3" json:"traffic_quality,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
 
 func (x *GetAnalyticsSummaryResponse) Reset() {
 	*x = GetAnalyticsSummaryResponse{}
-	mi := &file_admin_v1_analytics_proto_msgTypes[10]
+	mi := &file_admin_v1_analytics_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -785,7 +1058,7 @@ func (x *GetAnalyticsSummaryResponse) String() string {
 func (*GetAnalyticsSummaryResponse) ProtoMessage() {}
 
 func (x *GetAnalyticsSummaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_analytics_proto_msgTypes[10]
+	mi := &file_admin_v1_analytics_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -798,7 +1071,7 @@ func (x *GetAnalyticsSummaryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAnalyticsSummaryResponse.ProtoReflect.Descriptor instead.
 func (*GetAnalyticsSummaryResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{10}
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetAnalyticsSummaryResponse) GetContentJson() string {
@@ -906,6 +1179,13 @@ func (x *GetAnalyticsSummaryResponse) GetAiMetrics() *AdminAiMetrics {
 	return nil
 }
 
+func (x *GetAnalyticsSummaryResponse) GetTrafficQuality() *AnalyticsTrafficQuality {
+	if x != nil {
+		return x.TrafficQuality
+	}
+	return nil
+}
+
 type AnalyticsBreakdownRow struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Label          string                 `protobuf:"bytes,1,opt,name=label,proto3" json:"label,omitempty"`
@@ -919,7 +1199,7 @@ type AnalyticsBreakdownRow struct {
 
 func (x *AnalyticsBreakdownRow) Reset() {
 	*x = AnalyticsBreakdownRow{}
-	mi := &file_admin_v1_analytics_proto_msgTypes[11]
+	mi := &file_admin_v1_analytics_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -931,7 +1211,7 @@ func (x *AnalyticsBreakdownRow) String() string {
 func (*AnalyticsBreakdownRow) ProtoMessage() {}
 
 func (x *AnalyticsBreakdownRow) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_analytics_proto_msgTypes[11]
+	mi := &file_admin_v1_analytics_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -944,7 +1224,7 @@ func (x *AnalyticsBreakdownRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalyticsBreakdownRow.ProtoReflect.Descriptor instead.
 func (*AnalyticsBreakdownRow) Descriptor() ([]byte, []int) {
-	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{11}
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *AnalyticsBreakdownRow) GetLabel() string {
@@ -992,7 +1272,7 @@ type AgensiConversionRow struct {
 
 func (x *AgensiConversionRow) Reset() {
 	*x = AgensiConversionRow{}
-	mi := &file_admin_v1_analytics_proto_msgTypes[12]
+	mi := &file_admin_v1_analytics_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1004,7 +1284,7 @@ func (x *AgensiConversionRow) String() string {
 func (*AgensiConversionRow) ProtoMessage() {}
 
 func (x *AgensiConversionRow) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_analytics_proto_msgTypes[12]
+	mi := &file_admin_v1_analytics_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1017,7 +1297,7 @@ func (x *AgensiConversionRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgensiConversionRow.ProtoReflect.Descriptor instead.
 func (*AgensiConversionRow) Descriptor() ([]byte, []int) {
-	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{12}
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *AgensiConversionRow) GetSlug() string {
@@ -1046,7 +1326,7 @@ type AnalyticsFunnelStep struct {
 
 func (x *AnalyticsFunnelStep) Reset() {
 	*x = AnalyticsFunnelStep{}
-	mi := &file_admin_v1_analytics_proto_msgTypes[13]
+	mi := &file_admin_v1_analytics_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1058,7 +1338,7 @@ func (x *AnalyticsFunnelStep) String() string {
 func (*AnalyticsFunnelStep) ProtoMessage() {}
 
 func (x *AnalyticsFunnelStep) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_analytics_proto_msgTypes[13]
+	mi := &file_admin_v1_analytics_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1071,7 +1351,7 @@ func (x *AnalyticsFunnelStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalyticsFunnelStep.ProtoReflect.Descriptor instead.
 func (*AnalyticsFunnelStep) Descriptor() ([]byte, []int) {
-	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{13}
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *AnalyticsFunnelStep) GetStep() string {
@@ -1115,7 +1395,7 @@ type AnalyticsTrailEvent struct {
 
 func (x *AnalyticsTrailEvent) Reset() {
 	*x = AnalyticsTrailEvent{}
-	mi := &file_admin_v1_analytics_proto_msgTypes[14]
+	mi := &file_admin_v1_analytics_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1127,7 +1407,7 @@ func (x *AnalyticsTrailEvent) String() string {
 func (*AnalyticsTrailEvent) ProtoMessage() {}
 
 func (x *AnalyticsTrailEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_analytics_proto_msgTypes[14]
+	mi := &file_admin_v1_analytics_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1140,7 +1420,7 @@ func (x *AnalyticsTrailEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalyticsTrailEvent.ProtoReflect.Descriptor instead.
 func (*AnalyticsTrailEvent) Descriptor() ([]byte, []int) {
-	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{14}
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *AnalyticsTrailEvent) GetType() string {
@@ -1205,13 +1485,17 @@ type AnalyticsRecentVisitor struct {
 	ContactName      *string                `protobuf:"bytes,23,opt,name=contact_name,json=contactName,proto3,oneof" json:"contact_name,omitempty"`
 	ContactEmail     *string                `protobuf:"bytes,24,opt,name=contact_email,json=contactEmail,proto3,oneof" json:"contact_email,omitempty"`
 	Trail            []*AnalyticsTrailEvent `protobuf:"bytes,25,rep,name=trail,proto3" json:"trail,omitempty"`
+	HasClientEvents  bool                   `protobuf:"varint,26,opt,name=has_client_events,json=hasClientEvents,proto3" json:"has_client_events,omitempty"`
+	Asn              *int32                 `protobuf:"varint,27,opt,name=asn,proto3,oneof" json:"asn,omitempty"`
+	IpHashPrefix     string                 `protobuf:"bytes,28,opt,name=ip_hash_prefix,json=ipHashPrefix,proto3" json:"ip_hash_prefix,omitempty"`
+	DurationSeconds  int32                  `protobuf:"varint,29,opt,name=duration_seconds,json=durationSeconds,proto3" json:"duration_seconds,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
 
 func (x *AnalyticsRecentVisitor) Reset() {
 	*x = AnalyticsRecentVisitor{}
-	mi := &file_admin_v1_analytics_proto_msgTypes[15]
+	mi := &file_admin_v1_analytics_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1223,7 +1507,7 @@ func (x *AnalyticsRecentVisitor) String() string {
 func (*AnalyticsRecentVisitor) ProtoMessage() {}
 
 func (x *AnalyticsRecentVisitor) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_analytics_proto_msgTypes[15]
+	mi := &file_admin_v1_analytics_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1236,7 +1520,7 @@ func (x *AnalyticsRecentVisitor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalyticsRecentVisitor.ProtoReflect.Descriptor instead.
 func (*AnalyticsRecentVisitor) Descriptor() ([]byte, []int) {
-	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{15}
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *AnalyticsRecentVisitor) GetSessionId() string {
@@ -1414,6 +1698,34 @@ func (x *AnalyticsRecentVisitor) GetTrail() []*AnalyticsTrailEvent {
 	return nil
 }
 
+func (x *AnalyticsRecentVisitor) GetHasClientEvents() bool {
+	if x != nil {
+		return x.HasClientEvents
+	}
+	return false
+}
+
+func (x *AnalyticsRecentVisitor) GetAsn() int32 {
+	if x != nil && x.Asn != nil {
+		return *x.Asn
+	}
+	return 0
+}
+
+func (x *AnalyticsRecentVisitor) GetIpHashPrefix() string {
+	if x != nil {
+		return x.IpHashPrefix
+	}
+	return ""
+}
+
+func (x *AnalyticsRecentVisitor) GetDurationSeconds() int32 {
+	if x != nil {
+		return x.DurationSeconds
+	}
+	return 0
+}
+
 type AnalyticsAskTurnItem struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	AttemptId          string                 `protobuf:"bytes,1,opt,name=attempt_id,json=attemptId,proto3" json:"attempt_id,omitempty"`
@@ -1436,7 +1748,7 @@ type AnalyticsAskTurnItem struct {
 
 func (x *AnalyticsAskTurnItem) Reset() {
 	*x = AnalyticsAskTurnItem{}
-	mi := &file_admin_v1_analytics_proto_msgTypes[16]
+	mi := &file_admin_v1_analytics_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1448,7 +1760,7 @@ func (x *AnalyticsAskTurnItem) String() string {
 func (*AnalyticsAskTurnItem) ProtoMessage() {}
 
 func (x *AnalyticsAskTurnItem) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_analytics_proto_msgTypes[16]
+	mi := &file_admin_v1_analytics_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1461,7 +1773,7 @@ func (x *AnalyticsAskTurnItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalyticsAskTurnItem.ProtoReflect.Descriptor instead.
 func (*AnalyticsAskTurnItem) Descriptor() ([]byte, []int) {
-	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{16}
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *AnalyticsAskTurnItem) GetAttemptId() string {
@@ -1571,7 +1883,7 @@ type GetAnalyticsBreakdownsRequest struct {
 
 func (x *GetAnalyticsBreakdownsRequest) Reset() {
 	*x = GetAnalyticsBreakdownsRequest{}
-	mi := &file_admin_v1_analytics_proto_msgTypes[17]
+	mi := &file_admin_v1_analytics_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1583,7 +1895,7 @@ func (x *GetAnalyticsBreakdownsRequest) String() string {
 func (*GetAnalyticsBreakdownsRequest) ProtoMessage() {}
 
 func (x *GetAnalyticsBreakdownsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_analytics_proto_msgTypes[17]
+	mi := &file_admin_v1_analytics_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1596,7 +1908,7 @@ func (x *GetAnalyticsBreakdownsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAnalyticsBreakdownsRequest.ProtoReflect.Descriptor instead.
 func (*GetAnalyticsBreakdownsRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{17}
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetAnalyticsBreakdownsRequest) GetFilter() *AdminAnalyticsFilter {
@@ -1607,26 +1919,31 @@ func (x *GetAnalyticsBreakdownsRequest) GetFilter() *AdminAnalyticsFilter {
 }
 
 type GetAnalyticsBreakdownsResponse struct {
-	state             protoimpl.MessageState    `protogen:"open.v1"`
-	TopPaths          []*AnalyticsBreakdownRow  `protobuf:"bytes,1,rep,name=top_paths,json=topPaths,proto3" json:"top_paths,omitempty"`
-	TopReferrers      []*AnalyticsBreakdownRow  `protobuf:"bytes,2,rep,name=top_referrers,json=topReferrers,proto3" json:"top_referrers,omitempty"`
-	GeoBreakdown      []*AnalyticsBreakdownRow  `protobuf:"bytes,3,rep,name=geo_breakdown,json=geoBreakdown,proto3" json:"geo_breakdown,omitempty"`
-	AgensiConversions []*AgensiConversionRow    `protobuf:"bytes,4,rep,name=agensi_conversions,json=agensiConversions,proto3" json:"agensi_conversions,omitempty"`
-	OrgBreakdown      []*AnalyticsBreakdownRow  `protobuf:"bytes,5,rep,name=org_breakdown,json=orgBreakdown,proto3" json:"org_breakdown,omitempty"`
-	CampaignBreakdown []*AnalyticsBreakdownRow  `protobuf:"bytes,6,rep,name=campaign_breakdown,json=campaignBreakdown,proto3" json:"campaign_breakdown,omitempty"`
-	DeviceBreakdown   []*AnalyticsBreakdownRow  `protobuf:"bytes,7,rep,name=device_breakdown,json=deviceBreakdown,proto3" json:"device_breakdown,omitempty"`
-	OsBreakdown       []*AnalyticsBreakdownRow  `protobuf:"bytes,8,rep,name=os_breakdown,json=osBreakdown,proto3" json:"os_breakdown,omitempty"`
-	BrowserBreakdown  []*AnalyticsBreakdownRow  `protobuf:"bytes,9,rep,name=browser_breakdown,json=browserBreakdown,proto3" json:"browser_breakdown,omitempty"`
-	ConversionFunnel  []*AnalyticsFunnelStep    `protobuf:"bytes,10,rep,name=conversion_funnel,json=conversionFunnel,proto3" json:"conversion_funnel,omitempty"`
-	RecentVisitors    []*AnalyticsRecentVisitor `protobuf:"bytes,11,rep,name=recent_visitors,json=recentVisitors,proto3" json:"recent_visitors,omitempty"`
-	AskTurnsFeed      []*AnalyticsAskTurnItem   `protobuf:"bytes,12,rep,name=ask_turns_feed,json=askTurnsFeed,proto3" json:"ask_turns_feed,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state              protoimpl.MessageState    `protogen:"open.v1"`
+	TopPaths           []*AnalyticsBreakdownRow  `protobuf:"bytes,1,rep,name=top_paths,json=topPaths,proto3" json:"top_paths,omitempty"`
+	TopReferrers       []*AnalyticsBreakdownRow  `protobuf:"bytes,2,rep,name=top_referrers,json=topReferrers,proto3" json:"top_referrers,omitempty"`
+	GeoBreakdown       []*AnalyticsBreakdownRow  `protobuf:"bytes,3,rep,name=geo_breakdown,json=geoBreakdown,proto3" json:"geo_breakdown,omitempty"`
+	AgensiConversions  []*AgensiConversionRow    `protobuf:"bytes,4,rep,name=agensi_conversions,json=agensiConversions,proto3" json:"agensi_conversions,omitempty"`
+	OrgBreakdown       []*AnalyticsBreakdownRow  `protobuf:"bytes,5,rep,name=org_breakdown,json=orgBreakdown,proto3" json:"org_breakdown,omitempty"`
+	CampaignBreakdown  []*AnalyticsBreakdownRow  `protobuf:"bytes,6,rep,name=campaign_breakdown,json=campaignBreakdown,proto3" json:"campaign_breakdown,omitempty"`
+	DeviceBreakdown    []*AnalyticsBreakdownRow  `protobuf:"bytes,7,rep,name=device_breakdown,json=deviceBreakdown,proto3" json:"device_breakdown,omitempty"`
+	OsBreakdown        []*AnalyticsBreakdownRow  `protobuf:"bytes,8,rep,name=os_breakdown,json=osBreakdown,proto3" json:"os_breakdown,omitempty"`
+	BrowserBreakdown   []*AnalyticsBreakdownRow  `protobuf:"bytes,9,rep,name=browser_breakdown,json=browserBreakdown,proto3" json:"browser_breakdown,omitempty"`
+	ConversionFunnel   []*AnalyticsFunnelStep    `protobuf:"bytes,10,rep,name=conversion_funnel,json=conversionFunnel,proto3" json:"conversion_funnel,omitempty"`
+	RecentVisitors     []*AnalyticsRecentVisitor `protobuf:"bytes,11,rep,name=recent_visitors,json=recentVisitors,proto3" json:"recent_visitors,omitempty"`
+	AskTurnsFeed       []*AnalyticsAskTurnItem   `protobuf:"bytes,12,rep,name=ask_turns_feed,json=askTurnsFeed,proto3" json:"ask_turns_feed,omitempty"`
+	TotalVisitorsCount int32                     `protobuf:"varint,13,opt,name=total_visitors_count,json=totalVisitorsCount,proto3" json:"total_visitors_count,omitempty"`
+	TotalAskTurnsCount int32                     `protobuf:"varint,14,opt,name=total_ask_turns_count,json=totalAskTurnsCount,proto3" json:"total_ask_turns_count,omitempty"`
+	Page               int32                     `protobuf:"varint,15,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize           int32                     `protobuf:"varint,16,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	IpBlocks           []*IpBlockRule            `protobuf:"bytes,17,rep,name=ip_blocks,json=ipBlocks,proto3" json:"ip_blocks,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *GetAnalyticsBreakdownsResponse) Reset() {
 	*x = GetAnalyticsBreakdownsResponse{}
-	mi := &file_admin_v1_analytics_proto_msgTypes[18]
+	mi := &file_admin_v1_analytics_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1638,7 +1955,7 @@ func (x *GetAnalyticsBreakdownsResponse) String() string {
 func (*GetAnalyticsBreakdownsResponse) ProtoMessage() {}
 
 func (x *GetAnalyticsBreakdownsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_analytics_proto_msgTypes[18]
+	mi := &file_admin_v1_analytics_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1651,7 +1968,7 @@ func (x *GetAnalyticsBreakdownsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAnalyticsBreakdownsResponse.ProtoReflect.Descriptor instead.
 func (*GetAnalyticsBreakdownsResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{18}
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetAnalyticsBreakdownsResponse) GetTopPaths() []*AnalyticsBreakdownRow {
@@ -1738,6 +2055,41 @@ func (x *GetAnalyticsBreakdownsResponse) GetAskTurnsFeed() []*AnalyticsAskTurnIt
 	return nil
 }
 
+func (x *GetAnalyticsBreakdownsResponse) GetTotalVisitorsCount() int32 {
+	if x != nil {
+		return x.TotalVisitorsCount
+	}
+	return 0
+}
+
+func (x *GetAnalyticsBreakdownsResponse) GetTotalAskTurnsCount() int32 {
+	if x != nil {
+		return x.TotalAskTurnsCount
+	}
+	return 0
+}
+
+func (x *GetAnalyticsBreakdownsResponse) GetPage() int32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *GetAnalyticsBreakdownsResponse) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *GetAnalyticsBreakdownsResponse) GetIpBlocks() []*IpBlockRule {
+	if x != nil {
+		return x.IpBlocks
+	}
+	return nil
+}
+
 type IngestAdminAnalyticsRequest struct {
 	state          protoimpl.MessageState   `protogen:"open.v1"`
 	SessionId      string                   `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
@@ -1757,7 +2109,7 @@ type IngestAdminAnalyticsRequest struct {
 
 func (x *IngestAdminAnalyticsRequest) Reset() {
 	*x = IngestAdminAnalyticsRequest{}
-	mi := &file_admin_v1_analytics_proto_msgTypes[19]
+	mi := &file_admin_v1_analytics_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1769,7 +2121,7 @@ func (x *IngestAdminAnalyticsRequest) String() string {
 func (*IngestAdminAnalyticsRequest) ProtoMessage() {}
 
 func (x *IngestAdminAnalyticsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_analytics_proto_msgTypes[19]
+	mi := &file_admin_v1_analytics_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1782,7 +2134,7 @@ func (x *IngestAdminAnalyticsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IngestAdminAnalyticsRequest.ProtoReflect.Descriptor instead.
 func (*IngestAdminAnalyticsRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{19}
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *IngestAdminAnalyticsRequest) GetSessionId() string {
@@ -1873,7 +2225,7 @@ type IngestAdminAnalyticsResponse struct {
 
 func (x *IngestAdminAnalyticsResponse) Reset() {
 	*x = IngestAdminAnalyticsResponse{}
-	mi := &file_admin_v1_analytics_proto_msgTypes[20]
+	mi := &file_admin_v1_analytics_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1885,7 +2237,7 @@ func (x *IngestAdminAnalyticsResponse) String() string {
 func (*IngestAdminAnalyticsResponse) ProtoMessage() {}
 
 func (x *IngestAdminAnalyticsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_analytics_proto_msgTypes[20]
+	mi := &file_admin_v1_analytics_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1898,7 +2250,7 @@ func (x *IngestAdminAnalyticsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IngestAdminAnalyticsResponse.ProtoReflect.Descriptor instead.
 func (*IngestAdminAnalyticsResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{20}
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *IngestAdminAnalyticsResponse) GetAccepted() int32 {
@@ -1920,6 +2272,398 @@ func (x *IngestAdminAnalyticsResponse) GetIpHash() string {
 		return x.IpHash
 	}
 	return ""
+}
+
+type GetAnalyticsSessionDetailRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAnalyticsSessionDetailRequest) Reset() {
+	*x = GetAnalyticsSessionDetailRequest{}
+	mi := &file_admin_v1_analytics_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAnalyticsSessionDetailRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAnalyticsSessionDetailRequest) ProtoMessage() {}
+
+func (x *GetAnalyticsSessionDetailRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_analytics_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAnalyticsSessionDetailRequest.ProtoReflect.Descriptor instead.
+func (*GetAnalyticsSessionDetailRequest) Descriptor() ([]byte, []int) {
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *GetAnalyticsSessionDetailRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+type GetAnalyticsSessionDetailResponse struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Visitor       *AnalyticsRecentVisitor `protobuf:"bytes,1,opt,name=visitor,proto3" json:"visitor,omitempty"`
+	FullTrail     []*AnalyticsTrailEvent  `protobuf:"bytes,2,rep,name=full_trail,json=fullTrail,proto3" json:"full_trail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAnalyticsSessionDetailResponse) Reset() {
+	*x = GetAnalyticsSessionDetailResponse{}
+	mi := &file_admin_v1_analytics_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAnalyticsSessionDetailResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAnalyticsSessionDetailResponse) ProtoMessage() {}
+
+func (x *GetAnalyticsSessionDetailResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_analytics_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAnalyticsSessionDetailResponse.ProtoReflect.Descriptor instead.
+func (*GetAnalyticsSessionDetailResponse) Descriptor() ([]byte, []int) {
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *GetAnalyticsSessionDetailResponse) GetVisitor() *AnalyticsRecentVisitor {
+	if x != nil {
+		return x.Visitor
+	}
+	return nil
+}
+
+func (x *GetAnalyticsSessionDetailResponse) GetFullTrail() []*AnalyticsTrailEvent {
+	if x != nil {
+		return x.FullTrail
+	}
+	return nil
+}
+
+type SetAnalyticsSessionBotFlagRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	IsBot         bool                   `protobuf:"varint,2,opt,name=is_bot,json=isBot,proto3" json:"is_bot,omitempty"`
+	ApplyToAsnOrg bool                   `protobuf:"varint,3,opt,name=apply_to_asn_org,json=applyToAsnOrg,proto3" json:"apply_to_asn_org,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetAnalyticsSessionBotFlagRequest) Reset() {
+	*x = SetAnalyticsSessionBotFlagRequest{}
+	mi := &file_admin_v1_analytics_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetAnalyticsSessionBotFlagRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetAnalyticsSessionBotFlagRequest) ProtoMessage() {}
+
+func (x *SetAnalyticsSessionBotFlagRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_analytics_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetAnalyticsSessionBotFlagRequest.ProtoReflect.Descriptor instead.
+func (*SetAnalyticsSessionBotFlagRequest) Descriptor() ([]byte, []int) {
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *SetAnalyticsSessionBotFlagRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *SetAnalyticsSessionBotFlagRequest) GetIsBot() bool {
+	if x != nil {
+		return x.IsBot
+	}
+	return false
+}
+
+func (x *SetAnalyticsSessionBotFlagRequest) GetApplyToAsnOrg() bool {
+	if x != nil {
+		return x.ApplyToAsnOrg
+	}
+	return false
+}
+
+type SetAnalyticsSessionBotFlagResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UpdatedCount  int32                  `protobuf:"varint,1,opt,name=updated_count,json=updatedCount,proto3" json:"updated_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetAnalyticsSessionBotFlagResponse) Reset() {
+	*x = SetAnalyticsSessionBotFlagResponse{}
+	mi := &file_admin_v1_analytics_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetAnalyticsSessionBotFlagResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetAnalyticsSessionBotFlagResponse) ProtoMessage() {}
+
+func (x *SetAnalyticsSessionBotFlagResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_analytics_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetAnalyticsSessionBotFlagResponse.ProtoReflect.Descriptor instead.
+func (*SetAnalyticsSessionBotFlagResponse) Descriptor() ([]byte, []int) {
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *SetAnalyticsSessionBotFlagResponse) GetUpdatedCount() int32 {
+	if x != nil {
+		return x.UpdatedCount
+	}
+	return 0
+}
+
+type UpsertIpBlockRuleRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cidr          string                 `protobuf:"bytes,1,opt,name=cidr,proto3" json:"cidr,omitempty"`
+	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	TtlHours      *int32                 `protobuf:"varint,3,opt,name=ttl_hours,json=ttlHours,proto3,oneof" json:"ttl_hours,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpsertIpBlockRuleRequest) Reset() {
+	*x = UpsertIpBlockRuleRequest{}
+	mi := &file_admin_v1_analytics_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertIpBlockRuleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertIpBlockRuleRequest) ProtoMessage() {}
+
+func (x *UpsertIpBlockRuleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_analytics_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertIpBlockRuleRequest.ProtoReflect.Descriptor instead.
+func (*UpsertIpBlockRuleRequest) Descriptor() ([]byte, []int) {
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *UpsertIpBlockRuleRequest) GetCidr() string {
+	if x != nil {
+		return x.Cidr
+	}
+	return ""
+}
+
+func (x *UpsertIpBlockRuleRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *UpsertIpBlockRuleRequest) GetTtlHours() int32 {
+	if x != nil && x.TtlHours != nil {
+		return *x.TtlHours
+	}
+	return 0
+}
+
+type UpsertIpBlockRuleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Rule          *IpBlockRule           `protobuf:"bytes,1,opt,name=rule,proto3" json:"rule,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpsertIpBlockRuleResponse) Reset() {
+	*x = UpsertIpBlockRuleResponse{}
+	mi := &file_admin_v1_analytics_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertIpBlockRuleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertIpBlockRuleResponse) ProtoMessage() {}
+
+func (x *UpsertIpBlockRuleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_analytics_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertIpBlockRuleResponse.ProtoReflect.Descriptor instead.
+func (*UpsertIpBlockRuleResponse) Descriptor() ([]byte, []int) {
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *UpsertIpBlockRuleResponse) GetRule() *IpBlockRule {
+	if x != nil {
+		return x.Rule
+	}
+	return nil
+}
+
+type DeleteIpBlockRuleRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteIpBlockRuleRequest) Reset() {
+	*x = DeleteIpBlockRuleRequest{}
+	mi := &file_admin_v1_analytics_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteIpBlockRuleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteIpBlockRuleRequest) ProtoMessage() {}
+
+func (x *DeleteIpBlockRuleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_analytics_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteIpBlockRuleRequest.ProtoReflect.Descriptor instead.
+func (*DeleteIpBlockRuleRequest) Descriptor() ([]byte, []int) {
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *DeleteIpBlockRuleRequest) GetId() int32 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+type DeleteIpBlockRuleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Deleted       bool                   `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteIpBlockRuleResponse) Reset() {
+	*x = DeleteIpBlockRuleResponse{}
+	mi := &file_admin_v1_analytics_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteIpBlockRuleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteIpBlockRuleResponse) ProtoMessage() {}
+
+func (x *DeleteIpBlockRuleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_analytics_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteIpBlockRuleResponse.ProtoReflect.Descriptor instead.
+func (*DeleteIpBlockRuleResponse) Descriptor() ([]byte, []int) {
+	return file_admin_v1_analytics_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *DeleteIpBlockRuleResponse) GetDeleted() bool {
+	if x != nil {
+		return x.Deleted
+	}
+	return false
 }
 
 var File_admin_v1_analytics_proto protoreflect.FileDescriptor
@@ -1959,7 +2703,7 @@ const file_admin_v1_analytics_proto_rawDesc = "" +
 	"menu_items\x18\x02 \x03(\v2\x12.admin.v1.MenuItemR\tmenuItems\x12E\n" +
 	"\x0fpostgres_health\x18\x03 \x01(\v2\x1c.admin.v1.AdminServiceHealthR\x0epostgresHealth\x128\n" +
 	"\ametrics\x18\x04 \x01(\v2\x1e.admin.v1.AdminOverviewMetricsR\ametrics\x12:\n" +
-	"\bsecurity\x18\x05 \x01(\v2\x1e.admin.v1.AdminSecuritySummaryR\bsecurity\"\x85\x02\n" +
+	"\bsecurity\x18\x05 \x01(\v2\x1e.admin.v1.AdminSecuritySummaryR\bsecurity\"\xe9\x04\n" +
 	"\x14AdminAnalyticsFilter\x12\x16\n" +
 	"\x06window\x18\x01 \x01(\tR\x06window\x12\x1b\n" +
 	"\x06source\x18\x02 \x01(\tH\x00R\x06source\x88\x01\x01\x12\x1d\n" +
@@ -1969,12 +2713,56 @@ const file_admin_v1_analytics_proto_rawDesc = "" +
 	"\x04bots\x18\x06 \x01(\tR\x04bots\x12\x1e\n" +
 	"\n" +
 	"identified\x18\a \x01(\tR\n" +
-	"identifiedB\t\n" +
+	"identified\x12\x15\n" +
+	"\x03org\x18\b \x01(\tH\x04R\x03org\x88\x01\x01\x12$\n" +
+	"\vexclude_org\x18\t \x01(\tH\x05R\n" +
+	"excludeOrg\x88\x01\x01\x12\x1b\n" +
+	"\x06device\x18\n" +
+	" \x01(\tH\x06R\x06device\x88\x01\x01\x12\x13\n" +
+	"\x02os\x18\v \x01(\tH\aR\x02os\x88\x01\x01\x12\x1d\n" +
+	"\abrowser\x18\f \x01(\tH\bR\abrowser\x88\x01\x01\x12\x1f\n" +
+	"\vjs_verified\x18\r \x01(\tR\n" +
+	"jsVerified\x12\x19\n" +
+	"\x05query\x18\x0e \x01(\tH\tR\x05query\x88\x01\x01\x12\x12\n" +
+	"\x04page\x18\x0f \x01(\x05R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\x10 \x01(\x05R\bpageSize\x12'\n" +
+	"\x0fbreakdown_limit\x18\x11 \x01(\x05R\x0ebreakdownLimitB\t\n" +
 	"\a_sourceB\n" +
 	"\n" +
 	"\b_countryB\a\n" +
 	"\x05_pathB\v\n" +
-	"\t_campaign\"\x92\x01\n" +
+	"\t_campaignB\x06\n" +
+	"\x04_orgB\x0e\n" +
+	"\f_exclude_orgB\t\n" +
+	"\a_deviceB\x05\n" +
+	"\x03_osB\n" +
+	"\n" +
+	"\b_browserB\b\n" +
+	"\x06_query\"\xbe\x02\n" +
+	"\x17AnalyticsTrafficQuality\x120\n" +
+	"\x14js_verified_sessions\x18\x01 \x01(\x05R\x12jsVerifiedSessions\x12*\n" +
+	"\x11ssr_only_sessions\x18\x02 \x01(\x05R\x0fssrOnlySessions\x12&\n" +
+	"\x0fblocked_ip_hits\x18\x03 \x01(\x05R\rblockedIpHits\x12(\n" +
+	"\x10active_ip_blocks\x18\x04 \x01(\x05R\x0eactiveIpBlocks\x120\n" +
+	"\x14rate_limited_buckets\x18\x05 \x01(\x05R\x12rateLimitedBuckets\x12A\n" +
+	"\ftop_bot_orgs\x18\x06 \x03(\v2\x1f.admin.v1.AnalyticsBreakdownRowR\n" +
+	"topBotOrgs\"\xb8\x02\n" +
+	"\vIpBlockRule\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
+	"\x04cidr\x18\x02 \x01(\tR\x04cidr\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x16\n" +
+	"\x06source\x18\x04 \x01(\tR\x06source\x12\"\n" +
+	"\n" +
+	"created_by\x18\x05 \x01(\tH\x00R\tcreatedBy\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"expires_at\x18\x06 \x01(\tH\x01R\texpiresAt\x88\x01\x01\x12\x1b\n" +
+	"\thit_count\x18\a \x01(\x05R\bhitCount\x12#\n" +
+	"\vlast_hit_at\x18\b \x01(\tH\x02R\tlastHitAt\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\t \x01(\tR\tcreatedAtB\r\n" +
+	"\v_created_byB\r\n" +
+	"\v_expires_atB\x0e\n" +
+	"\f_last_hit_at\"\x92\x01\n" +
 	"\x18AnalyticsDailyTrendPoint\x12\x12\n" +
 	"\x04date\x18\x01 \x01(\tR\x04date\x12'\n" +
 	"\x0funique_visitors\x18\x02 \x01(\x05R\x0euniqueVisitors\x12\x1a\n" +
@@ -2000,7 +2788,7 @@ const file_admin_v1_analytics_proto_rawDesc = "" +
 	"\rpending_gates\x18\x06 \x01(\x05R\fpendingGates\x12+\n" +
 	"\x11abstention_events\x18\a \x01(\x05R\x10abstentionEvents\"T\n" +
 	"\x1aGetAnalyticsSummaryRequest\x126\n" +
-	"\x06filter\x18\x01 \x01(\v2\x1e.admin.v1.AdminAnalyticsFilterR\x06filter\"\xbe\x05\n" +
+	"\x06filter\x18\x01 \x01(\v2\x1e.admin.v1.AdminAnalyticsFilterR\x06filter\"\x8a\x06\n" +
 	"\x1bGetAnalyticsSummaryResponse\x12!\n" +
 	"\fcontent_json\x18\x01 \x01(\tR\vcontentJson\x12\x16\n" +
 	"\x06window\x18\x02 \x01(\tR\x06window\x128\n" +
@@ -2019,7 +2807,8 @@ const file_admin_v1_analytics_proto_rawDesc = "" +
 	"dailyTrend\x12,\n" +
 	"\x03cwv\x18\x0e \x03(\v2\x1a.admin.v1.CwvPercentileRowR\x03cwv\x127\n" +
 	"\n" +
-	"ai_metrics\x18\x0f \x01(\v2\x18.admin.v1.AdminAiMetricsR\taiMetrics\"\x80\x02\n" +
+	"ai_metrics\x18\x0f \x01(\v2\x18.admin.v1.AdminAiMetricsR\taiMetrics\x12J\n" +
+	"\x0ftraffic_quality\x18\x10 \x01(\v2!.admin.v1.AnalyticsTrafficQualityR\x0etrafficQuality\"\x80\x02\n" +
 	"\x15AnalyticsBreakdownRow\x12\x14\n" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\x12,\n" +
@@ -2044,7 +2833,8 @@ const file_admin_v1_analytics_proto_rawDesc = "" +
 	"\x06detail\x18\x04 \x01(\tH\x00R\x06detail\x88\x01\x01\x12\x1d\n" +
 	"\n" +
 	"created_at\x18\x05 \x01(\tR\tcreatedAtB\t\n" +
-	"\a_detail\"\x9f\t\n" +
+	"\a_detail\"\xbb\n" +
+	"\n" +
 	"\x16AnalyticsRecentVisitor\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +
@@ -2080,7 +2870,11 @@ const file_admin_v1_analytics_proto_rawDesc = "" +
 	"contact_id\x18\x16 \x01(\tH\x0eR\tcontactId\x88\x01\x01\x12&\n" +
 	"\fcontact_name\x18\x17 \x01(\tH\x0fR\vcontactName\x88\x01\x01\x12(\n" +
 	"\rcontact_email\x18\x18 \x01(\tH\x10R\fcontactEmail\x88\x01\x01\x123\n" +
-	"\x05trail\x18\x19 \x03(\v2\x1d.admin.v1.AnalyticsTrailEventR\x05trailB\n" +
+	"\x05trail\x18\x19 \x03(\v2\x1d.admin.v1.AnalyticsTrailEventR\x05trail\x12*\n" +
+	"\x11has_client_events\x18\x1a \x01(\bR\x0fhasClientEvents\x12\x15\n" +
+	"\x03asn\x18\x1b \x01(\x05H\x11R\x03asn\x88\x01\x01\x12$\n" +
+	"\x0eip_hash_prefix\x18\x1c \x01(\tR\fipHashPrefix\x12)\n" +
+	"\x10duration_seconds\x18\x1d \x01(\x05R\x0fdurationSecondsB\n" +
 	"\n" +
 	"\b_countryB\t\n" +
 	"\a_regionB\a\n" +
@@ -2101,7 +2895,8 @@ const file_admin_v1_analytics_proto_rawDesc = "" +
 	"\r_browser_nameB\r\n" +
 	"\v_contact_idB\x0f\n" +
 	"\r_contact_nameB\x10\n" +
-	"\x0e_contact_email\"\xe5\x04\n" +
+	"\x0e_contact_emailB\x06\n" +
+	"\x04_asn\"\xe5\x04\n" +
 	"\x14AnalyticsAskTurnItem\x12\x1d\n" +
 	"\n" +
 	"attempt_id\x18\x01 \x01(\tR\tattemptId\x12(\n" +
@@ -2133,7 +2928,7 @@ const file_admin_v1_analytics_proto_rawDesc = "" +
 	"\v_contact_idB\x0f\n" +
 	"\r_contact_name\"W\n" +
 	"\x1dGetAnalyticsBreakdownsRequest\x126\n" +
-	"\x06filter\x18\x01 \x01(\v2\x1e.admin.v1.AdminAnalyticsFilterR\x06filter\"\x89\a\n" +
+	"\x06filter\x18\x01 \x01(\v2\x1e.admin.v1.AdminAnalyticsFilterR\x06filter\"\xd3\b\n" +
 	"\x1eGetAnalyticsBreakdownsResponse\x12<\n" +
 	"\ttop_paths\x18\x01 \x03(\v2\x1f.admin.v1.AnalyticsBreakdownRowR\btopPaths\x12D\n" +
 	"\rtop_referrers\x18\x02 \x03(\v2\x1f.admin.v1.AnalyticsBreakdownRowR\ftopReferrers\x12D\n" +
@@ -2147,7 +2942,12 @@ const file_admin_v1_analytics_proto_rawDesc = "" +
 	"\x11conversion_funnel\x18\n" +
 	" \x03(\v2\x1d.admin.v1.AnalyticsFunnelStepR\x10conversionFunnel\x12I\n" +
 	"\x0frecent_visitors\x18\v \x03(\v2 .admin.v1.AnalyticsRecentVisitorR\x0erecentVisitors\x12D\n" +
-	"\x0eask_turns_feed\x18\f \x03(\v2\x1e.admin.v1.AnalyticsAskTurnItemR\faskTurnsFeed\"\xcd\x04\n" +
+	"\x0eask_turns_feed\x18\f \x03(\v2\x1e.admin.v1.AnalyticsAskTurnItemR\faskTurnsFeed\x120\n" +
+	"\x14total_visitors_count\x18\r \x01(\x05R\x12totalVisitorsCount\x121\n" +
+	"\x15total_ask_turns_count\x18\x0e \x01(\x05R\x12totalAskTurnsCount\x12\x12\n" +
+	"\x04page\x18\x0f \x01(\x05R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\x10 \x01(\x05R\bpageSize\x122\n" +
+	"\tip_blocks\x18\x11 \x03(\v2\x15.admin.v1.IpBlockRuleR\bipBlocks\"\xcd\x04\n" +
 	"\x1bIngestAdminAnalyticsRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1f\n" +
@@ -2177,12 +2977,42 @@ const file_admin_v1_analytics_proto_rawDesc = "" +
 	"\baccepted\x18\x01 \x01(\x05R\baccepted\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x02 \x01(\tR\tsessionId\x12\x17\n" +
-	"\aip_hash\x18\x03 \x01(\tR\x06ipHash2\xa7\x03\n" +
+	"\aip_hash\x18\x03 \x01(\tR\x06ipHash\"A\n" +
+	" GetAnalyticsSessionDetailRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\"\x9d\x01\n" +
+	"!GetAnalyticsSessionDetailResponse\x12:\n" +
+	"\avisitor\x18\x01 \x01(\v2 .admin.v1.AnalyticsRecentVisitorR\avisitor\x12<\n" +
+	"\n" +
+	"full_trail\x18\x02 \x03(\v2\x1d.admin.v1.AnalyticsTrailEventR\tfullTrail\"\x82\x01\n" +
+	"!SetAnalyticsSessionBotFlagRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x15\n" +
+	"\x06is_bot\x18\x02 \x01(\bR\x05isBot\x12'\n" +
+	"\x10apply_to_asn_org\x18\x03 \x01(\bR\rapplyToAsnOrg\"I\n" +
+	"\"SetAnalyticsSessionBotFlagResponse\x12#\n" +
+	"\rupdated_count\x18\x01 \x01(\x05R\fupdatedCount\"v\n" +
+	"\x18UpsertIpBlockRuleRequest\x12\x12\n" +
+	"\x04cidr\x18\x01 \x01(\tR\x04cidr\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12 \n" +
+	"\tttl_hours\x18\x03 \x01(\x05H\x00R\bttlHours\x88\x01\x01B\f\n" +
+	"\n" +
+	"_ttl_hours\"F\n" +
+	"\x19UpsertIpBlockRuleResponse\x12)\n" +
+	"\x04rule\x18\x01 \x01(\v2\x15.admin.v1.IpBlockRuleR\x04rule\"*\n" +
+	"\x18DeleteIpBlockRuleRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x05R\x02id\"5\n" +
+	"\x19DeleteIpBlockRuleResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\bR\adeleted2\xd2\x06\n" +
 	"\x15AdminAnalyticsService\x12V\n" +
 	"\x0fGetOverviewData\x12 .admin.v1.GetOverviewDataRequest\x1a!.admin.v1.GetOverviewDataResponse\x12b\n" +
 	"\x13GetAnalyticsSummary\x12$.admin.v1.GetAnalyticsSummaryRequest\x1a%.admin.v1.GetAnalyticsSummaryResponse\x12k\n" +
 	"\x16GetAnalyticsBreakdowns\x12'.admin.v1.GetAnalyticsBreakdownsRequest\x1a(.admin.v1.GetAnalyticsBreakdownsResponse\x12e\n" +
-	"\x14IngestAdminAnalytics\x12%.admin.v1.IngestAdminAnalyticsRequest\x1a&.admin.v1.IngestAdminAnalyticsResponseB\xa5\x01\n" +
+	"\x14IngestAdminAnalytics\x12%.admin.v1.IngestAdminAnalyticsRequest\x1a&.admin.v1.IngestAdminAnalyticsResponse\x12t\n" +
+	"\x19GetAnalyticsSessionDetail\x12*.admin.v1.GetAnalyticsSessionDetailRequest\x1a+.admin.v1.GetAnalyticsSessionDetailResponse\x12w\n" +
+	"\x1aSetAnalyticsSessionBotFlag\x12+.admin.v1.SetAnalyticsSessionBotFlagRequest\x1a,.admin.v1.SetAnalyticsSessionBotFlagResponse\x12\\\n" +
+	"\x11UpsertIpBlockRule\x12\".admin.v1.UpsertIpBlockRuleRequest\x1a#.admin.v1.UpsertIpBlockRuleResponse\x12\\\n" +
+	"\x11DeleteIpBlockRule\x12\".admin.v1.DeleteIpBlockRuleRequest\x1a#.admin.v1.DeleteIpBlockRuleResponseB\xa5\x01\n" +
 	"\fcom.admin.v1B\x0eAnalyticsProtoP\x01ZDgithub.com/AndrewK4758/aklapper/packages/go/kit/gen/admin/v1;adminv1\xa2\x02\x03AXX\xaa\x02\bAdmin.V1\xca\x02\bAdmin\\V1\xe2\x02\x14Admin\\V1\\GPBMetadata\xea\x02\tAdmin::V1b\x06proto3"
 
 var (
@@ -2197,72 +3027,96 @@ func file_admin_v1_analytics_proto_rawDescGZIP() []byte {
 	return file_admin_v1_analytics_proto_rawDescData
 }
 
-var file_admin_v1_analytics_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_admin_v1_analytics_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_admin_v1_analytics_proto_goTypes = []any{
-	(*AdminServiceHealth)(nil),             // 0: admin.v1.AdminServiceHealth
-	(*AdminOverviewMetrics)(nil),           // 1: admin.v1.AdminOverviewMetrics
-	(*AdminSecuritySummary)(nil),           // 2: admin.v1.AdminSecuritySummary
-	(*GetOverviewDataRequest)(nil),         // 3: admin.v1.GetOverviewDataRequest
-	(*GetOverviewDataResponse)(nil),        // 4: admin.v1.GetOverviewDataResponse
-	(*AdminAnalyticsFilter)(nil),           // 5: admin.v1.AdminAnalyticsFilter
-	(*AnalyticsDailyTrendPoint)(nil),       // 6: admin.v1.AnalyticsDailyTrendPoint
-	(*CwvPercentileRow)(nil),               // 7: admin.v1.CwvPercentileRow
-	(*AdminAiMetrics)(nil),                 // 8: admin.v1.AdminAiMetrics
-	(*GetAnalyticsSummaryRequest)(nil),     // 9: admin.v1.GetAnalyticsSummaryRequest
-	(*GetAnalyticsSummaryResponse)(nil),    // 10: admin.v1.GetAnalyticsSummaryResponse
-	(*AnalyticsBreakdownRow)(nil),          // 11: admin.v1.AnalyticsBreakdownRow
-	(*AgensiConversionRow)(nil),            // 12: admin.v1.AgensiConversionRow
-	(*AnalyticsFunnelStep)(nil),            // 13: admin.v1.AnalyticsFunnelStep
-	(*AnalyticsTrailEvent)(nil),            // 14: admin.v1.AnalyticsTrailEvent
-	(*AnalyticsRecentVisitor)(nil),         // 15: admin.v1.AnalyticsRecentVisitor
-	(*AnalyticsAskTurnItem)(nil),           // 16: admin.v1.AnalyticsAskTurnItem
-	(*GetAnalyticsBreakdownsRequest)(nil),  // 17: admin.v1.GetAnalyticsBreakdownsRequest
-	(*GetAnalyticsBreakdownsResponse)(nil), // 18: admin.v1.GetAnalyticsBreakdownsResponse
-	(*IngestAdminAnalyticsRequest)(nil),    // 19: admin.v1.IngestAdminAnalyticsRequest
-	(*IngestAdminAnalyticsResponse)(nil),   // 20: admin.v1.IngestAdminAnalyticsResponse
-	(*MenuItem)(nil),                       // 21: admin.v1.MenuItem
-	(*v1.AnalyticsEvent)(nil),              // 22: portal.v1.AnalyticsEvent
-	(*v1.ClientRequestContext)(nil),        // 23: portal.v1.ClientRequestContext
+	(*AdminServiceHealth)(nil),                 // 0: admin.v1.AdminServiceHealth
+	(*AdminOverviewMetrics)(nil),               // 1: admin.v1.AdminOverviewMetrics
+	(*AdminSecuritySummary)(nil),               // 2: admin.v1.AdminSecuritySummary
+	(*GetOverviewDataRequest)(nil),             // 3: admin.v1.GetOverviewDataRequest
+	(*GetOverviewDataResponse)(nil),            // 4: admin.v1.GetOverviewDataResponse
+	(*AdminAnalyticsFilter)(nil),               // 5: admin.v1.AdminAnalyticsFilter
+	(*AnalyticsTrafficQuality)(nil),            // 6: admin.v1.AnalyticsTrafficQuality
+	(*IpBlockRule)(nil),                        // 7: admin.v1.IpBlockRule
+	(*AnalyticsDailyTrendPoint)(nil),           // 8: admin.v1.AnalyticsDailyTrendPoint
+	(*CwvPercentileRow)(nil),                   // 9: admin.v1.CwvPercentileRow
+	(*AdminAiMetrics)(nil),                     // 10: admin.v1.AdminAiMetrics
+	(*GetAnalyticsSummaryRequest)(nil),         // 11: admin.v1.GetAnalyticsSummaryRequest
+	(*GetAnalyticsSummaryResponse)(nil),        // 12: admin.v1.GetAnalyticsSummaryResponse
+	(*AnalyticsBreakdownRow)(nil),              // 13: admin.v1.AnalyticsBreakdownRow
+	(*AgensiConversionRow)(nil),                // 14: admin.v1.AgensiConversionRow
+	(*AnalyticsFunnelStep)(nil),                // 15: admin.v1.AnalyticsFunnelStep
+	(*AnalyticsTrailEvent)(nil),                // 16: admin.v1.AnalyticsTrailEvent
+	(*AnalyticsRecentVisitor)(nil),             // 17: admin.v1.AnalyticsRecentVisitor
+	(*AnalyticsAskTurnItem)(nil),               // 18: admin.v1.AnalyticsAskTurnItem
+	(*GetAnalyticsBreakdownsRequest)(nil),      // 19: admin.v1.GetAnalyticsBreakdownsRequest
+	(*GetAnalyticsBreakdownsResponse)(nil),     // 20: admin.v1.GetAnalyticsBreakdownsResponse
+	(*IngestAdminAnalyticsRequest)(nil),        // 21: admin.v1.IngestAdminAnalyticsRequest
+	(*IngestAdminAnalyticsResponse)(nil),       // 22: admin.v1.IngestAdminAnalyticsResponse
+	(*GetAnalyticsSessionDetailRequest)(nil),   // 23: admin.v1.GetAnalyticsSessionDetailRequest
+	(*GetAnalyticsSessionDetailResponse)(nil),  // 24: admin.v1.GetAnalyticsSessionDetailResponse
+	(*SetAnalyticsSessionBotFlagRequest)(nil),  // 25: admin.v1.SetAnalyticsSessionBotFlagRequest
+	(*SetAnalyticsSessionBotFlagResponse)(nil), // 26: admin.v1.SetAnalyticsSessionBotFlagResponse
+	(*UpsertIpBlockRuleRequest)(nil),           // 27: admin.v1.UpsertIpBlockRuleRequest
+	(*UpsertIpBlockRuleResponse)(nil),          // 28: admin.v1.UpsertIpBlockRuleResponse
+	(*DeleteIpBlockRuleRequest)(nil),           // 29: admin.v1.DeleteIpBlockRuleRequest
+	(*DeleteIpBlockRuleResponse)(nil),          // 30: admin.v1.DeleteIpBlockRuleResponse
+	(*MenuItem)(nil),                           // 31: admin.v1.MenuItem
+	(*v1.AnalyticsEvent)(nil),                  // 32: portal.v1.AnalyticsEvent
+	(*v1.ClientRequestContext)(nil),            // 33: portal.v1.ClientRequestContext
 }
 var file_admin_v1_analytics_proto_depIdxs = []int32{
-	21, // 0: admin.v1.GetOverviewDataResponse.menu_items:type_name -> admin.v1.MenuItem
+	31, // 0: admin.v1.GetOverviewDataResponse.menu_items:type_name -> admin.v1.MenuItem
 	0,  // 1: admin.v1.GetOverviewDataResponse.postgres_health:type_name -> admin.v1.AdminServiceHealth
 	1,  // 2: admin.v1.GetOverviewDataResponse.metrics:type_name -> admin.v1.AdminOverviewMetrics
 	2,  // 3: admin.v1.GetOverviewDataResponse.security:type_name -> admin.v1.AdminSecuritySummary
-	5,  // 4: admin.v1.GetAnalyticsSummaryRequest.filter:type_name -> admin.v1.AdminAnalyticsFilter
-	5,  // 5: admin.v1.GetAnalyticsSummaryResponse.filters:type_name -> admin.v1.AdminAnalyticsFilter
-	6,  // 6: admin.v1.GetAnalyticsSummaryResponse.daily_trend:type_name -> admin.v1.AnalyticsDailyTrendPoint
-	7,  // 7: admin.v1.GetAnalyticsSummaryResponse.cwv:type_name -> admin.v1.CwvPercentileRow
-	8,  // 8: admin.v1.GetAnalyticsSummaryResponse.ai_metrics:type_name -> admin.v1.AdminAiMetrics
-	14, // 9: admin.v1.AnalyticsRecentVisitor.trail:type_name -> admin.v1.AnalyticsTrailEvent
-	5,  // 10: admin.v1.GetAnalyticsBreakdownsRequest.filter:type_name -> admin.v1.AdminAnalyticsFilter
-	11, // 11: admin.v1.GetAnalyticsBreakdownsResponse.top_paths:type_name -> admin.v1.AnalyticsBreakdownRow
-	11, // 12: admin.v1.GetAnalyticsBreakdownsResponse.top_referrers:type_name -> admin.v1.AnalyticsBreakdownRow
-	11, // 13: admin.v1.GetAnalyticsBreakdownsResponse.geo_breakdown:type_name -> admin.v1.AnalyticsBreakdownRow
-	12, // 14: admin.v1.GetAnalyticsBreakdownsResponse.agensi_conversions:type_name -> admin.v1.AgensiConversionRow
-	11, // 15: admin.v1.GetAnalyticsBreakdownsResponse.org_breakdown:type_name -> admin.v1.AnalyticsBreakdownRow
-	11, // 16: admin.v1.GetAnalyticsBreakdownsResponse.campaign_breakdown:type_name -> admin.v1.AnalyticsBreakdownRow
-	11, // 17: admin.v1.GetAnalyticsBreakdownsResponse.device_breakdown:type_name -> admin.v1.AnalyticsBreakdownRow
-	11, // 18: admin.v1.GetAnalyticsBreakdownsResponse.os_breakdown:type_name -> admin.v1.AnalyticsBreakdownRow
-	11, // 19: admin.v1.GetAnalyticsBreakdownsResponse.browser_breakdown:type_name -> admin.v1.AnalyticsBreakdownRow
-	13, // 20: admin.v1.GetAnalyticsBreakdownsResponse.conversion_funnel:type_name -> admin.v1.AnalyticsFunnelStep
-	15, // 21: admin.v1.GetAnalyticsBreakdownsResponse.recent_visitors:type_name -> admin.v1.AnalyticsRecentVisitor
-	16, // 22: admin.v1.GetAnalyticsBreakdownsResponse.ask_turns_feed:type_name -> admin.v1.AnalyticsAskTurnItem
-	22, // 23: admin.v1.IngestAdminAnalyticsRequest.events:type_name -> portal.v1.AnalyticsEvent
-	23, // 24: admin.v1.IngestAdminAnalyticsRequest.client_context:type_name -> portal.v1.ClientRequestContext
-	3,  // 25: admin.v1.AdminAnalyticsService.GetOverviewData:input_type -> admin.v1.GetOverviewDataRequest
-	9,  // 26: admin.v1.AdminAnalyticsService.GetAnalyticsSummary:input_type -> admin.v1.GetAnalyticsSummaryRequest
-	17, // 27: admin.v1.AdminAnalyticsService.GetAnalyticsBreakdowns:input_type -> admin.v1.GetAnalyticsBreakdownsRequest
-	19, // 28: admin.v1.AdminAnalyticsService.IngestAdminAnalytics:input_type -> admin.v1.IngestAdminAnalyticsRequest
-	4,  // 29: admin.v1.AdminAnalyticsService.GetOverviewData:output_type -> admin.v1.GetOverviewDataResponse
-	10, // 30: admin.v1.AdminAnalyticsService.GetAnalyticsSummary:output_type -> admin.v1.GetAnalyticsSummaryResponse
-	18, // 31: admin.v1.AdminAnalyticsService.GetAnalyticsBreakdowns:output_type -> admin.v1.GetAnalyticsBreakdownsResponse
-	20, // 32: admin.v1.AdminAnalyticsService.IngestAdminAnalytics:output_type -> admin.v1.IngestAdminAnalyticsResponse
-	29, // [29:33] is the sub-list for method output_type
-	25, // [25:29] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	13, // 4: admin.v1.AnalyticsTrafficQuality.top_bot_orgs:type_name -> admin.v1.AnalyticsBreakdownRow
+	5,  // 5: admin.v1.GetAnalyticsSummaryRequest.filter:type_name -> admin.v1.AdminAnalyticsFilter
+	5,  // 6: admin.v1.GetAnalyticsSummaryResponse.filters:type_name -> admin.v1.AdminAnalyticsFilter
+	8,  // 7: admin.v1.GetAnalyticsSummaryResponse.daily_trend:type_name -> admin.v1.AnalyticsDailyTrendPoint
+	9,  // 8: admin.v1.GetAnalyticsSummaryResponse.cwv:type_name -> admin.v1.CwvPercentileRow
+	10, // 9: admin.v1.GetAnalyticsSummaryResponse.ai_metrics:type_name -> admin.v1.AdminAiMetrics
+	6,  // 10: admin.v1.GetAnalyticsSummaryResponse.traffic_quality:type_name -> admin.v1.AnalyticsTrafficQuality
+	16, // 11: admin.v1.AnalyticsRecentVisitor.trail:type_name -> admin.v1.AnalyticsTrailEvent
+	5,  // 12: admin.v1.GetAnalyticsBreakdownsRequest.filter:type_name -> admin.v1.AdminAnalyticsFilter
+	13, // 13: admin.v1.GetAnalyticsBreakdownsResponse.top_paths:type_name -> admin.v1.AnalyticsBreakdownRow
+	13, // 14: admin.v1.GetAnalyticsBreakdownsResponse.top_referrers:type_name -> admin.v1.AnalyticsBreakdownRow
+	13, // 15: admin.v1.GetAnalyticsBreakdownsResponse.geo_breakdown:type_name -> admin.v1.AnalyticsBreakdownRow
+	14, // 16: admin.v1.GetAnalyticsBreakdownsResponse.agensi_conversions:type_name -> admin.v1.AgensiConversionRow
+	13, // 17: admin.v1.GetAnalyticsBreakdownsResponse.org_breakdown:type_name -> admin.v1.AnalyticsBreakdownRow
+	13, // 18: admin.v1.GetAnalyticsBreakdownsResponse.campaign_breakdown:type_name -> admin.v1.AnalyticsBreakdownRow
+	13, // 19: admin.v1.GetAnalyticsBreakdownsResponse.device_breakdown:type_name -> admin.v1.AnalyticsBreakdownRow
+	13, // 20: admin.v1.GetAnalyticsBreakdownsResponse.os_breakdown:type_name -> admin.v1.AnalyticsBreakdownRow
+	13, // 21: admin.v1.GetAnalyticsBreakdownsResponse.browser_breakdown:type_name -> admin.v1.AnalyticsBreakdownRow
+	15, // 22: admin.v1.GetAnalyticsBreakdownsResponse.conversion_funnel:type_name -> admin.v1.AnalyticsFunnelStep
+	17, // 23: admin.v1.GetAnalyticsBreakdownsResponse.recent_visitors:type_name -> admin.v1.AnalyticsRecentVisitor
+	18, // 24: admin.v1.GetAnalyticsBreakdownsResponse.ask_turns_feed:type_name -> admin.v1.AnalyticsAskTurnItem
+	7,  // 25: admin.v1.GetAnalyticsBreakdownsResponse.ip_blocks:type_name -> admin.v1.IpBlockRule
+	32, // 26: admin.v1.IngestAdminAnalyticsRequest.events:type_name -> portal.v1.AnalyticsEvent
+	33, // 27: admin.v1.IngestAdminAnalyticsRequest.client_context:type_name -> portal.v1.ClientRequestContext
+	17, // 28: admin.v1.GetAnalyticsSessionDetailResponse.visitor:type_name -> admin.v1.AnalyticsRecentVisitor
+	16, // 29: admin.v1.GetAnalyticsSessionDetailResponse.full_trail:type_name -> admin.v1.AnalyticsTrailEvent
+	7,  // 30: admin.v1.UpsertIpBlockRuleResponse.rule:type_name -> admin.v1.IpBlockRule
+	3,  // 31: admin.v1.AdminAnalyticsService.GetOverviewData:input_type -> admin.v1.GetOverviewDataRequest
+	11, // 32: admin.v1.AdminAnalyticsService.GetAnalyticsSummary:input_type -> admin.v1.GetAnalyticsSummaryRequest
+	19, // 33: admin.v1.AdminAnalyticsService.GetAnalyticsBreakdowns:input_type -> admin.v1.GetAnalyticsBreakdownsRequest
+	21, // 34: admin.v1.AdminAnalyticsService.IngestAdminAnalytics:input_type -> admin.v1.IngestAdminAnalyticsRequest
+	23, // 35: admin.v1.AdminAnalyticsService.GetAnalyticsSessionDetail:input_type -> admin.v1.GetAnalyticsSessionDetailRequest
+	25, // 36: admin.v1.AdminAnalyticsService.SetAnalyticsSessionBotFlag:input_type -> admin.v1.SetAnalyticsSessionBotFlagRequest
+	27, // 37: admin.v1.AdminAnalyticsService.UpsertIpBlockRule:input_type -> admin.v1.UpsertIpBlockRuleRequest
+	29, // 38: admin.v1.AdminAnalyticsService.DeleteIpBlockRule:input_type -> admin.v1.DeleteIpBlockRuleRequest
+	4,  // 39: admin.v1.AdminAnalyticsService.GetOverviewData:output_type -> admin.v1.GetOverviewDataResponse
+	12, // 40: admin.v1.AdminAnalyticsService.GetAnalyticsSummary:output_type -> admin.v1.GetAnalyticsSummaryResponse
+	20, // 41: admin.v1.AdminAnalyticsService.GetAnalyticsBreakdowns:output_type -> admin.v1.GetAnalyticsBreakdownsResponse
+	22, // 42: admin.v1.AdminAnalyticsService.IngestAdminAnalytics:output_type -> admin.v1.IngestAdminAnalyticsResponse
+	24, // 43: admin.v1.AdminAnalyticsService.GetAnalyticsSessionDetail:output_type -> admin.v1.GetAnalyticsSessionDetailResponse
+	26, // 44: admin.v1.AdminAnalyticsService.SetAnalyticsSessionBotFlag:output_type -> admin.v1.SetAnalyticsSessionBotFlagResponse
+	28, // 45: admin.v1.AdminAnalyticsService.UpsertIpBlockRule:output_type -> admin.v1.UpsertIpBlockRuleResponse
+	30, // 46: admin.v1.AdminAnalyticsService.DeleteIpBlockRule:output_type -> admin.v1.DeleteIpBlockRuleResponse
+	39, // [39:47] is the sub-list for method output_type
+	31, // [31:39] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_admin_v1_analytics_proto_init() }
@@ -2274,18 +3128,20 @@ func file_admin_v1_analytics_proto_init() {
 	file_admin_v1_analytics_proto_msgTypes[3].OneofWrappers = []any{}
 	file_admin_v1_analytics_proto_msgTypes[5].OneofWrappers = []any{}
 	file_admin_v1_analytics_proto_msgTypes[7].OneofWrappers = []any{}
-	file_admin_v1_analytics_proto_msgTypes[11].OneofWrappers = []any{}
-	file_admin_v1_analytics_proto_msgTypes[14].OneofWrappers = []any{}
-	file_admin_v1_analytics_proto_msgTypes[15].OneofWrappers = []any{}
+	file_admin_v1_analytics_proto_msgTypes[9].OneofWrappers = []any{}
+	file_admin_v1_analytics_proto_msgTypes[13].OneofWrappers = []any{}
 	file_admin_v1_analytics_proto_msgTypes[16].OneofWrappers = []any{}
-	file_admin_v1_analytics_proto_msgTypes[19].OneofWrappers = []any{}
+	file_admin_v1_analytics_proto_msgTypes[17].OneofWrappers = []any{}
+	file_admin_v1_analytics_proto_msgTypes[18].OneofWrappers = []any{}
+	file_admin_v1_analytics_proto_msgTypes[21].OneofWrappers = []any{}
+	file_admin_v1_analytics_proto_msgTypes[27].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_admin_v1_analytics_proto_rawDesc), len(file_admin_v1_analytics_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   21,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

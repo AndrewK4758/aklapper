@@ -41,6 +41,19 @@ func (s *contactServiceServer) SubmitContact(
 	if err != nil {
 		return nil, err
 	}
+	if blocked, matchedCIDR, blockErr := s.deps.store.IsIPBlocked(ctx, clientIP); blockErr == nil && blocked {
+		_, _ = s.deps.store.RecordBlockedIPHit(ctx, matchedCIDR)
+		return nil, newPortalError(
+			connect.CodePermissionDenied,
+			contracts.ErrCodeForbidden,
+			http.StatusForbidden,
+			"Access denied.",
+			"Request blocked by security policy.",
+			corrID,
+			nil,
+			nil,
+		)
+	}
 
 	contactJSON, err := s.deps.store.LoadSiteContentJSON(ctx, "portal-contact")
 	if err != nil {
@@ -50,6 +63,7 @@ func (s *contactServiceServer) SubmitContact(
 
 	validated, fieldErrors := validateContactRequest(formDef, req.Msg)
 	if len(fieldErrors) > 0 {
+		s.recordContactAbuseFailure(ctx, clientIP, "validation_failed", corrID)
 		return nil, newPortalError(
 			connect.CodeInvalidArgument,
 			contracts.ErrCodeValidation,
@@ -64,6 +78,7 @@ func (s *contactServiceServer) SubmitContact(
 
 	// Field validation runs before the nonce claim so a fixable field error never consumes the token.
 	if err := s.enforceContactFormToken(ctx, req.Msg.GetFormToken(), corrID); err != nil {
+		s.recordContactAbuseFailure(ctx, clientIP, "token_rejected", corrID)
 		return nil, err
 	}
 	if err := s.enforceContactRateLimits(ctx, clientIP, corrID); err != nil {
