@@ -488,6 +488,7 @@ describe('@aklapper/tooling CI/CD affected planner', () => {
     // Verify CI uses pre-baked Playwright container, prebuilds Go binaries once, uses read-only PR Docker cache, exports PRIVACY_CHECK_BIN and ADMIN_DATABASE_URL, and runs portal-api RSS check.
     expect(ciWorkflow).toContain("setup-go: 'true'");
     expect(ciWorkflow).toContain('mcr.microsoft.com/playwright:v1.65.1-resolute');
+    expect(ciWorkflow).toContain('HOME: /root');
     expect(ciWorkflow).toContain("PLAYWRIGHT_USE_BUNDLED_CHROMIUM: '1'");
     expect(ciWorkflow).toContain('PRIVACY_CHECK_BIN=/tmp/privacy-check');
     expect(ciWorkflow).toContain('path: ci-bin');
