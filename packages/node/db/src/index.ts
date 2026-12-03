@@ -1,5 +1,6 @@
 export * from './auth-queries.ts';
 export * from './client.ts';
+export * from './migrate-job.ts';
 export * from './migrate.ts';
 export * from './provision-admin-role.ts';
 export * from './provision-portal-role.ts';

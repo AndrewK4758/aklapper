@@ -18,6 +18,10 @@ inputs:
     description: Whether to install Go and restore Go module/build caches
     required: false
     default: 'false'
+  go-cache:
+    description: Whether actions/setup-go should restore/save Go module and build caches
+    required: false
+    default: 'true'
 
 runs:
   using: composite
@@ -39,8 +43,10 @@ runs:
       uses: actions/setup-go@v7
       with:
         go-version: ${{ inputs.go-version }}
-        cache: true
-        cache-dependency-path: '**/go.sum'
+        cache: ${{ inputs.go-cache == 'true' }}
+        cache-dependency-path: |
+          go.work.sum
+          **/go.sum
 
     # Note: Nx 24 binds local SQLite cache metadata (~/.nx/<id>/databases/<machine-id>-v6.db)
     # to /etc/machine-id, so archiving/restoring ~/.nx across ephemeral GitHub VM runners

@@ -1,7 +1,13 @@
+# syntax=docker/dockerfile:1
 FROM golang:1.27-alpine AS go-builder
 WORKDIR /src
+COPY packages/go/kit/go.mod packages/go/kit/go.sum ./packages/go/kit/
+RUN --mount=type=cache,id=go-mod,target=/go/pkg/mod \
+  cd /src/packages/go/kit && GOWORK=off go mod download
 COPY packages/go/kit ./packages/go/kit
-RUN cd /src/packages/go/kit \
+RUN --mount=type=cache,id=go-mod,target=/go/pkg/mod \
+  --mount=type=cache,id=go-build-kit,target=/root/.cache/go-build \
+  cd /src/packages/go/kit \
   && GOWORK=off CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/privacy-check ./cmd/privacy-check
 
 FROM node:26-slim AS node-builder
@@ -10,15 +16,22 @@ WORKDIR /workspace
 RUN npm install -g pnpm@12.23.0
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY packages/shared/core/package.json ./packages/shared/core/
+COPY packages/node/runtime/package.json ./packages/node/runtime/
+COPY packages/node/db/package.json ./packages/node/db/
+
+RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
+  pnpm install --frozen-lockfile --ignore-scripts
+
 COPY packages/shared/core ./packages/shared/core
 COPY packages/node/runtime ./packages/node/runtime
 COPY packages/node/db ./packages/node/db
 
-RUN pnpm install --frozen-lockfile --ignore-scripts
 RUN pnpm --dir packages/shared/core exec tsc --build tsconfig.lib.json \
   && pnpm --dir packages/node/runtime exec tsc --build tsconfig.lib.json \
   && pnpm --dir packages/node/db exec tsc --build tsconfig.lib.json
-RUN pnpm --config.shamefully-hoist=true --filter @aklapper/db deploy --prod --legacy /prod/db-migrate \
+RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
+  pnpm --config.shamefully-hoist=true --filter @aklapper/db deploy --prod --legacy /prod/db-migrate \
   && rm -rf /prod/db-migrate/dist /prod/db-migrate/drizzle \
   && cp -r /workspace/packages/node/db/dist /prod/db-migrate/dist \
   && cp -r /workspace/packages/node/db/drizzle /prod/db-migrate/drizzle \
