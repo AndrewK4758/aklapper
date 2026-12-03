@@ -175,7 +175,7 @@ func (s *adminAnalyticsServiceServer) GetAnalyticsSummary(
 	if err := pool.QueryRow(ctx, `
 		SELECT COUNT(*)::int
 		FROM rate_limit_buckets
-		WHERE window_end > now()
+		WHERE window_start >= now() - interval '15 minutes'
 		  AND (starts_with(scope_key, 'ssr:ip:') OR starts_with(scope_key, 'contact:abuse:ip:') OR starts_with(scope_key, 'analytics:ip:'))`,
 	).Scan(&tq.RateLimitedBuckets); err != nil {
 		return nil, mapAdminStoreError(err, corrID)
