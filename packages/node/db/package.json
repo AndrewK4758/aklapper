@@ -35,6 +35,12 @@
       "import": "./dist/migrate.js",
       "default": "./dist/migrate.js"
     },
+    "./migrate-job": {
+      "@aklapper/source": "./src/migrate-job.ts",
+      "types": "./dist/migrate-job.d.ts",
+      "import": "./dist/migrate-job.js",
+      "default": "./dist/migrate-job.js"
+    },
     "./provision-admin-role": {
       "@aklapper/source": "./src/provision-admin-role.ts",
       "types": "./dist/provision-admin-role.d.ts",

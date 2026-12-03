@@ -50,6 +50,11 @@ function compileAdminApiBinary(): string {
   if (cachedBinaryPath && existsSync(cachedBinaryPath)) {
     return cachedBinaryPath;
   }
+  const prebuiltPath = process.env['ADMIN_API_BIN']?.trim();
+  if (prebuiltPath && existsSync(prebuiltPath)) {
+    cachedBinaryPath = prebuiltPath;
+    return prebuiltPath;
+  }
   if (!tempBuildDir) {
     tempBuildDir = mkdtempSync(join(tmpdir(), 'aklapper-admin-e2e-go-'));
     const dirToClean = tempBuildDir;

@@ -18,13 +18,18 @@ describe('contact owner notification environment and CD workflow defaults', () =
       'utf8',
     );
     expect(workflow).toContain(
-      "CONTACT_EMAIL_OWNER_TO=${{ vars.CONTACT_EMAIL_OWNER_TO || 'andrew@andrew-k.us' }}",
+      "CONTACT_EMAIL_OWNER_TO: ${{ vars.CONTACT_EMAIL_OWNER_TO || 'andrew@andrew-k.us' }}",
     );
     expect(workflow).toContain(
-      "CONTACT_EMAIL_OWNER_DAILY_MAX=${{ vars.CONTACT_EMAIL_OWNER_DAILY_MAX || '50' }}",
+      "CONTACT_EMAIL_OWNER_DAILY_MAX: ${{ vars.CONTACT_EMAIL_OWNER_DAILY_MAX || '50' }}",
     );
     expect(workflow).toContain(
-      "CONTACT_EMAIL_DAILY_MAX=${{ vars.CONTACT_EMAIL_DAILY_MAX || '45' }}",
+      "CONTACT_EMAIL_DAILY_MAX: ${{ vars.CONTACT_EMAIL_DAILY_MAX || '45' }}",
     );
+    expect(workflow).toContain('CONTACT_EMAIL_OWNER_TO: process.env.CONTACT_EMAIL_OWNER_TO');
+    expect(workflow).toContain(
+      'CONTACT_EMAIL_OWNER_DAILY_MAX: process.env.CONTACT_EMAIL_OWNER_DAILY_MAX',
+    );
+    expect(workflow).toContain('CONTACT_EMAIL_DAILY_MAX: process.env.CONTACT_EMAIL_DAILY_MAX');
   });
 });

@@ -60,6 +60,14 @@ function buildWebServerEnv(
   };
 }
 
+function resolveCiWorkers(raw: string | undefined, fallback = 4): number {
+  const parsed = Number.parseInt(raw ?? '', 10);
+  if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 16) {
+    return parsed;
+  }
+  return fallback;
+}
+
 export function createSsrPlaywrightConfig(
   options: SsrPlaywrightConfigOptions,
 ): PlaywrightTestConfig {
@@ -68,6 +76,8 @@ export function createSsrPlaywrightConfig(
   loadWorkspaceEnv({ startDir: configDir, mode: 'e2e' });
 
   const isCI = Boolean(process.env['CI']);
+  const useBundledChromium = process.env['PLAYWRIGHT_USE_BUNDLED_CHROMIUM'] === '1';
+  const chromiumChannelOverride = useBundledChromium ? {} : { channel: 'chrome' as const };
   const externalBaseURL = process.env[baseUrlEnvVar]?.trim();
   const parsedPort = Number(process.env[portEnvVar] ?? defaultPort);
   const port = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : defaultPort;
@@ -81,7 +91,7 @@ export function createSsrPlaywrightConfig(
     fullyParallel: true,
     forbidOnly: isCI,
     retries: isCI ? 2 : 0,
-    workers: isCI ? 2 : undefined,
+    workers: isCI ? resolveCiWorkers(process.env['PLAYWRIGHT_WORKERS'], 4) : undefined,
     timeout: 30_000,
     expect: {
       timeout: 10_000,
@@ -98,7 +108,7 @@ export function createSsrPlaywrightConfig(
     projects: [
       {
         name: 'chromium',
-        use: { ...devices['Desktop Chrome'], channel: 'chrome' },
+        use: { ...devices['Desktop Chrome'], ...chromiumChannelOverride },
       },
       {
         name: 'firefox',
@@ -110,7 +120,7 @@ export function createSsrPlaywrightConfig(
       },
       {
         name: 'mobile-chrome',
-        use: { ...devices['Pixel 7'], channel: 'chrome' },
+        use: { ...devices['Pixel 7'], ...chromiumChannelOverride },
       },
     ],
     webServer: externalBaseURL
