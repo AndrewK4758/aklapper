@@ -205,7 +205,7 @@ jobs:
           PLAYWRIGHT_APPS_JSON: ${{ needs.plan.outputs.playwright_apps_json }}
         run: |
           set -euo pipefail
-          BIN_DIR="${GITHUB_WORKSPACE}/.ci-bin"
+          BIN_DIR="${GITHUB_WORKSPACE}/ci-bin"
           mkdir -p "$BIN_DIR"
 
           pids=()
@@ -242,8 +242,8 @@ jobs:
         with:
           name: go-e2e-bins-${{ github.run_id }}-${{ github.run_attempt }}
           retention-days: 1
-          if-no-files-found: ignore
-          path: .ci-bin
+          if-no-files-found: error
+          path: ci-bin
 
       - name: Upload built SSR artifacts for Playwright E2E
         if: needs.plan.outputs.has_playwright == 'true'
@@ -289,16 +289,16 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: go-e2e-bins-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .ci-bin
+          path: ci-bin
 
       - name: Export PRIVACY_CHECK_BIN for DB and tooling suites
         if: needs.plan.outputs.needs_go == 'true' || needs.plan.outputs.needs_test_db == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          if [ -f "${GITHUB_WORKSPACE}/.ci-bin/privacy-check" ]; then
-            chmod +x "${GITHUB_WORKSPACE}/.ci-bin/privacy-check"
-            cp "${GITHUB_WORKSPACE}/.ci-bin/privacy-check" /tmp/privacy-check
+          if [ -f "${GITHUB_WORKSPACE}/ci-bin/privacy-check" ]; then
+            chmod +x "${GITHUB_WORKSPACE}/ci-bin/privacy-check"
+            cp "${GITHUB_WORKSPACE}/ci-bin/privacy-check" /tmp/privacy-check
           else
             (cd packages/go/kit && GOWORK=off go build -o /tmp/privacy-check ./cmd/privacy-check)
           fi
@@ -347,16 +347,16 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: go-e2e-bins-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .ci-bin
+          path: ci-bin
 
       - name: Export PRIVACY_CHECK_BIN for API E2E seeding
         if: needs.plan.outputs.needs_api_e2e_db == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          if [ -f "${GITHUB_WORKSPACE}/.ci-bin/privacy-check" ]; then
-            chmod +x "${GITHUB_WORKSPACE}/.ci-bin/privacy-check"
-            cp "${GITHUB_WORKSPACE}/.ci-bin/privacy-check" /tmp/privacy-check
+          if [ -f "${GITHUB_WORKSPACE}/ci-bin/privacy-check" ]; then
+            chmod +x "${GITHUB_WORKSPACE}/ci-bin/privacy-check"
+            cp "${GITHUB_WORKSPACE}/ci-bin/privacy-check" /tmp/privacy-check
             echo "PRIVACY_CHECK_BIN=/tmp/privacy-check" >> "$GITHUB_ENV"
           fi
 
@@ -427,20 +427,20 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: go-e2e-bins-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .ci-bin
+          path: ci-bin
 
       - name: Export prebuilt Go binary paths
         shell: bash
         run: |
           set -euo pipefail
-          chmod +x "${GITHUB_WORKSPACE}/.ci-bin"/*
-          cp "${GITHUB_WORKSPACE}/.ci-bin/privacy-check" /tmp/privacy-check
+          chmod +x "${GITHUB_WORKSPACE}/ci-bin"/*
+          cp "${GITHUB_WORKSPACE}/ci-bin/privacy-check" /tmp/privacy-check
           {
             echo "PRIVACY_CHECK_BIN=/tmp/privacy-check"
-            [ -x "${GITHUB_WORKSPACE}/.ci-bin/portal-api" ] && echo "PORTAL_API_BIN=${GITHUB_WORKSPACE}/.ci-bin/portal-api"
-            [ -x "${GITHUB_WORKSPACE}/.ci-bin/admin-api" ] && echo "ADMIN_API_BIN=${GITHUB_WORKSPACE}/.ci-bin/admin-api"
-            [ -x "${GITHUB_WORKSPACE}/.ci-bin/ai-ask" ] && echo "AI_ASK_BIN=${GITHUB_WORKSPACE}/.ci-bin/ai-ask"
-            [ -x "${GITHUB_WORKSPACE}/.ci-bin/cadence-demo" ] && echo "CADENCE_DEMO_BIN=${GITHUB_WORKSPACE}/.ci-bin/cadence-demo"
+            [ -x "${GITHUB_WORKSPACE}/ci-bin/portal-api" ] && echo "PORTAL_API_BIN=${GITHUB_WORKSPACE}/ci-bin/portal-api"
+            [ -x "${GITHUB_WORKSPACE}/ci-bin/admin-api" ] && echo "ADMIN_API_BIN=${GITHUB_WORKSPACE}/ci-bin/admin-api"
+            [ -x "${GITHUB_WORKSPACE}/ci-bin/ai-ask" ] && echo "AI_ASK_BIN=${GITHUB_WORKSPACE}/ci-bin/ai-ask"
+            [ -x "${GITHUB_WORKSPACE}/ci-bin/cadence-demo" ] && echo "CADENCE_DEMO_BIN=${GITHUB_WORKSPACE}/ci-bin/cadence-demo"
           } >> "$GITHUB_ENV"
 
       - name: Migrate and seed PostgreSQL 19
