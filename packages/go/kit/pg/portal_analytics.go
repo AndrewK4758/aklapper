@@ -28,6 +28,7 @@ type PortalAnalyticsMeta struct {
 	IPHash           string
 	VisitorHash      string
 	IsBot            bool
+	HasClientEvents  bool
 	GuestSessionID   *string
 	Country          *string
 	Region           *string
@@ -183,13 +184,13 @@ func upsertPortalAnalyticsSessionTx(ctx context.Context, tx pgx.Tx, sessionID st
 		ctx,
 		`INSERT INTO analytics_sessions (
 			session_id, ip_hash, referrer, country, region, started_at, app, is_bot,
-			visitor_hash, guest_session_id, city, timezone, asn, asn_org,
+			has_client_events, visitor_hash, guest_session_id, city, timezone, asn, asn_org,
 			referrer_host, referrer_category, landing_path, ref_param,
 			utm_source, utm_medium, utm_campaign, utm_content,
 			device_type, os_name, browser_name, last_seen_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, 'portal', $7,
-			$8, $9, $10, $11, $12, $13,
+			$25, $8, $9, $10, $11, $12, $13,
 			$14, $15, $16, $17,
 			$18, $19, $20, $21,
 			$22, $23, $24, $6
@@ -197,6 +198,7 @@ func upsertPortalAnalyticsSessionTx(ctx context.Context, tx pgx.Tx, sessionID st
 		ON CONFLICT (session_id) DO UPDATE SET
 			last_seen_at = GREATEST(COALESCE(analytics_sessions.last_seen_at, analytics_sessions.started_at), EXCLUDED.last_seen_at),
 			is_bot = analytics_sessions.is_bot OR EXCLUDED.is_bot,
+			has_client_events = analytics_sessions.has_client_events OR EXCLUDED.has_client_events,
 			visitor_hash = COALESCE(analytics_sessions.visitor_hash, EXCLUDED.visitor_hash),
 			guest_session_id = COALESCE(analytics_sessions.guest_session_id, EXCLUDED.guest_session_id),
 			referrer = COALESCE(analytics_sessions.referrer, EXCLUDED.referrer),
@@ -248,6 +250,7 @@ func upsertPortalAnalyticsSessionTx(ctx context.Context, tx pgx.Tx, sessionID st
 		cleanNullableStr(meta.DeviceType),
 		cleanNullableStr(meta.OSName),
 		cleanNullableStr(meta.BrowserName),
+		meta.HasClientEvents,
 	).Scan(&returnedID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil

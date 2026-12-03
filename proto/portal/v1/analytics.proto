@@ -8,6 +8,8 @@ service AnalyticsService {
   rpc IngestAnalytics(IngestAnalyticsRequest) returns (IngestAnalyticsResponse);
   rpc RecordSsrHit(RecordSsrHitRequest) returns (RecordSsrHitResponse);
   rpc BindGuestSession(BindGuestSessionRequest) returns (BindGuestSessionResponse);
+  rpc ListActiveIpBlocks(ListActiveIpBlocksRequest) returns (ListActiveIpBlocksResponse);
+  rpc RecordBlockedIpHit(RecordBlockedIpHitRequest) returns (RecordBlockedIpHitResponse);
 }
 
 message ClientRequestContext {
@@ -73,4 +75,18 @@ message BindGuestSessionRequest {
 
 message BindGuestSessionResponse {
   string session_id = 1;
+}
+
+message ListActiveIpBlocksRequest {}
+
+message ListActiveIpBlocksResponse {
+  repeated string cidrs = 1;
+}
+
+message RecordBlockedIpHitRequest {
+  string matched_cidr = 1;
+}
+
+message RecordBlockedIpHitResponse {
+  bool recorded = 1;
 }

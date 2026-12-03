@@ -671,6 +671,174 @@ func (x *BindGuestSessionResponse) GetSessionId() string {
 	return ""
 }
 
+type ListActiveIpBlocksRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListActiveIpBlocksRequest) Reset() {
+	*x = ListActiveIpBlocksRequest{}
+	mi := &file_portal_v1_analytics_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListActiveIpBlocksRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListActiveIpBlocksRequest) ProtoMessage() {}
+
+func (x *ListActiveIpBlocksRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_portal_v1_analytics_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListActiveIpBlocksRequest.ProtoReflect.Descriptor instead.
+func (*ListActiveIpBlocksRequest) Descriptor() ([]byte, []int) {
+	return file_portal_v1_analytics_proto_rawDescGZIP(), []int{9}
+}
+
+type ListActiveIpBlocksResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cidrs         []string               `protobuf:"bytes,1,rep,name=cidrs,proto3" json:"cidrs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListActiveIpBlocksResponse) Reset() {
+	*x = ListActiveIpBlocksResponse{}
+	mi := &file_portal_v1_analytics_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListActiveIpBlocksResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListActiveIpBlocksResponse) ProtoMessage() {}
+
+func (x *ListActiveIpBlocksResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_portal_v1_analytics_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListActiveIpBlocksResponse.ProtoReflect.Descriptor instead.
+func (*ListActiveIpBlocksResponse) Descriptor() ([]byte, []int) {
+	return file_portal_v1_analytics_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ListActiveIpBlocksResponse) GetCidrs() []string {
+	if x != nil {
+		return x.Cidrs
+	}
+	return nil
+}
+
+type RecordBlockedIpHitRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MatchedCidr   string                 `protobuf:"bytes,1,opt,name=matched_cidr,json=matchedCidr,proto3" json:"matched_cidr,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordBlockedIpHitRequest) Reset() {
+	*x = RecordBlockedIpHitRequest{}
+	mi := &file_portal_v1_analytics_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordBlockedIpHitRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordBlockedIpHitRequest) ProtoMessage() {}
+
+func (x *RecordBlockedIpHitRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_portal_v1_analytics_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordBlockedIpHitRequest.ProtoReflect.Descriptor instead.
+func (*RecordBlockedIpHitRequest) Descriptor() ([]byte, []int) {
+	return file_portal_v1_analytics_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *RecordBlockedIpHitRequest) GetMatchedCidr() string {
+	if x != nil {
+		return x.MatchedCidr
+	}
+	return ""
+}
+
+type RecordBlockedIpHitResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Recorded      bool                   `protobuf:"varint,1,opt,name=recorded,proto3" json:"recorded,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordBlockedIpHitResponse) Reset() {
+	*x = RecordBlockedIpHitResponse{}
+	mi := &file_portal_v1_analytics_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordBlockedIpHitResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordBlockedIpHitResponse) ProtoMessage() {}
+
+func (x *RecordBlockedIpHitResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_portal_v1_analytics_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordBlockedIpHitResponse.ProtoReflect.Descriptor instead.
+func (*RecordBlockedIpHitResponse) Descriptor() ([]byte, []int) {
+	return file_portal_v1_analytics_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *RecordBlockedIpHitResponse) GetRecorded() bool {
+	if x != nil {
+		return x.Recorded
+	}
+	return false
+}
+
 var File_portal_v1_analytics_proto protoreflect.FileDescriptor
 
 const file_portal_v1_analytics_proto_rawDesc = "" +
@@ -744,11 +912,20 @@ const file_portal_v1_analytics_proto_rawDesc = "" +
 	"\x0eclient_context\x18\x03 \x01(\v2\x1f.portal.v1.ClientRequestContextR\rclientContext\"9\n" +
 	"\x18BindGuestSessionResponse\x12\x1d\n" +
 	"\n" +
-	"session_id\x18\x01 \x01(\tR\tsessionId2\x9a\x02\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\"\x1b\n" +
+	"\x19ListActiveIpBlocksRequest\"2\n" +
+	"\x1aListActiveIpBlocksResponse\x12\x14\n" +
+	"\x05cidrs\x18\x01 \x03(\tR\x05cidrs\">\n" +
+	"\x19RecordBlockedIpHitRequest\x12!\n" +
+	"\fmatched_cidr\x18\x01 \x01(\tR\vmatchedCidr\"8\n" +
+	"\x1aRecordBlockedIpHitResponse\x12\x1a\n" +
+	"\brecorded\x18\x01 \x01(\bR\brecorded2\xe0\x03\n" +
 	"\x10AnalyticsService\x12X\n" +
 	"\x0fIngestAnalytics\x12!.portal.v1.IngestAnalyticsRequest\x1a\".portal.v1.IngestAnalyticsResponse\x12O\n" +
 	"\fRecordSsrHit\x12\x1e.portal.v1.RecordSsrHitRequest\x1a\x1f.portal.v1.RecordSsrHitResponse\x12[\n" +
-	"\x10BindGuestSession\x12\".portal.v1.BindGuestSessionRequest\x1a#.portal.v1.BindGuestSessionResponseB\xac\x01\n" +
+	"\x10BindGuestSession\x12\".portal.v1.BindGuestSessionRequest\x1a#.portal.v1.BindGuestSessionResponse\x12a\n" +
+	"\x12ListActiveIpBlocks\x12$.portal.v1.ListActiveIpBlocksRequest\x1a%.portal.v1.ListActiveIpBlocksResponse\x12a\n" +
+	"\x12RecordBlockedIpHit\x12$.portal.v1.RecordBlockedIpHitRequest\x1a%.portal.v1.RecordBlockedIpHitResponseB\xac\x01\n" +
 	"\rcom.portal.v1B\x0eAnalyticsProtoP\x01ZFgithub.com/AndrewK4758/aklapper/packages/go/kit/gen/portal/v1;portalv1\xa2\x02\x03PXX\xaa\x02\tPortal.V1\xca\x02\tPortal\\V1\xe2\x02\x15Portal\\V1\\GPBMetadata\xea\x02\n" +
 	"Portal::V1b\x06proto3"
 
@@ -764,37 +941,45 @@ func file_portal_v1_analytics_proto_rawDescGZIP() []byte {
 	return file_portal_v1_analytics_proto_rawDescData
 }
 
-var file_portal_v1_analytics_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_portal_v1_analytics_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_portal_v1_analytics_proto_goTypes = []any{
-	(*ClientRequestContext)(nil),     // 0: portal.v1.ClientRequestContext
-	(*AnalyticsMetadataValue)(nil),   // 1: portal.v1.AnalyticsMetadataValue
-	(*AnalyticsEvent)(nil),           // 2: portal.v1.AnalyticsEvent
-	(*IngestAnalyticsRequest)(nil),   // 3: portal.v1.IngestAnalyticsRequest
-	(*IngestAnalyticsResponse)(nil),  // 4: portal.v1.IngestAnalyticsResponse
-	(*RecordSsrHitRequest)(nil),      // 5: portal.v1.RecordSsrHitRequest
-	(*RecordSsrHitResponse)(nil),     // 6: portal.v1.RecordSsrHitResponse
-	(*BindGuestSessionRequest)(nil),  // 7: portal.v1.BindGuestSessionRequest
-	(*BindGuestSessionResponse)(nil), // 8: portal.v1.BindGuestSessionResponse
-	nil,                              // 9: portal.v1.AnalyticsEvent.MetadataEntry
+	(*ClientRequestContext)(nil),       // 0: portal.v1.ClientRequestContext
+	(*AnalyticsMetadataValue)(nil),     // 1: portal.v1.AnalyticsMetadataValue
+	(*AnalyticsEvent)(nil),             // 2: portal.v1.AnalyticsEvent
+	(*IngestAnalyticsRequest)(nil),     // 3: portal.v1.IngestAnalyticsRequest
+	(*IngestAnalyticsResponse)(nil),    // 4: portal.v1.IngestAnalyticsResponse
+	(*RecordSsrHitRequest)(nil),        // 5: portal.v1.RecordSsrHitRequest
+	(*RecordSsrHitResponse)(nil),       // 6: portal.v1.RecordSsrHitResponse
+	(*BindGuestSessionRequest)(nil),    // 7: portal.v1.BindGuestSessionRequest
+	(*BindGuestSessionResponse)(nil),   // 8: portal.v1.BindGuestSessionResponse
+	(*ListActiveIpBlocksRequest)(nil),  // 9: portal.v1.ListActiveIpBlocksRequest
+	(*ListActiveIpBlocksResponse)(nil), // 10: portal.v1.ListActiveIpBlocksResponse
+	(*RecordBlockedIpHitRequest)(nil),  // 11: portal.v1.RecordBlockedIpHitRequest
+	(*RecordBlockedIpHitResponse)(nil), // 12: portal.v1.RecordBlockedIpHitResponse
+	nil,                                // 13: portal.v1.AnalyticsEvent.MetadataEntry
 }
 var file_portal_v1_analytics_proto_depIdxs = []int32{
-	9, // 0: portal.v1.AnalyticsEvent.metadata:type_name -> portal.v1.AnalyticsEvent.MetadataEntry
-	2, // 1: portal.v1.IngestAnalyticsRequest.events:type_name -> portal.v1.AnalyticsEvent
-	0, // 2: portal.v1.IngestAnalyticsRequest.client_context:type_name -> portal.v1.ClientRequestContext
-	0, // 3: portal.v1.RecordSsrHitRequest.client_context:type_name -> portal.v1.ClientRequestContext
-	0, // 4: portal.v1.BindGuestSessionRequest.client_context:type_name -> portal.v1.ClientRequestContext
-	1, // 5: portal.v1.AnalyticsEvent.MetadataEntry.value:type_name -> portal.v1.AnalyticsMetadataValue
-	3, // 6: portal.v1.AnalyticsService.IngestAnalytics:input_type -> portal.v1.IngestAnalyticsRequest
-	5, // 7: portal.v1.AnalyticsService.RecordSsrHit:input_type -> portal.v1.RecordSsrHitRequest
-	7, // 8: portal.v1.AnalyticsService.BindGuestSession:input_type -> portal.v1.BindGuestSessionRequest
-	4, // 9: portal.v1.AnalyticsService.IngestAnalytics:output_type -> portal.v1.IngestAnalyticsResponse
-	6, // 10: portal.v1.AnalyticsService.RecordSsrHit:output_type -> portal.v1.RecordSsrHitResponse
-	8, // 11: portal.v1.AnalyticsService.BindGuestSession:output_type -> portal.v1.BindGuestSessionResponse
-	9, // [9:12] is the sub-list for method output_type
-	6, // [6:9] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	13, // 0: portal.v1.AnalyticsEvent.metadata:type_name -> portal.v1.AnalyticsEvent.MetadataEntry
+	2,  // 1: portal.v1.IngestAnalyticsRequest.events:type_name -> portal.v1.AnalyticsEvent
+	0,  // 2: portal.v1.IngestAnalyticsRequest.client_context:type_name -> portal.v1.ClientRequestContext
+	0,  // 3: portal.v1.RecordSsrHitRequest.client_context:type_name -> portal.v1.ClientRequestContext
+	0,  // 4: portal.v1.BindGuestSessionRequest.client_context:type_name -> portal.v1.ClientRequestContext
+	1,  // 5: portal.v1.AnalyticsEvent.MetadataEntry.value:type_name -> portal.v1.AnalyticsMetadataValue
+	3,  // 6: portal.v1.AnalyticsService.IngestAnalytics:input_type -> portal.v1.IngestAnalyticsRequest
+	5,  // 7: portal.v1.AnalyticsService.RecordSsrHit:input_type -> portal.v1.RecordSsrHitRequest
+	7,  // 8: portal.v1.AnalyticsService.BindGuestSession:input_type -> portal.v1.BindGuestSessionRequest
+	9,  // 9: portal.v1.AnalyticsService.ListActiveIpBlocks:input_type -> portal.v1.ListActiveIpBlocksRequest
+	11, // 10: portal.v1.AnalyticsService.RecordBlockedIpHit:input_type -> portal.v1.RecordBlockedIpHitRequest
+	4,  // 11: portal.v1.AnalyticsService.IngestAnalytics:output_type -> portal.v1.IngestAnalyticsResponse
+	6,  // 12: portal.v1.AnalyticsService.RecordSsrHit:output_type -> portal.v1.RecordSsrHitResponse
+	8,  // 13: portal.v1.AnalyticsService.BindGuestSession:output_type -> portal.v1.BindGuestSessionResponse
+	10, // 14: portal.v1.AnalyticsService.ListActiveIpBlocks:output_type -> portal.v1.ListActiveIpBlocksResponse
+	12, // 15: portal.v1.AnalyticsService.RecordBlockedIpHit:output_type -> portal.v1.RecordBlockedIpHitResponse
+	11, // [11:16] is the sub-list for method output_type
+	6,  // [6:11] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_portal_v1_analytics_proto_init() }
@@ -815,7 +1000,7 @@ func file_portal_v1_analytics_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_portal_v1_analytics_proto_rawDesc), len(file_portal_v1_analytics_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

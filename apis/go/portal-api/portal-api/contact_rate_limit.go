@@ -156,3 +156,31 @@ func (s *contactServiceServer) enforceContactRateLimits(ctx context.Context, cli
 	}
 	return nil
 }
+
+const (
+	contactAbuseMaxFailures = 5
+	contactAbuseWindow      = 10 * time.Minute
+	contactAbuseAutoBanTTL  = 24 * time.Hour
+)
+
+// recordContactAbuseFailure tracks repeated validation/token failures per IP and auto-blocks
+// automated contact-form spam loops for 24 hours after exceeding contactAbuseMaxFailures.
+func (s *contactServiceServer) recordContactAbuseFailure(ctx context.Context, clientIP, reason, corrID string) {
+	trimmedIP := strings.TrimSpace(clientIP)
+	if trimmedIP == "" || trimmedIP == "unknown" {
+		return
+	}
+	scopeKey := "contact:abuse:ip:" + trimmedIP
+	decision, err := s.deps.store.ConsumePortalRateLimit(ctx, scopeKey, contactAbuseMaxFailures, contactAbuseWindow)
+	if err != nil || decision.Allowed {
+		return
+	}
+	banReason := "Auto-blocked: repeated contact form " + reason + " failures"
+	if banErr := s.deps.store.AutoBlockIPOnAbuse(ctx, trimmedIP, banReason, contactAbuseAutoBanTTL); banErr == nil {
+		logPortalSeam("RULE_DIVERGENCE", "portal.contact.auto_blocked_ip", map[string]any{
+			"correlationId": corrID,
+			"reason":        reason,
+			"ttlHours":      int(contactAbuseAutoBanTTL / time.Hour),
+		})
+	}
+}

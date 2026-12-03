@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  cidr,
   index,
   integer,
   jsonb,
@@ -10,6 +11,30 @@ import {
   text,
   timestamp,
 } from 'drizzle-orm/pg-core';
+
+export const ipBlocklist = pgTable(
+  'ip_blocklist',
+  {
+    id: serial('id').primaryKey(),
+    cidr: cidr('cidr').notNull().unique(),
+    reason: text('reason').notNull(),
+    source: text('source')
+      .$type<'manual' | 'auto_contact_abuse' | 'seed'>()
+      .notNull()
+      .default('manual'),
+    createdBy: text('created_by'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    hitCount: integer('hit_count').notNull().default(0),
+    lastHitAt: timestamp('last_hit_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [
+    index('ip_blocklist_expires_at_idx')
+      .on(table.expiresAt)
+      .where(sql`${table.expiresAt} IS NOT NULL`),
+  ],
+);
 
 export const analyticsSessions = pgTable(
   'analytics_sessions',
@@ -22,6 +47,7 @@ export const analyticsSessions = pgTable(
     startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
     app: text('app').$type<'portal' | 'admin'>().notNull().default('portal'),
     isBot: boolean('is_bot').notNull().default(false),
+    hasClientEvents: boolean('has_client_events').notNull().default(false),
     visitorHash: text('visitor_hash'),
     guestSessionId: text('guest_session_id'),
     city: text('city'),

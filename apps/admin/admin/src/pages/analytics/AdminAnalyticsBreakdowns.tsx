@@ -6,8 +6,13 @@ import type {
 import { Link } from 'react-router';
 
 import { AdminAnalyticsAskFeed } from './AdminAnalyticsAskFeed';
+import { AdminAnalyticsIpBlocklist } from './AdminAnalyticsIpBlocklist';
 import { AdminAnalyticsRecentVisitors } from './AdminAnalyticsRecentVisitors';
-import { buildAdminAnalyticsHref, DEFAULT_ADMIN_ANALYTICS_FILTER } from './analytics-filter-url';
+import {
+  appendExcludedOrg,
+  buildAdminAnalyticsHref,
+  DEFAULT_ADMIN_ANALYTICS_FILTER,
+} from './analytics-filter-url';
 
 import styles from './AdminAnalyticsPage.module.css';
 
@@ -20,11 +25,18 @@ function SimpleCountList({
   title,
   rows,
   emptyLabel,
+  filter,
+  filterKey,
+  allowExcludeOrg = false,
 }: {
   readonly title: string;
   readonly rows: readonly AnalyticsBreakdownRow[];
   readonly emptyLabel: string;
+  readonly filter?: AdminAnalyticsFilter;
+  readonly filterKey?: 'org' | 'device' | 'os' | 'browser';
+  readonly allowExcludeOrg?: boolean;
 }) {
+  const activeFilter = filter ?? DEFAULT_ADMIN_ANALYTICS_FILTER;
   return (
     <section className={styles.tableCard}>
       <h2 className={styles.sectionTitle}>{title}</h2>
@@ -36,15 +48,49 @@ function SimpleCountList({
             <tr>
               <th>Label</th>
               <th className={styles.numericCell}>Sessions</th>
+              {allowExcludeOrg ? <th className={styles.numericCell}>Hide</th> : null}
             </tr>
           </thead>
           <tbody>
-            {rows.map(row => (
-              <tr key={`${row.label}:${row.secondaryLabel ?? ''}`}>
-                <td>{row.label}</td>
-                <td className={styles.numericCell}>{row.count}</td>
-              </tr>
-            ))}
+            {rows.map(row => {
+              const targetVal = row.filterValue ?? row.label;
+              const isActive = filterKey ? activeFilter[filterKey] === targetVal : false;
+              return (
+                <tr key={`${row.label}:${row.secondaryLabel ?? ''}`}>
+                  <td>
+                    {filterKey ? (
+                      <Link
+                        to={buildAdminAnalyticsHref(activeFilter, {
+                          [filterKey]: isActive ? undefined : targetVal,
+                        })}
+                        prefetch='intent'
+                        className={styles.filterCellLink}
+                        data-active={isActive ? 'true' : 'false'}
+                      >
+                        {row.label}
+                      </Link>
+                    ) : (
+                      row.label
+                    )}
+                  </td>
+                  <td className={styles.numericCell}>{row.count}</td>
+                  {allowExcludeOrg ? (
+                    <td className={styles.numericCell}>
+                      <Link
+                        to={buildAdminAnalyticsHref(activeFilter, {
+                          excludeOrg: appendExcludedOrg(activeFilter.excludeOrg, targetVal),
+                        })}
+                        prefetch='intent'
+                        className={styles.excludeRowLink}
+                        title={`Hide ${row.label} from analytics view`}
+                      >
+                        ×
+                      </Link>
+                    </td>
+                  ) : null}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )}
@@ -67,6 +113,10 @@ export function AdminAnalyticsBreakdowns({ data, filter }: AdminAnalyticsBreakdo
     conversionFunnel = [],
     recentVisitors = [],
     askTurnsFeed = [],
+    totalVisitorsCount,
+    page = activeFilter.page ?? 1,
+    pageSize = activeFilter.pageSize ?? 25,
+    ipBlocks = [],
   } = data;
 
   return (
@@ -246,6 +296,9 @@ export function AdminAnalyticsBreakdowns({ data, filter }: AdminAnalyticsBreakdo
           title='Top Organizations (ASN Org)'
           rows={orgBreakdown}
           emptyLabel='No ASN organization entries recorded in this window.'
+          filter={activeFilter}
+          filterKey='org'
+          allowExcludeOrg
         />
 
         <section className={styles.tableCard}>
@@ -280,16 +333,22 @@ export function AdminAnalyticsBreakdowns({ data, filter }: AdminAnalyticsBreakdo
           title='Devices'
           rows={deviceBreakdown}
           emptyLabel='No device profiles recorded.'
+          filter={activeFilter}
+          filterKey='device'
         />
         <SimpleCountList
           title='Operating Systems'
           rows={osBreakdown}
           emptyLabel='No OS profiles recorded.'
+          filter={activeFilter}
+          filterKey='os'
         />
         <SimpleCountList
           title='Browsers'
           rows={browserBreakdown}
           emptyLabel='No browser profiles recorded.'
+          filter={activeFilter}
+          filterKey='browser'
         />
         <section className={styles.tableCard}>
           <h2 className={styles.sectionTitle}>Agensi Outbound Conversion Funnel</h2>
@@ -318,8 +377,15 @@ export function AdminAnalyticsBreakdowns({ data, filter }: AdminAnalyticsBreakdo
         </section>
       </div>
 
-      <AdminAnalyticsRecentVisitors visitors={recentVisitors} />
+      <AdminAnalyticsRecentVisitors
+        visitors={recentVisitors}
+        totalCount={totalVisitorsCount}
+        page={page}
+        pageSize={pageSize}
+        filter={activeFilter}
+      />
       <AdminAnalyticsAskFeed turns={askTurnsFeed} />
+      <AdminAnalyticsIpBlocklist blocks={ipBlocks} />
     </>
   );
 }

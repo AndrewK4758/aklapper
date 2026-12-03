@@ -7,6 +7,7 @@ import {
   AnalyticsDailyTrendPointSchema,
   AnalyticsFunnelStepSchema,
   AnalyticsRecentVisitorSchema,
+  IpBlockRuleSchema,
 } from './analytics-admin-schemas.ts';
 import { AdminAnalyticsContentSchema } from './portal.ts';
 
@@ -110,6 +111,16 @@ export const AdminAiMetricsSchema = z.object({
 });
 export type AdminAiMetrics = z.infer<typeof AdminAiMetricsSchema>;
 
+export const AnalyticsTrafficQualitySchema = z.object({
+  jsVerifiedSessions: z.number().int().nonnegative(),
+  ssrOnlySessions: z.number().int().nonnegative(),
+  blockedIpHits: z.number().int().nonnegative(),
+  activeIpBlocks: z.number().int().nonnegative(),
+  rateLimitedBuckets: z.number().int().nonnegative(),
+  topBotOrgs: z.array(AnalyticsBreakdownRowSchema),
+});
+export type AnalyticsTrafficQuality = z.infer<typeof AnalyticsTrafficQualitySchema>;
+
 export const AdminAnalyticsSummaryDataSchema = z.object({
   content: AdminAnalyticsContentSchema,
   window: AdminAnalyticsWindowSchema,
@@ -130,6 +141,7 @@ export const AdminAnalyticsSummaryDataSchema = z.object({
   }),
   cwv: z.array(CwvPercentileRowSchema),
   aiMetrics: AdminAiMetricsSchema,
+  trafficQuality: AnalyticsTrafficQualitySchema.optional(),
 });
 export type AdminAnalyticsSummaryData = z.infer<typeof AdminAnalyticsSummaryDataSchema>;
 
@@ -146,6 +158,11 @@ export const AdminAnalyticsBreakdownsDataSchema = z.object({
   conversionFunnel: z.array(AnalyticsFunnelStepSchema).optional(),
   recentVisitors: z.array(AnalyticsRecentVisitorSchema).optional(),
   askTurnsFeed: z.array(AnalyticsAskTurnItemSchema).optional(),
+  totalVisitorsCount: z.number().int().nonnegative().optional(),
+  totalAskTurnsCount: z.number().int().nonnegative().optional(),
+  page: z.number().int().min(1).optional(),
+  pageSize: z.number().int().min(1).optional(),
+  ipBlocks: z.array(IpBlockRuleSchema).optional(),
 });
 export type AdminAnalyticsBreakdownsData = z.infer<typeof AdminAnalyticsBreakdownsDataSchema>;
 

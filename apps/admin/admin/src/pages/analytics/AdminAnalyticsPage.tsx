@@ -42,6 +42,7 @@ export function AdminAnalyticsPage({ data, breakdownsSlot }: AdminAnalyticsPageP
   const identifiedLeads = data.identifiedLeads ?? 0;
   const botSessionsExcluded = data.botSessionsExcluded ?? 0;
   const dailyTrend = data.dailyTrend ?? [];
+  const trafficQuality = data.trafficQuality;
   const maxTrendViews = Math.max(
     1,
     ...dailyTrend.map(point => Math.max(point.pageViews, point.sessions)),
@@ -61,6 +62,11 @@ export function AdminAnalyticsPage({ data, breakdownsSlot }: AdminAnalyticsPageP
         conversionFunnel: data.conversionFunnel,
         recentVisitors: data.recentVisitors,
         askTurnsFeed: data.askTurnsFeed,
+        totalVisitorsCount: data.totalVisitorsCount,
+        totalAskTurnsCount: data.totalAskTurnsCount,
+        page: data.page,
+        pageSize: data.pageSize,
+        ipBlocks: data.ipBlocks,
       }
     : null;
 
@@ -207,6 +213,52 @@ export function AdminAnalyticsPage({ data, breakdownsSlot }: AdminAnalyticsPageP
             </tbody>
           </table>
         </section>
+
+        {trafficQuality ? (
+          <section className={styles.tableCard} aria-label='Traffic quality and security telemetry'>
+            <h2 className={styles.sectionTitle}>Traffic Quality &amp; Security Guards</h2>
+            <div className={styles.summaryGrid}>
+              <article className={styles.metricCard}>
+                <span className={styles.metricLabel}>JS-Verified Sessions</span>
+                <strong className={styles.metricValue}>{trafficQuality.jsVerifiedSessions}</strong>
+              </article>
+              <article className={styles.metricCard}>
+                <span className={styles.metricLabel}>SSR-Only Sessions</span>
+                <strong className={styles.metricValue}>{trafficQuality.ssrOnlySessions}</strong>
+              </article>
+              <article className={styles.metricCard}>
+                <span className={styles.metricLabel}>Blocked IP Hits</span>
+                <strong className={styles.metricValue}>{trafficQuality.blockedIpHits}</strong>
+              </article>
+              <article className={styles.metricCard}>
+                <span className={styles.metricLabel}>Active IP/CIDR Blocks</span>
+                <strong className={styles.metricValue}>{trafficQuality.activeIpBlocks}</strong>
+              </article>
+              <article className={styles.metricCard}>
+                <span className={styles.metricLabel}>Active Rate-Limit Buckets</span>
+                <strong className={styles.metricValue}>{trafficQuality.rateLimitedBuckets}</strong>
+              </article>
+            </div>
+            {trafficQuality.topBotOrgs.length > 0 ? (
+              <table className={styles.dataTable}>
+                <thead>
+                  <tr>
+                    <th>Top Filtered Bot Orgs</th>
+                    <th className={styles.numericCell}>Bot Sessions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {trafficQuality.topBotOrgs.map(row => (
+                    <tr key={row.label}>
+                      <td>{row.label}</td>
+                      <td className={styles.numericCell}>{row.count}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
+          </section>
+        ) : null}
 
         <Separator.Root />
 

@@ -317,6 +317,29 @@ export async function bindPortalGuestSession(
   return res.sessionId;
 }
 
+export async function listActivePortalIpBlocks(meta: GrpcCallMetadata): Promise<readonly string[]> {
+  const client = analyticsClient(meta);
+  const res = await invokeUnaryWithAuth(
+    '/portal.v1.AnalyticsService/ListActiveIpBlocks',
+    meta,
+    opts => client.listActiveIpBlocks({}, opts),
+  );
+  return res.cidrs;
+}
+
+export async function recordPortalBlockedIpHit(
+  meta: GrpcCallMetadata,
+  matchedCidr: string,
+): Promise<boolean> {
+  const client = analyticsClient(meta);
+  const res = await invokeUnaryWithAuth(
+    '/portal.v1.AnalyticsService/RecordBlockedIpHit',
+    meta,
+    opts => client.recordBlockedIpHit({ matchedCidr }, opts),
+  );
+  return res.recorded;
+}
+
 export async function submitPortalContact(
   meta: GrpcCallMetadata,
   input: SubmitPortalContactInput,
