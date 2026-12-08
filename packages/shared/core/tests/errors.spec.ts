@@ -7,6 +7,7 @@ import { z } from 'zod';
 import {
   classifyServerError,
   enforcePublicErrorBoundary,
+  scrubSensitiveText,
   StreamDeadlineError,
   type BoundaryFaultEvent,
 } from '../src/error-classification.ts';
@@ -380,5 +381,102 @@ describe('@aklapper/core error contracts and server error classification', () =>
       const content = readFileSync(join(srcDir, file), 'utf8');
       expect(content).not.toMatch(/from\s+['"]node:/);
     }
+  });
+
+  it('scrubSensitiveText redacts credentials, headers, URL userinfo, emails, v1 tokens, SQL, and blobs cleanly without false positives or backtracking', () => {
+    const base64Blob = 'A'.repeat(66) + '==';
+    const sensitiveInput = [
+      'Failed query: select * from secret_table where id = $1',
+      'https://user:pass@db.example.com/path?email=alice@example.com&api_key=sec123',
+      'x-internal-auth=tok-secret',
+    ].join(' ');
+
+    const scrubbed = scrubSensitiveText(sensitiveInput);
+    expect(scrubbed).toBe('[redacted query]');
+    const paramsScrubbed = scrubSensitiveText('DB failure params: ["secret-row"]');
+    expect(paramsScrubbed).toBe('DB failure [redacted params]');
+    expect(paramsScrubbed).not.toContain('secret-row');
+
+    const nonSqlInput = [
+      'postgresql://dbuser:dbpass@pg.internal:5432/db',
+      'https://user:pass@db.example.com/path?email=alice@example.com&api_key=secret',
+      'x-internal-auth=tok',
+      'x-internal-client-ip=signed-ip',
+      'x-api-key=key123',
+      'query?api_key=qsSecret&email=bob@example.com',
+      'authorization: Bearer abc+def/12==',
+      'Authorization: Basic dXNlcjpwYXNz',
+      'Bearer standaloneToken/12+34==',
+      base64Blob,
+    ].join(' | ');
+
+    const scrubbedNonSql = scrubSensitiveText(nonSqlInput);
+    expect(scrubbedNonSql).toContain('postgresql://[redacted]');
+    expect(scrubbedNonSql).toContain(
+      'https://[redacted]@db.example.com/path?email=[redacted-email]&api_key=[redacted]',
+    );
+    expect(scrubbedNonSql).toContain('x-internal-auth=[redacted]');
+    expect(scrubbedNonSql).toContain('x-internal-client-ip=[redacted]');
+    expect(scrubbedNonSql).toContain('x-api-key=[redacted]');
+    expect(scrubbedNonSql).toContain('query?api_key=[redacted]&email=[redacted-email]');
+    expect(scrubbedNonSql).toContain('authorization=[redacted]');
+    expect(scrubbedNonSql).toContain('Bearer [redacted]');
+    expect(scrubbedNonSql).toContain('[redacted-blob]');
+    for (const secret of [
+      'dbuser:dbpass',
+      'user:pass',
+      'alice@example.com',
+      'bob@example.com',
+      'key123',
+      'qsSecret',
+      'abc+def/12==',
+      'dXNlcjpwYXNz',
+      'standaloneToken/12+34==',
+      base64Blob,
+    ]) {
+      expect(scrubbedNonSql).not.toContain(secret);
+    }
+
+    // S-1.2: Bare 3-part and 4-part v1 tokens become [redacted-token]
+    const v1Scrubbed = scrubSensitiveText(
+      'token v1.MTc5NTAwMDAwMDAw.0011223344556677 and enc v1.iv1234567890.tag1234567890.ct12345678',
+    );
+    expect(v1Scrubbed).toBe('token [redacted-token] and enc [redacted-token]');
+
+    // S-1.3: Benign gRPC names, semver, clean URLs, correlationId, and trailing error context stay intact
+    const benign = scrubSensitiveText(
+      'corr-123 portal.v1.ContactService v1.2.3 https://example.com/api/v1/contact authorization=secret downstream timeout',
+    );
+    expect(benign).toBe(
+      'corr-123 portal.v1.ContactService v1.2.3 https://example.com/api/v1/contact authorization=[redacted] downstream timeout',
+    );
+
+    // S-1.1: classifyServerError redacts diagnostic.causeMessage and causeStack consistently
+    const boom = new Error(
+      'upstream call failed x-api-key=secretKey99 https://svc:pw@api.internal/v1?email=ops@example.com',
+    );
+    boom.stack =
+      'Error: boom\n    at call (file.ts:1:1) Bearer top.secret.token== x-internal-auth=tok';
+    const classified = classifyServerError(boom, {
+      correlationId: 'corr-scrub-server',
+      source: 'portal.contact.action',
+    });
+    expect(classified.diagnostic.causeMessage).toContain('x-api-key=[redacted]');
+    expect(classified.diagnostic.causeMessage).toContain(
+      'https://[redacted]@api.internal/v1?email=[redacted-email]',
+    );
+    expect(classified.diagnostic.causeMessage).not.toContain('secretKey99');
+    expect(classified.diagnostic.causeMessage).not.toContain('svc:pw');
+    expect(classified.diagnostic.causeMessage).not.toContain('ops@example.com');
+    expect(classified.diagnostic.causeStack).toContain('Bearer [redacted]');
+    expect(classified.diagnostic.causeStack).not.toContain('top.secret.token==');
+
+    // CP-01: Adversarial non-matching scheme/email prefixes finish in linear time without backtracking
+    const adversarialStart = performance.now();
+    const longSchemePrefix = `${'a.'.repeat(5000)}://`;
+    const longEmailPrefix = `${'a.'.repeat(5000)}@`;
+    expect(scrubSensitiveText(longSchemePrefix)).toBe(longSchemePrefix);
+    expect(scrubSensitiveText(longEmailPrefix)).toBe(longEmailPrefix);
+    expect(performance.now() - adversarialStart).toBeLessThan(250);
   });
 });
