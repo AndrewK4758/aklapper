@@ -225,3 +225,32 @@ func TestUTF8SafeRuneTruncation(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeReferrerRejectsInvalidUTF8AndNulHosts(t *testing.T) {
+	for _, raw := range []string{
+		"https://caf%e9.example/a",
+		"https://bad%c3%28.example/a",
+		"https://bad%00.example/a",
+		"https://bad.example:80%00/a",
+	} {
+		got := NormalizeReferrer(raw, nil)
+		if got.Referrer != nil || got.ReferrerHost != nil || got.ReferrerCategory != "direct" {
+			t.Fatalf("NormalizeReferrer(%q) = %+v, want nil referrer/host and category=direct", raw, got)
+		}
+	}
+
+	validIDN := NormalizeReferrer("https://café.example/a", nil)
+	if validIDN.Referrer == nil || *validIDN.Referrer != "https://café.example/a" ||
+		validIDN.ReferrerHost == nil || *validIDN.ReferrerHost != "café.example" ||
+		validIDN.ReferrerCategory != "referral" ||
+		!utf8.ValidString(*validIDN.Referrer) || !utf8.ValidString(*validIDN.ReferrerHost) {
+		t.Fatalf("expected valid UTF-8 IDN referrer preserved, got %+v", validIDN)
+	}
+
+	strippedUserinfo := NormalizeReferrer("https://user%e9:pass@www.github.com/org/repo", nil)
+	if strippedUserinfo.Referrer == nil || *strippedUserinfo.Referrer != "https://www.github.com/org/repo" ||
+		strippedUserinfo.ReferrerHost == nil || *strippedUserinfo.ReferrerHost != "github.com" ||
+		strippedUserinfo.ReferrerCategory != "developer" {
+		t.Fatalf("expected valid host with invalid userinfo preserved after userinfo strip, got %+v", strippedUserinfo)
+	}
+}
