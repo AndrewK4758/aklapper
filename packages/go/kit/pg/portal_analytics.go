@@ -130,7 +130,7 @@ func cleanNullableStr(p *string) *string {
 	if p == nil {
 		return nil
 	}
-	trimmed := strings.TrimSpace(stripNulString(*p))
+	trimmed := strings.TrimSpace(stripNulString(strings.ToValidUTF8(*p, "")))
 	if trimmed == "" {
 		return nil
 	}
