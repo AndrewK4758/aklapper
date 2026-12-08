@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/AndrewK4758/aklapper/packages/go/kit/contracts"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/formtoken"
@@ -101,6 +102,32 @@ func TestPricingFollowUpHandler_ValidRequestSendsPDFAndLogsAuditWithoutPII(t *te
 	}
 	if strings.Contains(strings.ToLower(logged), "prospect.buyer@example.com") {
 		t.Fatalf("raw email PII leaked into structured log: %s", logged)
+	}
+}
+
+func TestPricingFollowUpHandler_TruncatesMultibyteNameWithoutSplittingUTF8(t *testing.T) {
+	now := time.Date(2026, 11, 30, 17, 0, 0, 0, time.UTC)
+	sender := &stubMailSender{}
+	h := handlePricingFollowUpPost(pricingFollowUpDeps{
+		mailSender: sender,
+		limiter:    newPricingFollowUpLimiter(),
+		nowFn:      func() time.Time { return now },
+	})
+
+	// 125 multi-byte runes (>120 runes, >120 bytes) would split a rune if truncated by byte length.
+	longMultibyte := strings.Repeat("é", 125)
+	req := httptest.NewRequest(http.MethodPost, "/v1/pricing-followup", marshalFollowUpPayload(t, map[string]any{
+		"email":     "utf8-visitor@example.com",
+		"name":      longMultibyte,
+		"formToken": mintValidFollowUpToken(t, now.Add(-5*time.Second)),
+	}))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	if !utf8.ValidString(sender.sent[0].TextBody) || !utf8.ValidString(sender.sent[0].HTMLBody) {
+		t.Fatal("rendered email body contains invalid UTF-8 after name truncation")
 	}
 }
 

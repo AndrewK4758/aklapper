@@ -199,6 +199,17 @@ func extractClientIP(r *http.Request) string {
 	return "unknown"
 }
 
+func truncateRunes(s string, maxRunes int) string {
+	count := 0
+	for i := range s {
+		if count == maxRunes {
+			return s[:i]
+		}
+		count++
+	}
+	return s
+}
+
 func validatePricingFollowUpEmail(raw string) (string, bool) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" || len(trimmed) > pricingFollowUpMaxEmailLength {
@@ -348,10 +359,7 @@ func handlePricingFollowUpPost(deps pricingFollowUpDeps) http.HandlerFunc {
 			return
 		}
 
-		visitorName := strings.TrimSpace(req.Name)
-		if len(visitorName) > pricingFollowUpMaxNameLength {
-			visitorName = visitorName[:pricingFollowUpMaxNameLength]
-		}
+		visitorName := truncateRunes(strings.TrimSpace(req.Name), pricingFollowUpMaxNameLength)
 
 		ipHash := sha256Hex(extractClientIP(r))
 		recipientHash := sha256Hex(mail.NormalizeRecipientEmail(emailAddr))

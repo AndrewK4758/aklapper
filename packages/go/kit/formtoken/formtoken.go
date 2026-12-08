@@ -120,7 +120,7 @@ func Verify(token string, now time.Time, cfg Config) (string, error) {
 	if trimmed == "" {
 		return "", &TokenError{Reason: "missing_token"}
 	}
-	if len(trimmed) > MaxTokenLength {
+	if len(trimmed) > MaxTokenLength || strings.ContainsAny(trimmed, "\r\n") {
 		return "", &TokenError{Reason: "malformed_token"}
 	}
 	segments := strings.Split(trimmed, ".")
@@ -146,11 +146,11 @@ func Verify(token string, now time.Time, cfg Config) (string, error) {
 	if err != nil {
 		return "", &TokenError{Reason: "malformed_token"}
 	}
-	elapsed := time.Duration(now.UnixMilli()-issuedAtMs) * time.Millisecond
-	if elapsed < -MaxFutureSkew || elapsed > cfg.TTL {
+	elapsedMs := now.UnixMilli() - issuedAtMs
+	if elapsedMs < -MaxFutureSkew.Milliseconds() || elapsedMs > cfg.TTL.Milliseconds() {
 		return "", &TokenError{Reason: "expired_token"}
 	}
-	if elapsed < cfg.MinDwell {
+	if elapsedMs < cfg.MinDwell.Milliseconds() {
 		return "", &TokenError{Reason: "dwell_too_short"}
 	}
 	return match[2], nil

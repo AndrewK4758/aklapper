@@ -1,6 +1,6 @@
 import type { ActionErrorMetadata } from '@aklapper/core';
 import { ActionFeedbackBanner } from '@aklapper/ui';
-import { type SyntheticEvent, useId, useState } from 'react';
+import { type SyntheticEvent, useId, useRef, useState } from 'react';
 
 import styles from './PricingFollowUpCard.module.css';
 
@@ -32,14 +32,24 @@ export function PricingFollowUpCard({
   onRefreshFormToken,
 }: PricingFollowUpCardProps) {
   const emailId = useId();
+  const submittingRef = useRef(false);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [companyUrl, setCompanyUrl] = useState('');
   const [state, setState] = useState<SubmitState>({ kind: 'idle' });
 
+  async function refreshTokenSafely(): Promise<void> {
+    if (!onRefreshFormToken) return;
+    try {
+      await onRefreshFormToken();
+    } catch {
+      // Non-fatal: caller retains existing UI feedback if refresh fails.
+    }
+  }
+
   async function handleSubmit(event: SyntheticEvent<HTMLFormElement, SubmitEvent>): Promise<void> {
     event.preventDefault();
-    if (state.kind === 'submitting') {
+    if (submittingRef.current || state.kind === 'submitting') {
       return;
     }
     const trimmedEmail = email.trim();
@@ -48,6 +58,7 @@ export function PricingFollowUpCard({
       return;
     }
 
+    submittingRef.current = true;
     setState({ kind: 'submitting' });
     try {
       const response = await fetch('/api/pricing-followup', {
@@ -68,8 +79,8 @@ export function PricingFollowUpCard({
           data.status === 'skipped_unconfigured'
             ? 'Email delivery is currently in preview mode. You can open or download the pricing guide using the links above.'
             : 'Pricing guide PDF sent. Check your inbox shortly.';
+        await refreshTokenSafely();
         setState({ kind: 'sent', message });
-        void onRefreshFormToken?.();
         return;
       }
 
@@ -82,8 +93,8 @@ export function PricingFollowUpCard({
       const hasEmailFieldError =
         Array.isArray(errPayload.fieldErrors?.['email']) &&
         errPayload.fieldErrors['email'].length > 0;
-      if (response.status !== 429 && !(response.status === 400 && hasEmailFieldError)) {
-        void onRefreshFormToken?.();
+      if (!(response.status === 400 && hasEmailFieldError)) {
+        await refreshTokenSafely();
       }
       setState({
         kind: 'error',
@@ -93,11 +104,13 @@ export function PricingFollowUpCard({
         correlationId: errPayload.correlationId,
       });
     } catch {
-      void onRefreshFormToken?.();
+      await refreshTokenSafely();
       setState({
         kind: 'error',
         message: 'Network error while sending the pricing guide. Try the direct links above.',
       });
+    } finally {
+      submittingRef.current = false;
     }
   }
 

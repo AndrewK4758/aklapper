@@ -235,6 +235,8 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
     upstream.error === 'GCP_OIDC_TOKEN_UNAVAILABLE' ||
     upstream.error === 'UPSTREAM_UNAVAILABLE' ||
     upstream.error === 'UPSTREAM_TIMEOUT' ||
+    upstream.status === 401 ||
+    upstream.status === 403 ||
     !upstream.data ||
     typeof upstream.data !== 'object' ||
     Array.isArray(upstream.data)

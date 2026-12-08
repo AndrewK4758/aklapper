@@ -109,7 +109,7 @@ describe('PricingFollowUpCard', () => {
     });
   });
 
-  it('surfaces ActionErrorMetadata in role=alert and preserves aged token on email typo 400 vs 429 vs non-typo 400', async () => {
+  it('surfaces ActionErrorMetadata in role=alert, preserves aged token only on email typo 400, and awaits refresh on 429 and 503', async () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(
@@ -146,7 +146,14 @@ describe('PricingFollowUpCard', () => {
           { status: 503, headers: { 'Content-Type': 'application/json' } },
         ),
       );
-    const onRefreshFormToken = vi.fn<() => Promise<void>>().mockResolvedValue();
+    let resolve429Refresh!: () => void;
+    const refreshGate = new Promise<void>(resolve => {
+      resolve429Refresh = resolve;
+    });
+    const onRefreshFormToken = vi
+      .fn<() => Promise<void>>()
+      .mockReturnValueOnce(refreshGate)
+      .mockResolvedValue();
 
     render(
       <PricingFollowUpCard formToken='v1.keep.token' onRefreshFormToken={onRefreshFormToken} />,
@@ -170,11 +177,18 @@ describe('PricingFollowUpCard', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Email PDF Guide' }));
     await waitFor(() => {
+      expect(onRefreshFormToken).toHaveBeenCalledTimes(1);
+    });
+    // Button stays disabled until awaited token refresh settles on 429
+    expect((screen.getByRole('button', { name: 'Sending...' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    resolve429Refresh();
+    await waitFor(() => {
       expect(screen.getByTestId('pricing-followup-error').textContent).toContain(
         'A pricing guide was recently sent to this address or network.',
       );
     });
-    expect(onRefreshFormToken).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Email PDF Guide' }));
     await waitFor(() => {
@@ -183,6 +197,6 @@ describe('PricingFollowUpCard', () => {
       );
     });
     expect(fetchSpy).toHaveBeenCalledTimes(3);
-    expect(onRefreshFormToken).toHaveBeenCalledTimes(1);
+    expect(onRefreshFormToken).toHaveBeenCalledTimes(2);
   });
 });

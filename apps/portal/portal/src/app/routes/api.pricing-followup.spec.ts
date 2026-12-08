@@ -197,6 +197,26 @@ describe('portal /api/pricing-followup proxy route', () => {
     const body = (await res.json()) as { code: string; message: string };
     expect(body.code).toBe('ERR_UPSTREAM_UNAVAILABLE');
     expect(body.message).not.toContain('Forbidden by GFE');
+
+    // JSON 403 from an intermediary must also normalize to 503 rather than leaking raw 403 JSON.
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response('mock-oidc-jwt-2', {
+          status: 200,
+          headers: { 'Content-Type': 'text/plain' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: 'iam_forbidden' }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    const json403Res = await invokeAction(
+      makePostRequest({ email: 'buyer@example.com', formToken: makeValidToken() }),
+    );
+    expect(json403Res.status).toBe(503);
+    expect(((await json403Res.json()) as { code: string }).code).toBe('ERR_UPSTREAM_UNAVAILABLE');
   });
 
   it('returns 503 PublicAppError when GCP OIDC metadata server fails for *.run.app', async () => {

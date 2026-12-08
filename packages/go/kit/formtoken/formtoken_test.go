@@ -61,6 +61,8 @@ func TestVerifyRejectionReasons(t *testing.T) {
 	}{
 		{"missing", "  ", issuedAt.Add(3 * time.Second), vectorConfig(), "missing_token"},
 		{"oversized", oversized, issuedAt.Add(3 * time.Second), vectorConfig(), "malformed_token"},
+		{"crlf in mac", "v1." + parts[1] + "." + parts[2][:4] + "\n" + parts[2][4:], issuedAt.Add(3 * time.Second), vectorConfig(), "malformed_token"},
+		{"cr in payload", "v1." + parts[1][:4] + "\r" + parts[1][4:] + "." + parts[2], issuedAt.Add(3 * time.Second), vectorConfig(), "malformed_token"},
 		{"two segments", "v1.only", issuedAt.Add(3 * time.Second), vectorConfig(), "malformed_token"},
 		{"unknown version", "v2." + parts[1] + "." + parts[2], issuedAt.Add(3 * time.Second), vectorConfig(), "malformed_token"},
 		{"tampered mac", "v1." + parts[1] + "." + flipped, issuedAt.Add(3 * time.Second), vectorConfig(), "invalid_signature"},
