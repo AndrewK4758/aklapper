@@ -14,8 +14,10 @@ import (
 	"time"
 
 	"github.com/AndrewK4758/aklapper/packages/go/kit/contracts"
+	"github.com/AndrewK4758/aklapper/packages/go/kit/formtoken"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/httpkit"
 	"github.com/AndrewK4758/aklapper/packages/go/kit/mail"
+	"github.com/AndrewK4758/aklapper/packages/go/kit/pg"
 )
 
 const (
@@ -32,7 +34,9 @@ type pricingFollowUpRequest struct {
 	Email          string `json:"email"`
 	Name           string `json:"name,omitempty"`
 	ConversationID string `json:"conversationId,omitempty"`
+	CompanyURL     string `json:"companyUrl,omitempty"`
 	Website        string `json:"website,omitempty"`
+	FormToken      string `json:"formToken,omitempty"`
 }
 
 type pricingFollowUpResponse struct {
@@ -45,13 +49,52 @@ type pricingFollowUpLimiter struct {
 	mu           sync.Mutex
 	ipHits       map[string][]time.Time
 	recipientHit map[string]time.Time
+	seenNonces   map[string]time.Time
 }
 
 func newPricingFollowUpLimiter() *pricingFollowUpLimiter {
 	return &pricingFollowUpLimiter{
 		ipHits:       make(map[string][]time.Time),
 		recipientHit: make(map[string]time.Time),
+		seenNonces:   make(map[string]time.Time),
 	}
+}
+
+// claimNonce records a single-use nonce in memory when no live PostgreSQL pool is attached.
+func (l *pricingFollowUpLimiter) claimNonce(scopeKey string, now time.Time, ttl time.Duration) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	if l.seenNonces == nil {
+		l.seenNonces = make(map[string]time.Time)
+	}
+	if exp, exists := l.seenNonces[scopeKey]; exists && exp.After(now) {
+		return false
+	}
+	if len(l.seenNonces) >= pricingFollowUpMaxTrackedKeys {
+		for k, exp := range l.seenNonces {
+			if !exp.After(now) {
+				delete(l.seenNonces, k)
+			}
+		}
+		if len(l.seenNonces) >= pricingFollowUpMaxTrackedKeys {
+			var oldestKey string
+			var oldestExp time.Time
+			first := true
+			for k, exp := range l.seenNonces {
+				if first || exp.Before(oldestExp) {
+					oldestKey = k
+					oldestExp = exp
+					first = false
+				}
+			}
+			if !first {
+				delete(l.seenNonces, oldestKey)
+			}
+		}
+	}
+	l.seenNonces[scopeKey] = now.Add(ttl)
+	return true
 }
 
 // check returns (allowed, reason, retryAfterSeconds).
@@ -119,6 +162,7 @@ func (l *pricingFollowUpLimiter) record(ipHash, recipientHash string, now time.T
 }
 
 type pricingFollowUpDeps struct {
+	store          *pg.Store
 	mailSender     mail.Sender
 	fromAddress    string
 	replyToAddress string
@@ -178,13 +222,27 @@ func validatePricingFollowUpEmail(raw string) (string, bool) {
 	return trimmed, true
 }
 
-func writePricingFollowUpError(w http.ResponseWriter, status int, code, message, action, corrID string) {
+func writePricingFollowUpError(
+	w http.ResponseWriter,
+	status int,
+	code, message, action, corrID string,
+	fieldErrors map[string][]string,
+) {
 	httpkit.WriteJSON(w, status, contracts.PublicAppError{
 		Code:          code,
 		Status:        status,
 		Message:       message,
 		Action:        action,
 		CorrelationID: corrID,
+		FieldErrors:   fieldErrors,
+	})
+}
+
+func logTokenRejected(corrID, reason string) {
+	logAskEvent("ai_ask.pricing_followup.token_rejected", map[string]any{
+		"seam_type":     "BOUNDARY_FAULT",
+		"correlationId": corrID,
+		"reason":        reason,
 	})
 }
 
@@ -203,27 +261,90 @@ func handlePricingFollowUpPost(deps pricingFollowUpDeps) http.HandlerFunc {
 		rawBody, err := io.ReadAll(limitedBody)
 		if err != nil || len(rawBody) > pricingFollowUpMaxBodyBytes {
 			writePricingFollowUpError(w, http.StatusBadRequest, contracts.ErrCodeValidation,
-				"Invalid pricing follow-up request.", "Check your email address and try again.", corrID)
+				"Invalid pricing follow-up request.", "Check your email address and try again.", corrID, nil)
 			return
 		}
 
 		var req pricingFollowUpRequest
 		if err := json.Unmarshal(rawBody, &req); err != nil {
 			writePricingFollowUpError(w, http.StatusBadRequest, contracts.ErrCodeValidation,
-				"Invalid JSON payload.", "Check your email address and try again.", corrID)
+				"Invalid JSON payload.", "Check your email address and try again.", corrID, nil)
 			return
 		}
 
-		if strings.TrimSpace(req.Website) != "" {
+		if strings.TrimSpace(req.CompanyURL) != "" || strings.TrimSpace(req.Website) != "" {
+			logAskEvent("ai_ask.pricing_followup.honeypot_sinkholed", map[string]any{
+				"seam_type":     "RULE_DIVERGENCE",
+				"correlationId": corrID,
+			})
+			httpkit.WriteJSON(w, http.StatusOK, pricingFollowUpResponse{
+				OK:       true,
+				Status:   "sent",
+				GuideURL: pricingGuidePublicURL,
+			})
+			return
+		}
+
+		tokenCfg, cfgErr := formtoken.ResolveConfig("")
+		if cfgErr != nil {
+			logAskEvent("ai_ask.pricing_followup.token_secret_missing", map[string]any{
+				"seam_type":     "UNSOUND_CONDITION",
+				"correlationId": corrID,
+			})
+			writePricingFollowUpError(w, http.StatusInternalServerError, contracts.ErrCodeInternal,
+				"Unexpected server error.", "Open the pricing guide directly or retry later.", corrID, nil)
+			return
+		}
+
+		now := deps.now()
+		nonceHex, verifyErr := formtoken.Verify(req.FormToken, now, tokenCfg)
+		if verifyErr != nil {
+			logTokenRejected(corrID, formtoken.RejectionReason(verifyErr))
 			writePricingFollowUpError(w, http.StatusBadRequest, contracts.ErrCodeValidation,
-				"Unable to process pricing guide request.", "Please use the contact page if you need assistance.", corrID)
+				"This pricing guide session is invalid or expired.",
+				"Refresh the chat page and submit your email again.", corrID, nil)
 			return
 		}
 
 		emailAddr, ok := validatePricingFollowUpEmail(req.Email)
 		if !ok {
+			writePricingFollowUpError(
+				w,
+				http.StatusBadRequest,
+				contracts.ErrCodeValidation,
+				"Please enter a valid email address.",
+				"Check the email format and try again.",
+				corrID,
+				map[string][]string{"email": {"Please enter a valid email address."}},
+			)
+			return
+		}
+
+		scopeKey := formtoken.NonceScopeKey(nonceHex)
+		if deps.store != nil && deps.store.IsLivePG() {
+			decision, claimErr := deps.store.ConsumePortalRateLimit(r.Context(), scopeKey, 1, tokenCfg.NonceWindow())
+			if claimErr != nil {
+				logAskEvent("ai_ask.pricing_followup.nonce_store_failed", map[string]any{
+					"seam_type":     "BOUNDARY_FAULT",
+					"correlationId": corrID,
+				})
+				writePricingFollowUpError(w, http.StatusServiceUnavailable, contracts.ErrCodeDbUnavailable,
+					"Pricing guide service is temporarily unavailable.",
+					"You can open the guide directly at andrew-k.us/pricing-guide.", corrID, nil)
+				return
+			}
+			if !decision.Allowed {
+				logTokenRejected(corrID, "replayed_nonce")
+				writePricingFollowUpError(w, http.StatusBadRequest, contracts.ErrCodeValidation,
+					"This pricing guide session has already been used.",
+					"Submit another request or refresh to continue.", corrID, nil)
+				return
+			}
+		} else if !deps.limiter.claimNonce(scopeKey, now, tokenCfg.NonceWindow()) {
+			logTokenRejected(corrID, "replayed_nonce")
 			writePricingFollowUpError(w, http.StatusBadRequest, contracts.ErrCodeValidation,
-				"Please enter a valid email address.", "Check the email format and try again.", corrID)
+				"This pricing guide session has already been used.",
+				"Submit another request or refresh to continue.", corrID, nil)
 			return
 		}
 
@@ -232,7 +353,6 @@ func handlePricingFollowUpPost(deps pricingFollowUpDeps) http.HandlerFunc {
 			visitorName = visitorName[:pricingFollowUpMaxNameLength]
 		}
 
-		now := deps.now()
 		ipHash := sha256Hex(extractClientIP(r))
 		recipientHash := sha256Hex(mail.NormalizeRecipientEmail(emailAddr))
 
@@ -247,14 +367,14 @@ func handlePricingFollowUpPost(deps pricingFollowUpDeps) http.HandlerFunc {
 			})
 			writePricingFollowUpError(w, http.StatusTooManyRequests, contracts.ErrCodeRateLimited,
 				"A pricing guide was recently sent to this address or network.",
-				"Please check your inbox or open the guide directly at andrew-k.us/pricing-guide.", corrID)
+				"Please check your inbox or open the guide directly at andrew-k.us/pricing-guide.", corrID, nil)
 			return
 		}
 
 		subject, htmlBody, textBody, renderErr := renderStandalonePricingFollowUpEmail(visitorName)
 		if renderErr != nil {
 			writePricingFollowUpError(w, http.StatusInternalServerError, contracts.ErrCodeInternal,
-				"Unable to prepare the pricing guide email.", "Open the guide directly at andrew-k.us/pricing-guide.", corrID)
+				"Unable to prepare the pricing guide email.", "Open the guide directly at andrew-k.us/pricing-guide.", corrID, nil)
 			return
 		}
 
@@ -298,7 +418,7 @@ func handlePricingFollowUpPost(deps pricingFollowUpDeps) http.HandlerFunc {
 			}
 			writePricingFollowUpError(w, status, contracts.ErrCodeUpstreamUnavailable,
 				"Email delivery is temporarily unavailable.",
-				"You can still view or download the pricing guide at andrew-k.us/pricing-guide.", corrID)
+				"You can still view or download the pricing guide at andrew-k.us/pricing-guide.", corrID, nil)
 			return
 		}
 

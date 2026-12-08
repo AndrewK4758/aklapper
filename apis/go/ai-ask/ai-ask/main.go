@@ -183,6 +183,7 @@ func newHandlerWithDeps(deps askStreamDeps, syncWait time.Duration) http.Handler
 	}
 	mux.HandleFunc("POST /internal/tasks/contact-thank-you", handleContactThankYouTask(emailDeps))
 	mux.HandleFunc("POST /v1/pricing-followup", handlePricingFollowUpPost(pricingFollowUpDeps{
+		store:          deps.store,
 		mailSender:     emailDeps.mailSender,
 		fromAddress:    emailDeps.fromAddress,
 		replyToAddress: emailDeps.replyToAddress,
