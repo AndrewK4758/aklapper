@@ -39,6 +39,7 @@ function makeDetailedError(
   appCode: string,
   message: string,
   extra?: {
+    readonly action?: string;
     readonly retryAfterSeconds?: number;
     readonly findings?: ReadonlyArray<{
       readonly ruleId: string;
@@ -53,7 +54,7 @@ function makeDetailedError(
       code: appCode,
       status,
       message,
-      action: 'Retry.',
+      action: extra?.action ?? 'Retry.',
       correlationId: '11111111-1111-4111-8111-111111111111',
     }),
     ...(extra?.retryAfterSeconds !== undefined
@@ -369,10 +370,24 @@ describe('Admin gRPC client contracts & auth BFF', () => {
     ).toBe(true);
 
     const retiredFailure = classifyAdminGrpcError(
-      makeDetailedError(Code.FailedPrecondition, 410, 'RETIRED_CMS_KEY', 'Retired'),
+      makeDetailedError(Code.FailedPrecondition, 410, 'RETIRED_CMS_KEY', 'Retired', {
+        action: '',
+      }),
       { correlationId: 'corr-410', source: 'admin.cms.site_content' },
     );
     expect(retiredFailure.publicError.status).toBe(410);
+    expect(retiredFailure.publicError.action).toBe('Use active CMS controls instead.');
+    expect(retiredFailure.publicError.action).not.toMatch(/environment variable/i);
+
+    const explicitAction410 = classifyAdminGrpcError(
+      makeDetailedError(Code.FailedPrecondition, 410, 'RETIRED_CMS_KEY', 'Retired', {
+        action: 'Use active CMS site content keys and terminal profiles instead.',
+      }),
+      { correlationId: 'corr-410-explicit', source: 'admin.cms.site_content' },
+    );
+    expect(explicitAction410.publicError.action).toBe(
+      'Use active CMS site content keys and terminal profiles instead.',
+    );
   });
 
   it('streams multi-chunk contact attachment without buffering and emits seam on stream fault', async () => {

@@ -91,8 +91,30 @@ func TestSiteContentValidationSeams(t *testing.T) {
 	if retiredErr == nil || retiredErr.Code() != connect.CodeFailedPrecondition {
 		t.Fatalf("expected CodeFailedPrecondition for retired portal-maintenance key, got %v", retiredErr)
 	}
+	if strings.Contains(retiredErr.Error(), "PORTAL_MAINTENANCE_MODE") {
+		t.Fatalf("expected retired error copy not to reference PORTAL_MAINTENANCE_MODE, got %q", retiredErr.Error())
+	}
 	if !strings.Contains(logBuf.String(), `"event":"admin.cms.retired_maintenance_intent_blocked"`) {
 		t.Fatalf("missing retired maintenance seam log: %s", logBuf.String())
+	}
+
+	if isAllowedTerminalCommandKind("roadmap") {
+		t.Fatalf("expected retired 'roadmap' command kind to be rejected")
+	}
+	for _, allowedKind := range []string{"static", "navigate", "cd", "tui", "uptime", "clear"} {
+		if !isAllowedTerminalCommandKind(allowedKind) {
+			t.Fatalf("expected active command kind %q to be allowed", allowedKind)
+		}
+		got, kindErr := validateTerminalCommandKind(" "+allowedKind+" ", "corr-kind-ok")
+		if kindErr != nil || got != allowedKind {
+			t.Fatalf("expected %q cleanly, got %q err=%v", allowedKind, got, kindErr)
+		}
+	}
+	if defKind, defErr := validateTerminalCommandKind("  ", "corr-kind-default"); defErr != nil || defKind != "static" {
+		t.Fatalf("expected blank kind to default to static, got %q err=%v", defKind, defErr)
+	}
+	if _, badKindErr := validateTerminalCommandKind("roadmap", "corr-kind-roadmap"); badKindErr == nil || badKindErr.Code() != connect.CodeInvalidArgument {
+		t.Fatalf("expected CodeInvalidArgument for retired 'roadmap' command kind, got %v", badKindErr)
 	}
 
 	logBuf.Reset()

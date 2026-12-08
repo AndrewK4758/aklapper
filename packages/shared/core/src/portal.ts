@@ -138,34 +138,6 @@ export const CadenceStreamErrorEventSchema = z.object({
 });
 export type CadenceStreamErrorEvent = z.infer<typeof CadenceStreamErrorEventSchema>;
 
-/**
- * @deprecated Retained temporarily until the roadmap_milestones contraction migration drops the
- *   table.
- */
-export const RoadmapMilestoneStatusSchema = z.enum(['done', 'active', 'queued']);
-/**
- * @deprecated Retained temporarily until the roadmap_milestones contraction migration drops the
- *   table.
- */
-export type RoadmapMilestoneStatus = z.infer<typeof RoadmapMilestoneStatusSchema>;
-
-/**
- * @deprecated Retained temporarily until the roadmap_milestones contraction migration drops the
- *   table.
- */
-export const RoadmapMilestoneSchema = z.object({
-  slug: z.string().min(1),
-  status: RoadmapMilestoneStatusSchema,
-  label: z.string().min(1),
-  sortOrder: z.number().int().nonnegative(),
-  enabled: z.boolean(),
-});
-/**
- * @deprecated Retained temporarily until the roadmap_milestones contraction migration drops the
- *   table.
- */
-export type RoadmapMilestone = z.infer<typeof RoadmapMilestoneSchema>;
-
 export const StatusBadgeSpecSchema = z.object({
   source: z.string().min(1),
   state: Osc7501StateSchema,

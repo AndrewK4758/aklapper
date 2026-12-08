@@ -24,8 +24,8 @@ func checkRetiredMaintenanceTarget(target, surface, corrID string) *connect.Erro
 			connect.CodeFailedPrecondition,
 			"RETIRED_CMS_KEY",
 			http.StatusGone,
-			"Maintenance mode is controlled via the PORTAL_MAINTENANCE_MODE environment variable and is no longer editable in CMS.",
-			"Update PORTAL_MAINTENANCE_MODE on the portal service instead.",
+			"Maintenance mode and roadmap milestone controls have been permanently retired.",
+			"Use active CMS site content keys and terminal profiles instead.",
 			corrID,
 			nil,
 		)

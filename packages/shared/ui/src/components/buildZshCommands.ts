@@ -66,9 +66,6 @@ export function buildZshCommandHandlers(
           return { status: 'error', output: errorOutput };
         };
         break;
-      case 'roadmap':
-        handlers[spec.name] = () => ({ output: spec.output });
-        break;
       case 'uptime':
         handlers[spec.name] = () => {
           const seconds = runtime.getUptimeSeconds ? runtime.getUptimeSeconds() : 0;

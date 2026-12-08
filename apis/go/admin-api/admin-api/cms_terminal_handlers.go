@@ -117,6 +117,36 @@ func (s *adminCmsServiceServer) UpsertTerminalProfile(
 	return connect.NewResponse(&adminv1.UpsertTerminalProfileResponse{Profile: &out}), nil
 }
 
+const defaultTerminalCommandKind = "static"
+
+func isAllowedTerminalCommandKind(kind string) bool {
+	switch kind {
+	case "static", "navigate", "cd", "tui", "uptime", "clear":
+		return true
+	default:
+		return false
+	}
+}
+
+func validateTerminalCommandKind(rawKind, corrID string) (string, *connect.Error) {
+	kind := strings.TrimSpace(rawKind)
+	if kind == "" {
+		return defaultTerminalCommandKind, nil
+	}
+	if !isAllowedTerminalCommandKind(kind) {
+		return "", newAdminError(
+			connect.CodeInvalidArgument,
+			contracts.ErrCodeValidation,
+			http.StatusBadRequest,
+			"Unsupported terminal command kind.",
+			"Use one of static, navigate, cd, tui, uptime, or clear.",
+			corrID,
+			nil,
+		)
+	}
+	return kind, nil
+}
+
 func (s *adminCmsServiceServer) UpsertTerminalCommand(
 	ctx context.Context,
 	req *connect.Request[adminv1.UpsertTerminalCommandRequest],
@@ -132,6 +162,10 @@ func (s *adminCmsServiceServer) UpsertTerminalCommand(
 	name := strings.TrimSpace(req.Msg.GetName())
 	if profileSlug == "" || name == "" || containsNul(profileSlug) || containsNul(name) || containsNul(req.Msg.GetOutput()) {
 		return nil, newAdminError(connect.CodeInvalidArgument, contracts.ErrCodeValidation, http.StatusBadRequest, "Terminal command profileSlug and name are required.", "Review command fields.", corrID, nil)
+	}
+	kind, kindErr := validateTerminalCommandKind(req.Msg.GetKind(), corrID)
+	if kindErr != nil {
+		return nil, kindErr
 	}
 	allowed := req.Msg.GetAllowedRoutes()
 	if allowed == nil {
@@ -150,7 +184,7 @@ func (s *adminCmsServiceServer) UpsertTerminalCommand(
 			     target_route = $7, allowed_routes = $8, error_template = $9, sort_order = $10
 			 WHERE id = $1
 			 RETURNING id, profile_slug, name, description, kind, output, target_route, allowed_routes, error_template, sort_order`,
-			*req.Msg.Id, profileSlug, name, req.Msg.GetDescription(), req.Msg.GetKind(), req.Msg.GetOutput(),
+			*req.Msg.Id, profileSlug, name, req.Msg.GetDescription(), kind, req.Msg.GetOutput(),
 			targetRoute, allowed, errorTemplate, req.Msg.GetSortOrder(),
 		).Scan(&out.Id, &out.ProfileSlug, &out.Name, &out.Description, &out.Kind, &out.Output, &out.TargetRoute, &out.AllowedRoutes, &out.ErrorTemplate, &out.SortOrder)
 		if err == nil {
@@ -169,7 +203,7 @@ func (s *adminCmsServiceServer) UpsertTerminalCommand(
 		   target_route = EXCLUDED.target_route, allowed_routes = EXCLUDED.allowed_routes,
 		   error_template = EXCLUDED.error_template, sort_order = EXCLUDED.sort_order
 		 RETURNING id, profile_slug, name, description, kind, output, target_route, allowed_routes, error_template, sort_order`,
-		profileSlug, name, req.Msg.GetDescription(), req.Msg.GetKind(), req.Msg.GetOutput(),
+		profileSlug, name, req.Msg.GetDescription(), kind, req.Msg.GetOutput(),
 		targetRoute, allowed, errorTemplate, req.Msg.GetSortOrder(),
 	).Scan(&out.Id, &out.ProfileSlug, &out.Name, &out.Description, &out.Kind, &out.Output, &out.TargetRoute, &out.AllowedRoutes, &out.ErrorTemplate, &out.SortOrder)
 	if err != nil {

@@ -52,7 +52,6 @@ func TestPortalAppPostgreSQLPrivilegeAndRLSBoundaries(t *testing.T) {
 		"sandbox_turns",
 		"ask_turns",
 		"menu_items",
-		"roadmap_milestones",
 		"contact_submissions",
 		"drizzle.__drizzle_migrations",
 	}
@@ -63,6 +62,15 @@ func TestPortalAppPostgreSQLPrivilegeAndRLSBoundaries(t *testing.T) {
 			assertPGDenied(t, err, "SELECT on "+tbl)
 		})
 	}
+	t.Run("retired roadmap_milestones table dropped", func(t *testing.T) {
+		var oid *string
+		if err := conn.QueryRow(ctx, `SELECT to_regclass('public.roadmap_milestones')::text`).Scan(&oid); err != nil {
+			t.Fatalf("to_regclass(roadmap_milestones): %v", err)
+		}
+		if oid != nil {
+			t.Fatalf("expected dropped roadmap_milestones regclass NULL, got %q", *oid)
+		}
+	})
 
 	// 2. contact_submissions allows plain INSERT (no RETURNING) and denies RETURNING / UPDATE / DELETE.
 	t.Run("contact_submissions INSERT-only without RETURNING", func(t *testing.T) {
