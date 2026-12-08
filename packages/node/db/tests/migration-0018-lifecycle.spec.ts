@@ -89,8 +89,8 @@ describe.skipIf(!ownerDatabaseUrl)(
           VALUES ('portal-maintenance', 'changes', 'Legacy', 1, true);
         `);
 
-        // 2. Apply 0018 twice (idempotency + clean pruning without touching active rows).
-        await runSqlFile(isoPool, '0018_drop_roadmap_milestones_and_maintenance_rows.sql');
+        // 2. Apply 0018 transactionally via Drizzle's migrator, then verify SQL idempotency + non-object JSONB guard.
+        await runMigrations(isoDb, drizzleDir);
         await runSqlFile(isoPool, '0018_drop_roadmap_milestones_and_maintenance_rows.sql');
 
         const regAfterUp = await isoPool.query<{ oid: string | null }>(
@@ -124,6 +124,24 @@ describe.skipIf(!ownerDatabaseUrl)(
           `SELECT metadata_json FROM site_content WHERE key = 'portal-chrome'`,
         );
         expect(chromeUp.rows[0]?.metadata_json).toEqual({ brandLabel: 'andrew-k.us' });
+
+        const activeSiteHome = await isoPool.query<{ metadata_json: Record<string, unknown> }>(
+          `SELECT metadata_json FROM site_content WHERE key = 'portal-home'`,
+        );
+        expect(activeSiteHome.rows[0]?.metadata_json).toEqual({ title: 'Home' });
+
+        // Non-object JSONB array row on portal-chrome is untouched by jsonb_typeof guard
+        await isoPool.query(
+          `UPDATE site_content SET metadata_json = '["maintenanceModeDefault"]'::jsonb WHERE key = 'portal-chrome'`,
+        );
+        await runSqlFile(isoPool, '0018_drop_roadmap_milestones_and_maintenance_rows.sql');
+        const arrayChrome = await isoPool.query<{ metadata_json: unknown }>(
+          `SELECT metadata_json FROM site_content WHERE key = 'portal-chrome'`,
+        );
+        expect(arrayChrome.rows[0]?.metadata_json).toEqual(['maintenanceModeDefault']);
+        await isoPool.query(
+          `UPDATE site_content SET metadata_json = '{"brandLabel":"andrew-k.us"}'::jsonb WHERE key = 'portal-chrome'`,
+        );
 
         const activeHome = await isoPool.query<{ cnt: number }>(
           `SELECT count(*)::int AS cnt FROM terminal_commands WHERE profile_slug = 'portal-home' AND name = 'whoami'`,

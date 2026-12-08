@@ -25,7 +25,7 @@ const portalDatabaseUrl = process.env['PORTAL_DATABASE_URL'];
 const adminDatabaseUrl = process.env['ADMIN_DATABASE_URL'];
 
 describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl || !adminDatabaseUrl)(
-  'PostgreSQL 19 least-privilege admin_app role, 23-table privilege matrix, and concurrent rate_limit_buckets RLS',
+  'PostgreSQL 19 least-privilege admin_app role, 23-table privilege matrix + rate_limit_buckets RLS',
   () => {
     let ownerPool: Pool;
     let adminPool: Pool;
@@ -43,7 +43,7 @@ describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl || !adminDatabaseUrl)(
       await ownerPool.end();
     });
 
-    it('enforces exact 23-table admin_app privilege matrix, 4 sequences, dossier search_tsv trigger, WebAuthn flags, contact_email_deliveries metadata read-only + CASCADE, and DDL/drizzle denial', async () => {
+    it('enforces exact 23-table admin_app privilege matrix (+ rate_limit_buckets RLS), 4 sequences, dossier search_tsv trigger, WebAuthn flags, contact_email_deliveries metadata read-only + CASCADE, and DDL/drizzle denial', async () => {
       expect(
         (await adminPool.query<{ current_user: string }>('SELECT current_user')).rows[0]
           ?.current_user,

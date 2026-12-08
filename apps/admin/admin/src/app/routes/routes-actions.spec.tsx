@@ -277,36 +277,61 @@ describe('Admin mutation actions & classified HTTP status semantics', () => {
       expect(mocks.upsertAdminSiteContentViaGrpc).not.toHaveBeenCalled();
     }
 
-    // Invalid or retired terminal command kinds (including legacy 'roadmap') fail closed with HTTP 400 before gRPC
-    mocks.upsertAdminTerminalCommandViaGrpc.mockClear();
-    const badKindCall = makeActionArgs(
+    // Invalid, empty, or retired terminal command kinds fail closed with HTTP 400 before gRPC; omitted kind defaults cleanly to 'static'
+    for (const [kindIdx, badKind] of ['roadmap', ''].entries()) {
+      mocks.upsertAdminTerminalCommandViaGrpc.mockClear();
+      const cid = `corr-bad-kind-${kindIdx}`;
+      const badKindCall = makeActionArgs(
+        'http://localhost:4301/cms',
+        '/cms',
+        {
+          intent: 'upsert-terminal-command',
+          profileSlug: 'portal-home',
+          name: 'cmd',
+          kind: badKind,
+        },
+        cid,
+      );
+      const badKindRes = (await cmsAction(badKindCall.args as never)) as unknown as DataWithStatus;
+      expect(badKindRes.init?.status).toBe(400);
+      expect(badKindRes.data).toMatchObject({
+        ok: false,
+        code: 'ERR_VALIDATION',
+        message: 'Unsupported terminal command kind.',
+        correlationId: cid,
+      });
+      expect(mocks.upsertAdminTerminalCommandViaGrpc).not.toHaveBeenCalled();
+      expect(badKindCall.logger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          seam_type: 'BOUNDARY_FAULT',
+          event: 'admin.cms.invalid_terminal_command_kind',
+          kind: badKind,
+          correlationId: cid,
+        }),
+        expect.any(String),
+      );
+    }
+
+    mocks.upsertAdminTerminalCommandViaGrpc.mockReset();
+    mocks.upsertAdminTerminalCommandViaGrpc.mockResolvedValueOnce({ name: 'status' });
+    const defaultKindCall = makeActionArgs(
       'http://localhost:4301/cms',
       '/cms',
       {
         intent: 'upsert-terminal-command',
         profileSlug: 'portal-home',
-        name: 'roadmap',
-        kind: 'roadmap',
+        name: 'status',
       },
-      'corr-bad-kind-roadmap',
+      'corr-default-kind',
     );
-    const badKindRes = (await cmsAction(badKindCall.args as never)) as unknown as DataWithStatus;
-    expect(badKindRes.init?.status).toBe(400);
-    expect(badKindRes.data).toMatchObject({
-      ok: false,
-      code: 'ERR_VALIDATION',
-      message: 'Unsupported terminal command kind.',
-      correlationId: 'corr-bad-kind-roadmap',
-    });
-    expect(mocks.upsertAdminTerminalCommandViaGrpc).not.toHaveBeenCalled();
-    expect(badKindCall.logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({
-        seam_type: 'BOUNDARY_FAULT',
-        event: 'admin.cms.invalid_terminal_command_kind',
-        kind: 'roadmap',
-        correlationId: 'corr-bad-kind-roadmap',
-      }),
+    const defaultKindRes = (await cmsAction(
+      defaultKindCall.args as never,
+    )) as unknown as DataWithStatus;
+    expect(defaultKindRes.init?.status).toBe(200);
+    expect(mocks.upsertAdminTerminalCommandViaGrpc).toHaveBeenCalledWith(
       expect.any(String),
+      expect.objectContaining({ kind: 'static' }),
+      expect.any(Object),
     );
 
     // Unauthorized caller posting a retired intent fails closed before CMS dispatch
@@ -350,6 +375,15 @@ describe('Admin mutation actions & classified HTTP status semantics', () => {
         fields: {
           intent: 'upsert-site-content',
           key: 'portal-maintenance',
+          markdownBody: '# Dormant',
+          metadataJson: '{"heading":"Legacy"}',
+        },
+        mockFn: mocks.upsertAdminSiteContentViaGrpc,
+      },
+      {
+        fields: {
+          intent: 'upsert-site-content',
+          key: ' PORTAL-MAINTENANCE ',
           markdownBody: '# Dormant',
           metadataJson: '{"heading":"Legacy"}',
         },

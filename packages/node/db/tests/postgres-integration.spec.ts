@@ -95,6 +95,7 @@ describe('@aklapper/db PostgreSQL 19 offline migration & seed integration', () =
 
     try {
       await seedDatabase(db, { mode: 'bootstrap', env: { ADMIN_PASSWORD: '' } });
+      await seedDatabase(db, { env: { ADMIN_PASSWORD: '' } });
 
       const rows = await pool.query<{ title: string }>(
         `SELECT title FROM menu_items WHERE slug = $1`,

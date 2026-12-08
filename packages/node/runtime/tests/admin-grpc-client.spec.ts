@@ -156,6 +156,7 @@ describe('Admin gRPC client contracts & auth BFF', () => {
                 410,
                 'RETIRED_CMS_KEY',
                 'Maintenance mode is retired.',
+                { action: '' },
               );
             }
             throw makeDetailedError(
@@ -368,6 +369,25 @@ describe('Admin gRPC client contracts & auth BFF', () => {
           (call[0] as Record<string, unknown>)['event'] === 'bff.grpc.admin_error_classified',
       ),
     ).toBe(true);
+
+    let wireRetiredErr: unknown;
+    try {
+      await upsertAdminSiteContentViaGrpc(
+        validSessionId,
+        { key: 'portal-maintenance', markdownBody: 'off', metadataJson: {} },
+        { baseUrl: serverUrl },
+      );
+    } catch (error) {
+      wireRetiredErr = error;
+    }
+    const wireRetiredFailure = classifyAdminGrpcError(wireRetiredErr, {
+      correlationId: 'corr-410-wire',
+      source: 'admin.cms.site_content',
+    });
+    expect(wireRetiredFailure.publicError.status).toBe(410);
+    expect(wireRetiredFailure.publicError.code).toBe('ERR_VALIDATION');
+    expect(wireRetiredFailure.publicError.action).toBe('Use active CMS controls instead.');
+    expect(wireRetiredFailure.publicError.action).not.toMatch(/environment variable/i);
 
     const retiredFailure = classifyAdminGrpcError(
       makeDetailedError(Code.FailedPrecondition, 410, 'RETIRED_CMS_KEY', 'Retired', {

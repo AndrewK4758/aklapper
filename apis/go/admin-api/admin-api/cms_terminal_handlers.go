@@ -117,8 +117,6 @@ func (s *adminCmsServiceServer) UpsertTerminalProfile(
 	return connect.NewResponse(&adminv1.UpsertTerminalProfileResponse{Profile: &out}), nil
 }
 
-const defaultTerminalCommandKind = "static"
-
 func isAllowedTerminalCommandKind(kind string) bool {
 	switch kind {
 	case "static", "navigate", "cd", "tui", "uptime", "clear":
@@ -130,9 +128,6 @@ func isAllowedTerminalCommandKind(kind string) bool {
 
 func validateTerminalCommandKind(rawKind, corrID string) (string, *connect.Error) {
 	kind := strings.TrimSpace(rawKind)
-	if kind == "" {
-		return defaultTerminalCommandKind, nil
-	}
 	if !isAllowedTerminalCommandKind(kind) {
 		return "", newAdminError(
 			connect.CodeInvalidArgument,
