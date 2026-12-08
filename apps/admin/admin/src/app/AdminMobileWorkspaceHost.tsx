@@ -1,4 +1,4 @@
-import type { AdminRootLoaderData } from '@aklapper/core';
+import { normalizePathname, type AdminRootLoaderData } from '@aklapper/core';
 import {
   Button,
   cx,
@@ -26,13 +26,13 @@ const ADMIN_MOBILE_NAV = [
 ] as const;
 
 function isNavItemActive(pathname: string, to: string): boolean {
-  const normalized = pathname.replace(/\/+$/, '') || '/';
+  const normalized = normalizePathname(pathname);
   if (to === '/') return normalized === '/';
   return normalized === to || normalized.startsWith(`${to}/`);
 }
 
 function getAdminMobileTtyLabel(pathname: string): string {
-  const normalized = pathname.replace(/\/+$/, '') || '/';
+  const normalized = normalizePathname(pathname);
   return normalized === '/' ? 'tty1 :: admin' : `tty1 :: admin${normalized}`;
 }
 

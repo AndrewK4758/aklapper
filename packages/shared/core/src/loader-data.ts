@@ -52,6 +52,7 @@ export interface PortalAskLoaderData {
   content: PortalAskContent;
   quota: QuotaStatus;
   askStatus?: AskServiceStatus;
+  readonly formToken?: string;
 }
 
 export interface PortalCadenceLoaderData {

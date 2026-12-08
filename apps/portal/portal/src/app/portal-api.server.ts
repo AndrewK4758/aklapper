@@ -268,20 +268,24 @@ export function loadPortalAskDataWithPrerender(
   sessionId: string | undefined,
   options: PortalGrpcLoaderOptions,
 ): Promise<PortalAskLoaderData> {
-  return withPortalPrerenderFallback(
-    getPrerenderPortalAskData,
-    baseUrl =>
-      getPortalAskContent(
-        buildContentMeta(
-          baseUrl,
-          sessionId?.trim() || 'portal-ask',
-          options,
-          sessionId?.trim() ? 'guest' : 'service',
-        ),
-        sessionId,
+  return withContactFormToken(
+    () =>
+      withPortalPrerenderFallback(
+        getPrerenderPortalAskData,
+        baseUrl =>
+          getPortalAskContent(
+            buildContentMeta(
+              baseUrl,
+              sessionId?.trim() || 'portal-ask',
+              options,
+              sessionId?.trim() ? 'guest' : 'service',
+            ),
+            sessionId,
+          ),
+        options.correlationId,
+        buildFallbackOptions('portal.ask.loader', options),
       ),
-    options.correlationId,
-    buildFallbackOptions('portal.ask.loader', options),
+    options.logger,
   );
 }
 

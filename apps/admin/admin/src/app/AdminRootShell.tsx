@@ -1,4 +1,4 @@
-import type { AdminRootLoaderData, AuthSession } from '@aklapper/core';
+import { normalizePathname, type AdminRootLoaderData, type AuthSession } from '@aklapper/core';
 import {
   Button,
   LazyChunkBoundary,
@@ -123,13 +123,13 @@ const ADMIN_NAV_ITEMS = [
 ] as const;
 
 function isNavItemActive(pathname: string, to: string): boolean {
-  const normalized = pathname.replace(/\/+$/, '') || '/';
+  const normalized = normalizePathname(pathname);
   if (to === '/') return normalized === '/';
   return normalized === to || normalized.startsWith(`${to}/`);
 }
 
 function getAdminPaneTitle(pathname: string): string {
-  const normalized = pathname.replace(/\/+$/, '') || '/';
+  const normalized = normalizePathname(pathname);
   return normalized === '/' ? 'tui :: admin' : `tui :: admin${normalized}`;
 }
 

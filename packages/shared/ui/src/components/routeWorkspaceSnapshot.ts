@@ -1,3 +1,5 @@
+import { normalizePathname } from '@aklapper/core';
+
 import {
   type InitialWorkspaceOptions,
   type SplitDirection,
@@ -31,8 +33,7 @@ export interface RouteWorkspaceSnapshotV1 {
 }
 
 export function normalizeWorkspaceRouteKey(pathname: string): string {
-  const trimmed = pathname.replace(/\/+$/, '');
-  return trimmed.length > 0 ? trimmed : '/';
+  return normalizePathname(pathname);
 }
 
 export function buildRouteWorkspaceStoragePrefix(namespace: WorkspaceStorageNamespace): string {

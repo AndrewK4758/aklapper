@@ -33,6 +33,8 @@ export interface AskQaPanelProps {
   readonly visiblePendingTurnState: AskTurnState | null;
   readonly pendingSubmittedText?: string;
   readonly qaTranscript: readonly QaTranscriptEntry[];
+  readonly formToken?: string;
+  readonly onRefreshFormToken?: () => Promise<void> | void;
   readonly onSelectLens: (lensId: string) => void;
   readonly onSelectStarter: (starter: string) => void;
   readonly onChangeQuestion: (value: string) => void;
@@ -54,6 +56,8 @@ export function AskQaPanel({
   visiblePendingTurnState,
   pendingSubmittedText,
   qaTranscript,
+  formToken,
+  onRefreshFormToken,
   onSelectLens,
   onSelectStarter,
   onChangeQuestion,
@@ -182,6 +186,8 @@ export function AskQaPanel({
               response={entry.response}
               content={content}
               isBusy={isBusy}
+              formToken={formToken}
+              onRefreshFormToken={onRefreshFormToken}
               onSelectFollowUp={onSelectFollowUp}
             />
           ))}

@@ -908,4 +908,96 @@ describe('PortalAskPage', () => {
     clearPersistedAskTurn('primary:/chat');
     expect(readPersistedAskTurn('primary:/chat')).toBeNull();
   });
+
+  it('updates active formToken in place via onRefreshFormToken without losing qaTranscript', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            code: 'ERR_VALIDATION',
+            message: 'Session expired.',
+            action: 'Retry with refreshed token.',
+            correlationId: 'corr-exp-1',
+          }),
+          {
+            status: 400,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: true, status: 'sent' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    const onRefreshFormToken = vi
+      .fn<() => Promise<string | undefined>>()
+      .mockResolvedValue('v1.refreshed.token');
+
+    const { container } = render(
+      <PortalAskPage
+        content={SAMPLE_CONTENT}
+        quota={SAMPLE_QUOTA}
+        formToken='v1.initial.token'
+        onRefreshFormToken={onRefreshFormToken}
+        actionResult={{
+          ok: true,
+          mode: 'qa',
+          submittedText: 'How much does Solar Forge cost?',
+          attemptId: 'att-pricing-1',
+          response: {
+            attemptId: 'att-pricing-1',
+            conversationId: 'conv-pricing-1',
+            grounded: true,
+            abstained: false,
+            mode: 'qa',
+            answer: 'Here is the transparent pricing breakdown.',
+            sources: [],
+            provider: 'gemini',
+            tokensUsed: 120,
+            pricingFollowUpOffered: true,
+          },
+        }}
+        isSubmitting={false}
+        onSubmitAsk={vi.fn<PortalAskPageProps['onSubmitAsk']>()}
+        onClose={vi.fn<() => void>()}
+      />,
+    );
+
+    const hiddenToken = container.querySelector<HTMLInputElement>('input[name="formToken"]');
+    expect(hiddenToken?.value).toBe('v1.initial.token');
+
+    fireEvent.change(screen.getByLabelText('Email address for pricing guide'), {
+      target: { value: 'buyer@example.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Email PDF Guide' }));
+
+    await waitFor(() => {
+      expect(container.querySelector<HTMLInputElement>('input[name="formToken"]')?.value).toBe(
+        'v1.refreshed.token',
+      );
+    });
+    expect(onRefreshFormToken).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('ask-qa-transcript').textContent).toContain(
+      'Here is the transparent pricing breakdown.',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Email PDF Guide' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('pricing-followup-success').textContent).toContain(
+        'Pricing guide PDF sent.',
+      );
+    });
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(fetchSpy.mock.calls[1]?.[1]?.body))).toEqual({
+      email: 'buyer@example.com',
+      conversationId: 'conv-pricing-1',
+      formToken: 'v1.refreshed.token',
+    });
+    expect(screen.getByTestId('ask-qa-transcript').textContent).toContain(
+      'Here is the transparent pricing breakdown.',
+    );
+  });
 });

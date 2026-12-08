@@ -22,6 +22,7 @@ import { RouterContextProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  loadPortalAskDataWithPrerender,
   loadPortalCadenceDataWithPrerender,
   loadPortalContactDataWithPrerender,
   loadPortalHomeDataWithPrerender,
@@ -241,13 +242,14 @@ describe('portal-api.server ConnectRPC error hierarchy preservation across defer
     try {
       process.env['PORTAL_API_URL'] = srv.baseUrl;
       const options = { correlationId: 'corr-form-token' };
-      const [contact, root, home] = await Promise.all([
+      const [contact, root, home, ask] = await Promise.all([
         loadPortalContactDataWithPrerender(options),
         loadPortalRootDataWithPrerender(options),
         loadPortalHomeDataWithPrerender(options),
+        loadPortalAskDataWithPrerender('guest-1', options),
       ]);
-      const tokens = [contact.formToken, root.formToken, home.formToken];
-      expect(new Set(tokens).size).toBe(3);
+      const tokens = [contact.formToken, root.formToken, home.formToken, ask.formToken];
+      expect(new Set(tokens).size).toBe(4);
       for (const token of tokens) {
         expect(token?.startsWith('v1.')).toBe(true);
         expect(token?.split('.')).toHaveLength(3);
@@ -296,14 +298,16 @@ describe('portal-api.server ConnectRPC error hierarchy preservation across defer
     vi.stubEnv('PORTAL_API_URL', '');
     try {
       const options = { correlationId: 'corr-prerender' };
-      const [contact, root, home] = await Promise.all([
+      const [contact, root, home, ask] = await Promise.all([
         loadPortalContactDataWithPrerender(options),
         loadPortalRootDataWithPrerender(options),
         loadPortalHomeDataWithPrerender(options),
+        loadPortalAskDataWithPrerender(undefined, options),
       ]);
       expect(contact.formToken).toBeUndefined();
       expect(root.formToken).toBeUndefined();
       expect(home.formToken).toBeUndefined();
+      expect(ask.formToken).toBeUndefined();
     } finally {
       vi.unstubAllEnvs();
     }

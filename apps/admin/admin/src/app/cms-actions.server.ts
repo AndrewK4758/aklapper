@@ -1,4 +1,4 @@
-import type { AppErrorCode } from '@aklapper/core';
+import { type AppErrorCode, TerminalCommandKindSchema } from '@aklapper/core';
 import {
   deleteAdminCadencePresetViaGrpc,
   deleteAdminMenuItemViaGrpc,
@@ -57,37 +57,6 @@ function notFound(message: string, correlationId: string): CmsActionOutcome {
   );
 }
 
-const RETIRED_MAINTENANCE_KEY = 'portal-maintenance';
-
-function isRetiredMaintenanceTarget(value: string): boolean {
-  return value.trim().toLowerCase() === RETIRED_MAINTENANCE_KEY;
-}
-
-function blockRetiredMaintenanceMutation(
-  intent: string,
-  correlationId: string,
-  logger: SsrStructuredLogger,
-  target?: string,
-): CmsActionOutcome {
-  logger.warn(
-    {
-      seam_type: 'UNSOUND_CONDITION',
-      event: 'admin.cms.retired_maintenance_intent_blocked',
-      intent,
-      ...(target ? { target } : {}),
-      correlationId,
-    },
-    'Blocked retired maintenance or roadmap CMS mutation.',
-  );
-  return fail(
-    410,
-    'Maintenance mode and roadmap milestone controls have been retired.',
-    'ERR_VALIDATION',
-    'Reload the CMS view to use active content controls.',
-    correlationId,
-  );
-}
-
 export async function dispatchAdminCmsIntent(
   intent: string,
   formData: FormData,
@@ -111,19 +80,7 @@ export async function dispatchAdminCmsIntent(
     return handleReindexQdrantIntent(correlationId, logger);
   }
 
-  if (
-    intent === 'set-maintenance' ||
-    intent === 'upsert-roadmap-milestone' ||
-    intent === 'delete-roadmap-milestone'
-  ) {
-    return blockRetiredMaintenanceMutation(intent, correlationId, logger);
-  }
-
   if (intent === 'upsert-site-content') {
-    const key = String(formData.get('key') ?? '').trim();
-    if (isRetiredMaintenanceTarget(key)) {
-      return blockRetiredMaintenanceMutation(intent, correlationId, logger, key);
-    }
     return handleUpsertSiteContentIntent(formData, {
       sessionId,
       correlationId,
@@ -159,9 +116,6 @@ export async function dispatchAdminCmsIntent(
 
   if (intent === 'upsert-terminal-profile') {
     const slug = String(formData.get('slug') ?? '').trim();
-    if (isRetiredMaintenanceTarget(slug)) {
-      return blockRetiredMaintenanceMutation(intent, correlationId, logger, slug);
-    }
     const saved = await upsertAdminTerminalProfileViaGrpc(
       sessionId,
       {
@@ -183,8 +137,26 @@ export async function dispatchAdminCmsIntent(
 
   if (intent === 'upsert-terminal-command') {
     const profileSlug = String(formData.get('profileSlug') ?? '').trim();
-    if (isRetiredMaintenanceTarget(profileSlug)) {
-      return blockRetiredMaintenanceMutation(intent, correlationId, logger, profileSlug);
+    const rawKind = String(formData.get('kind') ?? 'static').trim();
+    const parsedKind = TerminalCommandKindSchema.safeParse(rawKind);
+    if (!parsedKind.success) {
+      logger.warn(
+        {
+          seam_type: 'BOUNDARY_FAULT',
+          event: 'admin.cms.invalid_terminal_command_kind',
+          kind: rawKind,
+          profileSlug,
+          correlationId,
+        },
+        'Rejected unsupported terminal command kind.',
+      );
+      return fail(
+        400,
+        'Unsupported terminal command kind.',
+        'ERR_VALIDATION',
+        'Select one of static, navigate, cd, tui, uptime, or clear and retry.',
+        correlationId,
+      );
     }
     const rawId = formData.get('id');
     const targetRoute = String(formData.get('targetRoute') ?? '').trim();
@@ -196,14 +168,7 @@ export async function dispatchAdminCmsIntent(
         profileSlug,
         name: String(formData.get('name') ?? ''),
         description: String(formData.get('description') ?? ''),
-        kind: String(formData.get('kind') ?? 'static') as
-          | 'static'
-          | 'navigate'
-          | 'cd'
-          | 'tui'
-          | 'roadmap'
-          | 'uptime'
-          | 'clear',
+        kind: parsedKind.data,
         output: String(formData.get('output') ?? ''),
         targetRoute: targetRoute || null,
         allowedRoutes: splitTags(formData.get('allowedRoutes')),
@@ -225,9 +190,6 @@ export async function dispatchAdminCmsIntent(
 
   if (intent === 'upsert-terminal-entry') {
     const profileSlug = String(formData.get('profileSlug') ?? '').trim();
-    if (isRetiredMaintenanceTarget(profileSlug)) {
-      return blockRetiredMaintenanceMutation(intent, correlationId, logger, profileSlug);
-    }
     const rawId = formData.get('id');
     const saved = await upsertAdminTerminalInitialEntryViaGrpc(
       sessionId,
@@ -256,9 +218,6 @@ export async function dispatchAdminCmsIntent(
 
   if (intent === 'upsert-terminal-directory-entry') {
     const profileSlug = String(formData.get('profileSlug') ?? '').trim();
-    if (isRetiredMaintenanceTarget(profileSlug)) {
-      return blockRetiredMaintenanceMutation(intent, correlationId, logger, profileSlug);
-    }
     const rawId = formData.get('id');
     const saved = await upsertAdminTerminalDirectoryEntryViaGrpc(
       sessionId,

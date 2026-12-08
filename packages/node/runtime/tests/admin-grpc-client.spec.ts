@@ -11,9 +11,11 @@ import { PrivacySanitizationError } from '../src/cli/go-privacy-check.ts';
 import {
   classifyAdminGrpcError,
   clearGoGrpcTransportCacheForTest,
+  getOrCreateGoGrpcTransport,
   handleAdminAuthGrpcBffRequest,
   IDEMPOTENT_OIDC_RETRY_PROCEDURES,
   openAdminContactAttachmentStreamViaGrpc,
+  resolveAdminApiBaseUrl,
   resolveAdminSessionViaGrpc,
   upsertAdminSiteContentViaGrpc,
 } from '../src/grpc.ts';
@@ -37,6 +39,7 @@ function makeDetailedError(
   appCode: string,
   message: string,
   extra?: {
+    readonly action?: string;
     readonly retryAfterSeconds?: number;
     readonly findings?: ReadonlyArray<{
       readonly ruleId: string;
@@ -51,7 +54,7 @@ function makeDetailedError(
       code: appCode,
       status,
       message,
-      action: 'Retry.',
+      action: extra?.action ?? 'Retry.',
       correlationId: '11111111-1111-4111-8111-111111111111',
     }),
     ...(extra?.retryAfterSeconds !== undefined
@@ -153,6 +156,7 @@ describe('Admin gRPC client contracts & auth BFF', () => {
                 410,
                 'RETIRED_CMS_KEY',
                 'Maintenance mode is retired.',
+                { action: '' },
               );
             }
             throw makeDetailedError(
@@ -366,11 +370,44 @@ describe('Admin gRPC client contracts & auth BFF', () => {
       ),
     ).toBe(true);
 
+    let wireRetiredErr: unknown;
+    try {
+      await upsertAdminSiteContentViaGrpc(
+        validSessionId,
+        { key: 'portal-maintenance', markdownBody: 'off', metadataJson: {} },
+        { baseUrl: serverUrl },
+      );
+    } catch (error) {
+      wireRetiredErr = error;
+    }
+    const wireRetiredFailure = classifyAdminGrpcError(wireRetiredErr, {
+      correlationId: 'corr-410-wire',
+      source: 'admin.cms.site_content',
+    });
+    expect(wireRetiredFailure.publicError.status).toBe(410);
+    expect(wireRetiredFailure.publicError.code).toBe('ERR_VALIDATION');
+    expect(wireRetiredFailure.publicError.action).toBe('Use active CMS controls instead.');
+    expect(wireRetiredFailure.publicError.action).not.toMatch(/environment variable/i);
+
     const retiredFailure = classifyAdminGrpcError(
-      makeDetailedError(Code.FailedPrecondition, 410, 'RETIRED_CMS_KEY', 'Retired'),
+      makeDetailedError(Code.FailedPrecondition, 410, 'RETIRED_CMS_KEY', 'Retired', {
+        action: '',
+      }),
       { correlationId: 'corr-410', source: 'admin.cms.site_content' },
     );
     expect(retiredFailure.publicError.status).toBe(410);
+    expect(retiredFailure.publicError.action).toBe('Use active CMS controls instead.');
+    expect(retiredFailure.publicError.action).not.toMatch(/environment variable/i);
+
+    const explicitAction410 = classifyAdminGrpcError(
+      makeDetailedError(Code.FailedPrecondition, 410, 'RETIRED_CMS_KEY', 'Retired', {
+        action: 'Use active CMS site content keys and terminal profiles instead.',
+      }),
+      { correlationId: 'corr-410-explicit', source: 'admin.cms.site_content' },
+    );
+    expect(explicitAction410.publicError.action).toBe(
+      'Use active CMS site content keys and terminal profiles instead.',
+    );
   });
 
   it('streams multi-chunk contact attachment without buffering and emits seam on stream fault', async () => {
@@ -422,5 +459,17 @@ describe('Admin gRPC client contracts & auth BFF', () => {
           (call[0] as Record<string, unknown>)['event'] === 'admin.inbox.attachment_stream_failed',
       ),
     ).toBe(true);
+  });
+
+  it('trims trailing slashes in resolveAdminApiBaseUrl and deduplicates getOrCreateGoGrpcTransport keys', () => {
+    expect(resolveAdminApiBaseUrl('https://admin-api.internal///')).toBe(
+      'https://admin-api.internal',
+    );
+    expect(resolveAdminApiBaseUrl(undefined, { ADMIN_API_URL: 'https://env.internal///' })).toBe(
+      'https://env.internal',
+    );
+    expect(getOrCreateGoGrpcTransport('  http://127.0.0.1:8085///  ')).toBe(
+      getOrCreateGoGrpcTransport('http://127.0.0.1:8085'),
+    );
   });
 });

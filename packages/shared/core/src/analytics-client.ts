@@ -5,6 +5,7 @@ import type {
   AnalyticsEvent,
   AnalyticsIngestResponse,
 } from './analytics-schemas.ts';
+import { normalizePathname } from './seo.ts';
 
 export interface AnalyticsTransportOptions {
   readonly unload?: boolean;
@@ -67,7 +68,7 @@ export function normalizeAnalyticsPathname(pathname: string): string {
   const trimmed = pathname.replaceAll('\0', '').trim();
   if (!trimmed) return '/';
   const withLeadingSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
-  const withoutTrailingSlash = withLeadingSlash.replace(/\/+$/, '') || '/';
+  const withoutTrailingSlash = normalizePathname(withLeadingSlash);
   return withoutTrailingSlash.slice(0, WIRE_PARAM_MAX_LEN);
 }
 

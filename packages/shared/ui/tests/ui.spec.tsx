@@ -216,16 +216,6 @@ describe('@aklapper/ui', () => {
           sortOrder: 3,
         },
         {
-          name: 'roadmap',
-          description: 'legacy roadmap fallback',
-          kind: 'roadmap',
-          output: 'legacy static roadmap text',
-          targetRoute: null,
-          allowedRoutes: [],
-          errorTemplate: null,
-          sortOrder: 4,
-        },
-        {
           name: 'uptime',
           description: 'uptime',
           kind: 'uptime',
@@ -233,7 +223,7 @@ describe('@aklapper/ui', () => {
           targetRoute: null,
           allowedRoutes: [],
           errorTemplate: null,
-          sortOrder: 5,
+          sortOrder: 4,
         },
       ],
       {
@@ -251,9 +241,6 @@ describe('@aklapper/ui', () => {
     expect(handlers['cd']?.(['bad'], 'cd bad')).toEqual({
       status: 'error',
       output: 'cd: no such route: bad',
-    });
-    expect(handlers['roadmap']?.([], 'roadmap')).toEqual({
-      output: 'legacy static roadmap text',
     });
     expect(handlers['uptime']?.([], 'uptime')).toEqual({ output: 'up 42s' });
     const uiExports = await import('../src/index');

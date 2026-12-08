@@ -415,4 +415,18 @@ describe('@aklapper/node-runtime/http & auth', () => {
     );
     expect(priorHash).toBe(yesterdayHash);
   });
+
+  it('joins upstream URLs via trimTrailingSlashes preserving empty and root base inputs in linear time', () => {
+    expect(joinUpstreamUrl('', '/v1/health')).toBe('/v1/health');
+    expect(joinUpstreamUrl('/', '/v1/health')).toBe('/v1/health');
+    expect(joinUpstreamUrl('https://api.example///', '/v1/health')).toBe(
+      'https://api.example/v1/health',
+    );
+    expect(joinUpstreamUrl(`https://api.example${'/'.repeat(20_000)}`, 'v1/health')).toBe(
+      'https://api.example/v1/health',
+    );
+    expect(joinUpstreamUrl(`https://api.example/${'/'.repeat(20_000)}path///`, '/v1/health')).toBe(
+      `https://api.example/${'/'.repeat(20_000)}path/v1/health`,
+    );
+  });
 });

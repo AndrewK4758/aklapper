@@ -27,7 +27,6 @@ import {
   createDbPool,
   findAdminUserForPasswordLogin,
   PORTAL_ABOUT_SEED,
-  roadmapMilestones,
   seedAdminUserFromEnv,
   seedDatabase,
   users,
@@ -62,7 +61,7 @@ describe('@aklapper/db PostgreSQL 19 offline migration & seed integration', () =
     await pool.end();
   });
 
-  it('preserves admin-added roadmap_milestones rows on default and bootstrap seedDatabase runs and exports ./migrate and ./seed-admin', async () => {
+  it('confirms roadmap_milestones is dropped, preserves custom menu_items rows on seedDatabase runs, and exports ./migrate and ./seed-admin', async () => {
     const pkgJson = JSON.parse(
       readFileSync(resolve(import.meta.dirname, '..', 'package.json'), 'utf8'),
     ) as { exports: Record<string, unknown> };
@@ -81,30 +80,31 @@ describe('@aklapper/db PostgreSQL 19 offline migration & seed integration', () =
     expect(existsSync(resolve(import.meta.dirname, '..', 'dist', 'migrate.js'))).toBe(true);
     expect(existsSync(resolve(import.meta.dirname, '..', 'dist', 'seed-admin.js'))).toBe(true);
 
-    const customSlug = 'custom-cms-milestone-e2e-check';
-    await db
-      .insert(roadmapMilestones)
-      .values({
-        slug: customSlug,
-        status: 'active',
-        label: 'Custom CMS milestone added by admin',
-        sortOrder: 99,
-        enabled: true,
-      })
-      .onConflictDoNothing({ target: roadmapMilestones.slug });
+    const droppedReg = await pool.query<{ oid: string | null }>(
+      `SELECT to_regclass('public.roadmap_milestones') AS oid`,
+    );
+    expect(droppedReg.rows[0]?.oid).toBeNull();
+
+    const customSlug = `custom-cms-menu-e2e-${Date.now()}`;
+    await pool.query(
+      `INSERT INTO menu_items (slug, key_shortcut, title, description, sort_order, enabled, admin_only)
+       VALUES ($1, 'z', 'Custom CMS Item', 'Preserved during bootstrap seeds', 99, true, false)
+       ON CONFLICT (slug) DO NOTHING`,
+      [customSlug],
+    );
 
     try {
       await seedDatabase(db, { mode: 'bootstrap', env: { ADMIN_PASSWORD: '' } });
       await seedDatabase(db, { env: { ADMIN_PASSWORD: '' } });
 
-      const rows = await db
-        .select()
-        .from(roadmapMilestones)
-        .where(eq(roadmapMilestones.slug, customSlug));
-      expect(rows).toHaveLength(1);
-      expect(rows[0]?.label).toBe('Custom CMS milestone added by admin');
+      const rows = await pool.query<{ title: string }>(
+        `SELECT title FROM menu_items WHERE slug = $1`,
+        [customSlug],
+      );
+      expect(rows.rows).toHaveLength(1);
+      expect(rows.rows[0]?.title).toBe('Custom CMS Item');
     } finally {
-      await db.delete(roadmapMilestones).where(eq(roadmapMilestones.slug, customSlug));
+      await pool.query(`DELETE FROM menu_items WHERE slug = $1`, [customSlug]);
     }
   });
 

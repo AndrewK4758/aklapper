@@ -16,7 +16,7 @@ const ownerDatabaseUrl = process.env['TEST_DATABASE_URL'] ?? process.env['DATABA
 const portalDatabaseUrl = process.env['PORTAL_DATABASE_URL'];
 
 describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl)(
-  'PostgreSQL 19 least-privilege portal_app role, 25-table privilege matrix, and rate_limit_buckets RLS',
+  'PostgreSQL 19 least-privilege portal_app role, 24-table privilege matrix, and rate_limit_buckets RLS',
   () => {
     let ownerPool: Pool;
     let portalPool: Pool;
@@ -31,7 +31,7 @@ describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl)(
       await ownerPool.end();
     });
 
-    it('enforces exact 25-table portal_app privilege matrix, analytics_events_id_seq, INSERT-only contact_submissions without RETURNING, scoped contact_email_deliveries, and DDL denial', async () => {
+    it('enforces exact 24-table portal_app privilege matrix, analytics_events_id_seq, INSERT-only contact_submissions without RETURNING, scoped contact_email_deliveries, and DDL denial', async () => {
       const whoami = await portalPool.query<{ current_user: string }>('SELECT current_user');
       expect(whoami.rows[0]?.current_user).toBe('portal_app');
 
@@ -174,7 +174,8 @@ describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl)(
         );
         await assertPortalContactEmailDeliveryBounds(portalPool, testContactId);
 
-        // 5. All 10 restricted application tables + drizzle.__drizzle_migrations deny SELECT/INSERT/UPDATE/DELETE with 42501.
+        // 5. All 9 restricted application tables + drizzle.__drizzle_migrations deny SELECT/INSERT/UPDATE/DELETE with 42501,
+        //    and retired roadmap_milestones is absent after 0018 contraction.
         await assertTablesFullyDenied(portalPool, [
           { schema: 'public', table: 'users', column: 'id' },
           { schema: 'public', table: 'webauthn_credentials', column: 'credential_id' },
@@ -185,9 +186,12 @@ describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl)(
           { schema: 'public', table: 'sandbox_turns', column: 'id' },
           { schema: 'public', table: 'ask_turns', column: 'attempt_id' },
           { schema: 'public', table: 'menu_items', column: 'slug' },
-          { schema: 'public', table: 'roadmap_milestones', column: 'slug' },
           { schema: 'drizzle', table: '__drizzle_migrations', column: 'id' },
         ]);
+        const droppedReg = await portalPool.query<{ oid: string | null }>(
+          `SELECT to_regclass('public.roadmap_milestones') AS oid`,
+        );
+        expect(droppedReg.rows[0]?.oid).toBeNull();
 
         // 6. DDL statements in schema public fail deterministically with 42501.
         await assertPublicDdlDenied(

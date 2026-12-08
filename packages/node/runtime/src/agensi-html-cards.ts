@@ -1,6 +1,8 @@
 // Bounded context: Linear O(N) HTML tag scanner, single-pass entity decoder, and semantic card fallback.
 // Invariant: Zero backtracking regexes; safe single-pass entity decoding; bounded card cap.
 
+import { trimTrailingSlashes } from '@aklapper/core';
+
 const MAX_SEMANTIC_CARDS = 200;
 const CANONICAL_SKILL_ORIGIN = 'https://agensi.io/skills/';
 
@@ -138,7 +140,7 @@ export function extractSemanticHtmlFallback(
   finalUrl: string,
 ): readonly Record<string, unknown>[] {
   try {
-    const normalizedPath = new URL(finalUrl).pathname.replace(/\/+$/, '').toLowerCase();
+    const normalizedPath = trimTrailingSlashes(new URL(finalUrl).pathname).toLowerCase();
     const rawExpected = `/creators/${creatorHandle.trim().toLowerCase()}`;
     const encExpected = `/creators/${encodeURIComponent(creatorHandle.trim()).toLowerCase()}`;
     if (normalizedPath !== rawExpected && normalizedPath !== encExpected) return [];

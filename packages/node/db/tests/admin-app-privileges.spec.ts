@@ -25,7 +25,7 @@ const portalDatabaseUrl = process.env['PORTAL_DATABASE_URL'];
 const adminDatabaseUrl = process.env['ADMIN_DATABASE_URL'];
 
 describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl || !adminDatabaseUrl)(
-  'PostgreSQL 19 least-privilege admin_app role, 24-table privilege matrix, and concurrent rate_limit_buckets RLS',
+  'PostgreSQL 19 least-privilege admin_app role, 23-table privilege matrix + rate_limit_buckets RLS',
   () => {
     let ownerPool: Pool;
     let adminPool: Pool;
@@ -43,7 +43,7 @@ describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl || !adminDatabaseUrl)(
       await ownerPool.end();
     });
 
-    it('enforces exact 24-table admin_app privilege matrix, 4 sequences, dossier search_tsv trigger, WebAuthn flags, contact_email_deliveries metadata read-only + CASCADE, and DDL/roadmap/drizzle denial', async () => {
+    it('enforces exact 23-table admin_app privilege matrix (+ rate_limit_buckets RLS), 4 sequences, dossier search_tsv trigger, WebAuthn flags, contact_email_deliveries metadata read-only + CASCADE, and DDL/drizzle denial', async () => {
       expect(
         (await adminPool.query<{ current_user: string }>('SELECT current_user')).rows[0]
           ?.current_user,
@@ -274,11 +274,14 @@ describe.skipIf(!ownerDatabaseUrl || !portalDatabaseUrl || !adminDatabaseUrl)(
           '42501',
         );
 
-        // 7. Excluded roadmap_milestones, drizzle.__drizzle_migrations, and public DDL fail with 42501.
+        // 7. Excluded drizzle.__drizzle_migrations and public DDL fail with 42501; retired roadmap_milestones is dropped.
         await assertTablesFullyDenied(adminPool, [
-          { schema: 'public', table: 'roadmap_milestones', column: 'slug' },
           { schema: 'drizzle', table: '__drizzle_migrations', column: 'id' },
         ]);
+        const droppedReg = await adminPool.query<{ oid: string | null }>(
+          `SELECT to_regclass('public.roadmap_milestones') AS oid`,
+        );
+        expect(droppedReg.rows[0]?.oid).toBeNull();
         await assertPublicDdlDenied(adminPool, `admin_ddl_probe_${suffix}`, 'users', 'menu_items');
       } finally {
         for (const [sql, params] of buildAdminCleanupQueries(ids)) {

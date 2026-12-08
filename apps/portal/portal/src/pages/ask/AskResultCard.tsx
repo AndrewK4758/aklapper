@@ -163,12 +163,16 @@ export function AskQaTranscriptCard({
   response,
   content,
   isBusy = false,
+  formToken,
+  onRefreshFormToken,
   onSelectFollowUp,
 }: {
   readonly question: string;
   readonly response: AskResponse;
   readonly content: PortalAskContent;
   readonly isBusy?: boolean;
+  readonly formToken?: string;
+  readonly onRefreshFormToken?: () => Promise<void> | void;
   readonly onSelectFollowUp?: (followUp: string) => void;
 }) {
   const isGeneral = isGeneralConversationalResponse(response);
@@ -204,7 +208,11 @@ export function AskQaTranscriptCard({
         </div>
       ) : null}
       {response.pricingFollowUpOffered ? (
-        <PricingFollowUpCard conversationId={response.conversationId} />
+        <PricingFollowUpCard
+          conversationId={response.conversationId}
+          formToken={formToken}
+          onRefreshFormToken={onRefreshFormToken}
+        />
       ) : null}
       {onSelectFollowUp && response.followUpQuestions && response.followUpQuestions.length > 0 ? (
         <SuggestionChipRow
