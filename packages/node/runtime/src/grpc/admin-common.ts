@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
+import { trimTrailingSlashes } from '@aklapper/core';
+
 import { PrivacySanitizationError } from '../cli/go-privacy-check.ts';
 import {
   extractRightmostForwardedIp,
@@ -36,9 +38,9 @@ export function resolveAdminApiBaseUrl(
   env: Record<string, string | undefined> = process.env,
 ): string {
   const direct = explicitUrl?.trim();
-  if (direct) return direct.replace(/\/+$/, '');
+  if (direct) return trimTrailingSlashes(direct);
   const fromEnv = env['ADMIN_API_URL']?.trim();
-  if (fromEnv) return fromEnv.replace(/\/+$/, '');
+  if (fromEnv) return trimTrailingSlashes(fromEnv);
   if (!isProductionEnv(env) && !isProductionEnv(process.env)) {
     return 'http://127.0.0.1:8085';
   }

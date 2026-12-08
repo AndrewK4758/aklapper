@@ -7,6 +7,7 @@ import {
   AgensiRemoteSkillItemSchema,
   type AgensiSkill,
   AgensiSkillSchema,
+  trimTrailingSlashes,
 } from '@aklapper/core';
 
 export const DEFAULT_AGENSI_API_BASE_URL = 'https://www.agensi.io';
@@ -72,7 +73,7 @@ export function normalizeAllowedOrigins(allowedOrigins: readonly string[]): Set<
       try {
         return new URL(origin).origin.toLowerCase();
       } catch {
-        return origin.trim().replace(/\/+$/, '').toLowerCase();
+        return trimTrailingSlashes(origin.trim()).toLowerCase();
       }
     }),
   );
@@ -129,10 +130,10 @@ export function isAllowedUpstreamBaseUrl(rawBaseUrl: string): string | null {
       return null;
     }
     if (parsed.protocol === 'https:') {
-      return parsed.origin + parsed.pathname.replace(/\/+$/, '');
+      return parsed.origin + trimTrailingSlashes(parsed.pathname);
     }
     if (parsed.protocol === 'http:' && LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase())) {
-      return parsed.origin + parsed.pathname.replace(/\/+$/, '');
+      return parsed.origin + trimTrailingSlashes(parsed.pathname);
     }
     return null;
   } catch {
@@ -184,7 +185,7 @@ export function resolveAgensiCatalogConfig(
   const allowedOrigins = rawOrigins
     ? rawOrigins
         .split(',')
-        .map(origin => origin.trim().replace(/\/+$/, ''))
+        .map(origin => trimTrailingSlashes(origin.trim()))
         .filter(Boolean)
     : DEFAULT_AGENSI_ALLOWED_ORIGINS;
 

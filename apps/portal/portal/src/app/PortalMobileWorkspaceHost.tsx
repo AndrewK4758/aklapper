@@ -1,4 +1,4 @@
-import type { PortalRootLoaderData } from '@aklapper/core';
+import { normalizePathname, type PortalRootLoaderData } from '@aklapper/core';
 import { trackPaneOpen } from '@aklapper/core/analytics';
 import { mobileChromeClasses, OscStatusBadge, SolarForgeEmblem } from '@aklapper/ui';
 import { type MobileNavItem, MobileTuiWorkspace } from '@aklapper/ui/mobile-tui-workspace';
@@ -23,13 +23,13 @@ const PORTAL_MOBILE_NAV = [
 ] as const;
 
 function isPortalNavActive(pathname: string, to: string): boolean {
-  const normalized = pathname.replace(/\/+$/, '') || '/';
+  const normalized = normalizePathname(pathname);
   if (to === '/') return normalized === '/';
   return normalized === to || normalized.startsWith(`${to}/`);
 }
 
 function getPortalMobileTtyLabel(pathname: string): string {
-  const normalized = pathname.replace(/\/+$/, '') || '/';
+  const normalized = normalizePathname(pathname);
   return normalized === '/' ? 'tty1 :: /' : `tty1 :: ${normalized}`;
 }
 

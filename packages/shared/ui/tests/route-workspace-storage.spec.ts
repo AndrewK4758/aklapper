@@ -30,6 +30,8 @@ describe('routeWorkspaceSnapshot', () => {
     expect(normalizeWorkspaceRouteKey('///')).toBe('/');
     expect(normalizeWorkspaceRouteKey('/cadence/')).toBe('/cadence');
     expect(normalizeWorkspaceRouteKey('/agensi///')).toBe('/agensi');
+    expect(normalizeWorkspaceRouteKey('/'.repeat(20_000))).toBe('/');
+    expect(normalizeWorkspaceRouteKey(`/cadence${'/'.repeat(20_000)}`)).toBe('/cadence');
 
     expect(buildRouteWorkspaceStorageKey('portal', '/')).toBe('aklapper.portal.workspace.v1:/');
     expect(buildRouteWorkspaceStorageKey('portal', '/cadence/')).toBe(

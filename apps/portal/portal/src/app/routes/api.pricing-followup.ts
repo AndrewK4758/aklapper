@@ -1,4 +1,4 @@
-import { createPublicAppError, type AppErrorCode } from '@aklapper/core';
+import { createPublicAppError, trimTrailingSlashes, type AppErrorCode } from '@aklapper/core';
 import {
   CONTACT_FORM_TOKEN_FIELD_NAME,
   CONTACT_HONEYPOT_FIELD_NAME,
@@ -24,10 +24,7 @@ const MAX_BODY_BYTES = 8_192;
 
 function resolveAiAskBaseUrl(): string {
   const configured = process.env['AI_ASK_URL']?.trim();
-  return (configured && configured.length > 0 ? configured : DEFAULT_AI_ASK_URL).replace(
-    /\/+$/,
-    '',
-  );
+  return trimTrailingSlashes(configured && configured.length > 0 ? configured : DEFAULT_AI_ASK_URL);
 }
 
 function jsonErrorResponse(

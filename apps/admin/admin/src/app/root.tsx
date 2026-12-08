@@ -7,6 +7,7 @@ import {
   buildCanonicalUrl,
   buildRouteMetaTags,
   type DocumentSeoRuntimeConfig,
+  normalizePathname,
   readSeoRuntimeConfig,
   type StreamResult,
 } from '@aklapper/core';
@@ -175,10 +176,6 @@ export async function loader({ request, context }: Route.LoaderArgs): Promise<Ad
       },
     ),
   };
-}
-
-function normalizePathname(pathname: string): string {
-  return pathname.replace(/\/+$/, '') || '/';
 }
 
 export function shouldRevalidate({

@@ -1,4 +1,9 @@
-import { sanitizeControlChars, type DeviceType, type ReferrerCategory } from '@aklapper/core';
+import {
+  normalizePathname,
+  sanitizeControlChars,
+  type DeviceType,
+  type ReferrerCategory,
+} from '@aklapper/core';
 import { isbot } from 'isbot';
 
 export {
@@ -242,7 +247,7 @@ export function normalizeLandingPath(rawPath: string | null | undefined): string
     const stripped = cleaned.split(/[?#]/, 1)[0]?.trim() || '/';
     pathname = stripped.startsWith('/') ? stripped : `/${stripped}`;
   }
-  const withoutTrailingSlash = pathname.replace(/\/+$/, '') || '/';
+  const withoutTrailingSlash = normalizePathname(pathname);
   return withoutTrailingSlash.slice(0, PATH_MAX_LEN);
 }
 
