@@ -3,7 +3,7 @@ import { Readable, type Writable } from 'node:stream';
 import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
 import { pathToFileURL } from 'node:url';
 
-import { createPublicAppError } from '@aklapper/core';
+import { createPublicAppError, normalizePathname, trimTrailingSlashes } from '@aklapper/core';
 import { classifyServerError } from '@aklapper/core/server-errors';
 import fastifyCookie from '@fastify/cookie';
 import fastifyHelmet from '@fastify/helmet';
@@ -129,15 +129,15 @@ function normalizeAdminAuthPath(rawUrl: string): string | null {
   const collapsed = current.replace(/\\/g, '/').replace(/\/{2,}/g, '/');
   const prefixed = collapsed.startsWith('/') ? collapsed : `/${collapsed}`;
   try {
-    let normalized = new URL(prefixed, 'http://localhost').pathname
-      .replace(/\/+$/, '')
-      .toLowerCase();
+    let normalized = trimTrailingSlashes(
+      new URL(prefixed, 'http://localhost').pathname,
+    ).toLowerCase();
     if (normalized.endsWith('/_.data')) {
       normalized = normalized.slice(0, -'/_.data'.length);
     } else if (normalized.endsWith('.data')) {
       normalized = normalized.slice(0, -'.data'.length);
     }
-    return normalized.replace(/\/+$/, '') || '/';
+    return normalizePathname(normalized);
   } catch {
     return null;
   }

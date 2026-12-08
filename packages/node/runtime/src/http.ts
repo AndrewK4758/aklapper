@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
 
+import { trimTrailingSlashes } from '@aklapper/core';
+
 import {
   clearGcpIdentityTokenCacheForTest,
   emitOidcResolutionSeam,
@@ -121,7 +123,7 @@ const INTERNAL_CLIENT_IP_HEADER = 'x-internal-client-ip';
 const CLIENT_IP_SUBJECT_PREFIX = 'client-ip:';
 
 export function joinUpstreamUrl(baseUrl: string, path: string): string {
-  const normalizedBase = baseUrl.replace(/\/+$/, '');
+  const normalizedBase = trimTrailingSlashes(baseUrl);
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   return `${normalizedBase}${normalizedPath}`;
 }

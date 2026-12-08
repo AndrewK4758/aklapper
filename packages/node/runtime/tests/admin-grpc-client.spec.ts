@@ -11,9 +11,11 @@ import { PrivacySanitizationError } from '../src/cli/go-privacy-check.ts';
 import {
   classifyAdminGrpcError,
   clearGoGrpcTransportCacheForTest,
+  getOrCreateGoGrpcTransport,
   handleAdminAuthGrpcBffRequest,
   IDEMPOTENT_OIDC_RETRY_PROCEDURES,
   openAdminContactAttachmentStreamViaGrpc,
+  resolveAdminApiBaseUrl,
   resolveAdminSessionViaGrpc,
   upsertAdminSiteContentViaGrpc,
 } from '../src/grpc.ts';
@@ -422,5 +424,17 @@ describe('Admin gRPC client contracts & auth BFF', () => {
           (call[0] as Record<string, unknown>)['event'] === 'admin.inbox.attachment_stream_failed',
       ),
     ).toBe(true);
+  });
+
+  it('trims trailing slashes in resolveAdminApiBaseUrl and deduplicates getOrCreateGoGrpcTransport keys', () => {
+    expect(resolveAdminApiBaseUrl('https://admin-api.internal///')).toBe(
+      'https://admin-api.internal',
+    );
+    expect(resolveAdminApiBaseUrl(undefined, { ADMIN_API_URL: 'https://env.internal///' })).toBe(
+      'https://env.internal',
+    );
+    expect(getOrCreateGoGrpcTransport('  http://127.0.0.1:8085///  ')).toBe(
+      getOrCreateGoGrpcTransport('http://127.0.0.1:8085'),
+    );
   });
 });

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { normalizeAnalyticsPathname } from '../src/analytics-client.ts';
 import {
   bootstrapDocumentAnalytics,
   createAnalyticsClient,
@@ -467,5 +468,14 @@ describe('@aklapper/core/analytics', () => {
         events: bigEvents,
       }).success,
     ).toBe(false);
+  });
+
+  it('normalizes empty, slash-only, multi-slash, and slash-heavy paths in normalizeAnalyticsPathname cleanly', () => {
+    expect(normalizeAnalyticsPathname('')).toBe('/');
+    expect(normalizeAnalyticsPathname('///')).toBe('/');
+    expect(normalizeAnalyticsPathname('about///')).toBe('/about');
+    expect(normalizeAnalyticsPathname('/about///')).toBe('/about');
+    const trap = `/a${'/'.repeat(16_000)}b///`;
+    expect(normalizeAnalyticsPathname(trap)).toBe(`/a${'/'.repeat(16_000)}b`.slice(0, 512));
   });
 });

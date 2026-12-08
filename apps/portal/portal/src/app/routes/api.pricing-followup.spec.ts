@@ -242,4 +242,21 @@ describe('portal /api/pricing-followup proxy route', () => {
     const body = (await res.json()) as { code: string };
     expect(body.code).toBe('ERR_UPSTREAM_UNAVAILABLE');
   });
+
+  it('trims trailing slashes on AI_ASK_URL before calling /v1/pricing-followup', async () => {
+    process.env['AI_ASK_URL'] = 'http://127.0.0.1:4199///';
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    const res = await invokeAction(
+      makePostRequest({ email: 'buyer@example.com', formToken: makeValidToken() }),
+    );
+    expect(res.status).toBe(200);
+    const [url] = fetchSpy.mock.calls[0] ?? [];
+    expect(url).toBe('http://127.0.0.1:4199/v1/pricing-followup');
+  });
 });

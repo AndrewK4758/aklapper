@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from '@aklapper/core';
 import { Code, ConnectError, type CallOptions, type Transport } from '@connectrpc/connect';
 import { createGrpcTransport } from '@connectrpc/connect-node';
 
@@ -82,7 +83,7 @@ export function getOrCreateGoGrpcTransport(
   baseUrl: string,
   options?: GrpcTransportOptions,
 ): Transport {
-  const normalizedBaseUrl = baseUrl.trim().replace(/\/+$/, '');
+  const normalizedBaseUrl = trimTrailingSlashes(baseUrl.trim());
   const pingIntervalMs = options?.pingIntervalMs ?? DEFAULT_PING_INTERVAL_MS;
   const pingTimeoutMs = options?.pingTimeoutMs ?? DEFAULT_PING_TIMEOUT_MS;
   const idleConnectionTimeoutMs =

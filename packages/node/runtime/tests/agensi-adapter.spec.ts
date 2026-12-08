@@ -3,6 +3,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { isAllowedUpstreamBaseUrl, normalizeAllowedOrigins } from '../src/agensi-filter.ts';
+import { extractSemanticHtmlFallback } from '../src/agensi-html-cards.ts';
 import {
   DEFAULT_AGENSI_CACHE_TTL_SECONDS,
   DEFAULT_AGENSI_CREATOR_HANDLE,
@@ -782,5 +784,36 @@ describe('@aklapper/node-runtime/agensi adapter', () => {
     const warnLogs = warnSpy.mock.calls.map(c => String(c[0])).join('\n');
     expect(warnLogs).toContain('agensi.catalog.untrusted_redirect');
     expect(warnLogs).not.toContain('never-send-this-key');
+  });
+
+  it('trims trailing slashes in Agensi origin, upstream base URL, and semantic fallback helpers without coercing empty/root paths to /', () => {
+    const origins = normalizeAllowedOrigins(['https://agensi.io/', 'custom.example///']);
+    expect(origins.has('https://agensi.io')).toBe(true);
+    expect(origins.has('custom.example')).toBe(true);
+
+    expect(isAllowedUpstreamBaseUrl('https://www.agensi.io///')).toBe('https://www.agensi.io');
+    const cfg = resolveAgensiCatalogConfig({
+      AGENSI_ALLOWED_ORIGINS: '///,https://agensi.io///',
+    });
+    expect(cfg.allowedOrigins).toEqual(['https://agensi.io']);
+
+    const cardHtml =
+      '<main><article class="skill-card"><a href="/skills/demo" aria-label="Demo Skill"></a><div><h3>Demo Skill</h3><p>Real summary for trailing slash fallback parity check.</p></div></article></main>';
+    expect(
+      extractSemanticHtmlFallback(
+        cardHtml,
+        cardHtml.toLowerCase(),
+        'aklapper',
+        'https://www.agensi.io/creators/aklapper///',
+      ),
+    ).toHaveLength(1);
+    expect(
+      extractSemanticHtmlFallback(
+        cardHtml,
+        cardHtml.toLowerCase(),
+        'aklapper',
+        'https://www.agensi.io/',
+      ),
+    ).toEqual([]);
   });
 });
