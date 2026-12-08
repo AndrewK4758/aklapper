@@ -274,5 +274,20 @@ describe('Admin route workspace keep-alive and sign-out security boundary', () =
         defaultShouldRevalidate: false,
       } as Parameters<typeof shouldRevalidate>[0]),
     ).toBe(true);
+
+    expect(
+      shouldRevalidate({
+        currentUrl: new URL('https://admin.andrew-k.us/analytics'),
+        nextUrl: new URL('https://admin.andrew-k.us/login///'),
+        defaultShouldRevalidate: false,
+      } as Parameters<typeof shouldRevalidate>[0]),
+    ).toBe(true);
+    expect(
+      shouldRevalidate({
+        currentUrl: new URL('https://admin.andrew-k.us/cms///'),
+        nextUrl: new URL('https://admin.andrew-k.us/cms'),
+        defaultShouldRevalidate: true,
+      } as Parameters<typeof shouldRevalidate>[0]),
+    ).toBe(true);
   });
 });
