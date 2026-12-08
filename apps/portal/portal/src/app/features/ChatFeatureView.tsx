@@ -13,7 +13,23 @@ import {
   type StreamLoaderEnvelope,
 } from '../pane-loader';
 import { emitPaneTelemetryOnce } from '../workspace/portalPaneStreamStore';
+import { getActivePaneTransport } from '../workspace/portalPaneTransport';
 import { FeatureStreamBoundary, usePrimaryRouteClose } from './FeatureStreamBoundary';
+
+const TOKEN_REFRESH_TIMEOUT_MS = 10_000;
+
+async function refreshChatFormToken(): Promise<string | undefined> {
+  try {
+    const envelope = await getActivePaneTransport().load<PortalAskLoaderData>(
+      '/chat',
+      AbortSignal.timeout(TOKEN_REFRESH_TIMEOUT_MS),
+    );
+    const settled = await envelope.payload;
+    return settled.ok ? settled.data.formToken : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 interface ChatFeatureBodyProps {
   readonly mode: 'route' | 'pane';
@@ -94,12 +110,14 @@ export function ChatFeatureView({
       onRetry={onRetry}
       onExit={onClose}
     >
-      {({ content, quota, askStatus }) => (
+      {({ content, quota, askStatus, formToken }) => (
         <PortalAskPage
           instanceId={instanceId}
           content={content}
           quota={quota}
           askStatus={askStatus}
+          formToken={formToken}
+          onRefreshFormToken={refreshChatFormToken}
           askStatusSlot={resolveAskStatusSlot(content, rawEnvelope ?? loaderData, paneId)}
           streamEndpoint={href('/api/ask/stream')}
           actionResult={actionResult}

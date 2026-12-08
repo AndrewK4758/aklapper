@@ -1,20 +1,24 @@
+import type { ActionErrorMetadata } from '@aklapper/core';
+import { ActionFeedbackBanner } from '@aklapper/ui';
 import { type SyntheticEvent, useId, useState } from 'react';
 
 import styles from './PricingFollowUpCard.module.css';
 
 export interface PricingFollowUpCardProps {
   readonly conversationId?: string;
+  readonly formToken?: string;
+  readonly onRefreshFormToken?: () => Promise<void> | void;
 }
 
 type SubmitState =
   | { readonly kind: 'idle' }
   | { readonly kind: 'submitting' }
   | { readonly kind: 'sent'; readonly message: string }
-  | { readonly kind: 'error'; readonly message: string };
+  | ({ readonly kind: 'error'; readonly message: string } & ActionErrorMetadata);
 
-interface PricingFollowUpApiError {
+interface PricingFollowUpApiError extends ActionErrorMetadata {
   readonly message?: string;
-  readonly action?: string;
+  readonly fieldErrors?: Readonly<Record<string, readonly string[] | undefined>>;
 }
 
 interface PricingFollowUpApiSuccess {
@@ -22,15 +26,22 @@ interface PricingFollowUpApiSuccess {
   readonly status?: string;
 }
 
-export function PricingFollowUpCard({ conversationId }: PricingFollowUpCardProps) {
+export function PricingFollowUpCard({
+  conversationId,
+  formToken,
+  onRefreshFormToken,
+}: PricingFollowUpCardProps) {
   const emailId = useId();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
-  const [website, setWebsite] = useState('');
+  const [companyUrl, setCompanyUrl] = useState('');
   const [state, setState] = useState<SubmitState>({ kind: 'idle' });
 
   async function handleSubmit(event: SyntheticEvent<HTMLFormElement, SubmitEvent>): Promise<void> {
     event.preventDefault();
+    if (state.kind === 'submitting') {
+      return;
+    }
     const trimmedEmail = email.trim();
     if (!trimmedEmail) {
       setState({ kind: 'error', message: 'Please enter an email address.' });
@@ -46,7 +57,8 @@ export function PricingFollowUpCard({ conversationId }: PricingFollowUpCardProps
           email: trimmedEmail,
           name: name.trim() || undefined,
           conversationId,
-          website: website || undefined,
+          companyUrl: companyUrl || undefined,
+          formToken: formToken || undefined,
         }),
       });
 
@@ -57,6 +69,7 @@ export function PricingFollowUpCard({ conversationId }: PricingFollowUpCardProps
             ? 'Email delivery is currently in preview mode. You can open or download the pricing guide using the links above.'
             : 'Pricing guide PDF sent. Check your inbox shortly.';
         setState({ kind: 'sent', message });
+        void onRefreshFormToken?.();
         return;
       }
 
@@ -66,8 +79,21 @@ export function PricingFollowUpCard({ conversationId }: PricingFollowUpCardProps
         (response.status === 429
           ? 'A pricing guide was recently sent to this address. Please check your inbox.'
           : 'Unable to send the pricing guide right now.');
-      setState({ kind: 'error', message: errMessage });
+      const hasEmailFieldError =
+        Array.isArray(errPayload.fieldErrors?.['email']) &&
+        errPayload.fieldErrors['email'].length > 0;
+      if (response.status !== 429 && !(response.status === 400 && hasEmailFieldError)) {
+        void onRefreshFormToken?.();
+      }
+      setState({
+        kind: 'error',
+        message: errMessage,
+        code: errPayload.code,
+        action: errPayload.action,
+        correlationId: errPayload.correlationId,
+      });
     } catch {
+      void onRefreshFormToken?.();
       setState({
         kind: 'error',
         message: 'Network error while sending the pricing guide. Try the direct links above.',
@@ -113,17 +139,17 @@ export function PricingFollowUpCard({ conversationId }: PricingFollowUpCardProps
         </output>
       ) : (
         <form className={styles.form} onSubmit={e => void handleSubmit(e)} noValidate>
-          <label className={styles.honeypot} aria-hidden='true'>
-            Website
-            <input
-              type='text'
-              name='website'
-              tabIndex={-1}
-              autoComplete='off'
-              value={website}
-              onChange={e => setWebsite(e.target.value)}
-            />
-          </label>
+          <input type='hidden' name='formToken' value={formToken ?? ''} readOnly />
+          <input
+            type='text'
+            name='companyUrl'
+            className={styles.auxiliaryField}
+            tabIndex={-1}
+            autoComplete='off'
+            aria-hidden='true'
+            value={companyUrl}
+            onChange={e => setCompanyUrl(e.target.value)}
+          />
           <input
             id={emailId}
             className={styles.input}
@@ -155,9 +181,14 @@ export function PricingFollowUpCard({ conversationId }: PricingFollowUpCardProps
       )}
 
       {state.kind === 'error' ? (
-        <p className={styles.feedbackError} role='alert' data-testid='pricing-followup-error'>
-          {state.message}
-        </p>
+        <ActionFeedbackBanner
+          ok={false}
+          testId='pricing-followup-error'
+          message={state.message}
+          action={state.action}
+          code={state.code}
+          correlationId={state.correlationId}
+        />
       ) : null}
     </section>
   );
