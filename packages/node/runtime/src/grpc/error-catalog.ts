@@ -6,7 +6,7 @@ import {
   type PrivacySanitizationFinding,
   type QuotaStatus,
 } from '@aklapper/core';
-import type { DiagnosticSeverity } from '@aklapper/core/server-errors';
+import { scrubSensitiveText, type DiagnosticSeverity } from '@aklapper/core/server-errors';
 import { Code, type ConnectError } from '@connectrpc/connect';
 
 import type {
@@ -97,16 +97,12 @@ export function mapProtoSanitizationFindingsToDomain(
   return out.length > 0 ? out : undefined;
 }
 
+/**
+ * Delegates diagnostic redaction to unified `scrubSensitiveText` while collapsing multi-line
+ * whitespace and capping diagnostic log strings at 512 characters.
+ */
 export function scrubDiagnosticCause(raw: string): string {
-  return raw
-    .replace(/x-internal-auth\s*[:=]\s*\S+/gi, 'x-internal-auth=[redacted]')
-    .replace(/x-internal-client-ip\s*[:=]\s*\S+/gi, 'x-internal-client-ip=[redacted]')
-    .replace(/authorization\s*[:=]\s*\S+(?:\s+\S+)?/gi, 'authorization=[redacted]')
-    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [redacted]')
-    .replace(/\bpostgres(?:ql)?:\/\/\S+/gi, 'postgresql://[redacted]')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 512);
+  return scrubSensitiveText(raw).replace(/\s+/g, ' ').trim().slice(0, 512);
 }
 
 export function resolveConnectCatalogEntry(

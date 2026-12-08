@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clearGcpIdentityTokenCacheForTest, GcpOidcTokenError } from '../src/gcp-oidc.ts';
 import {
   callAsk,
+  classifyAdminGrpcError,
   classifyGrpcError,
   getAskStatus,
   GrpcPayloadContractError,
@@ -30,6 +31,7 @@ import {
   mapProtoCadenceRunToDomain,
   triggerReindex,
 } from '../src/grpc.ts';
+import { scrubDiagnosticCause } from '../src/grpc/error-catalog.ts';
 import {
   AskResponseSchema as ProtoAskResponseSchema,
   AskSourceSchema as ProtoAskSourceSchema,
@@ -741,5 +743,161 @@ describe('OIDC + HMAC auth interceptor & IAM 401/403 disambiguation', () => {
       transport: cachedTransport,
     });
     expect(metadataFetches).toBe(3);
+  });
+
+  it('delegates scrubDiagnosticCause to scrubSensitiveText across all classifyGrpcError/classifyAdminGrpcError branches, enforces 512-char collapse, and protects logs', () => {
+    const capturedLogs: Array<Record<string, unknown>> = [];
+    const logger: SsrStructuredLogger = {
+      info: () => undefined,
+      warn: () => undefined,
+      error: obj => {
+        capturedLogs.push(obj);
+      },
+    };
+
+    const rawCases: ReadonlyArray<{
+      readonly error: unknown;
+      readonly expectedStatus: number;
+      readonly leakedSubstrings: readonly string[];
+      readonly expectedRedacted: readonly string[];
+    }> = [
+      {
+        error: new GcpOidcTokenError(
+          'oidc fetch failed x-api-key=oidcSecret https://svc:pw@meta.internal/token?email=ops@example.com',
+        ),
+        expectedStatus: 503,
+        leakedSubstrings: ['oidcSecret', 'svc:pw', 'ops@example.com'],
+        expectedRedacted: [
+          'x-api-key=[redacted]',
+          'https://[redacted]@meta.internal',
+          '[redacted-email]',
+        ],
+      },
+      {
+        error: new StreamDeadlineError(
+          5000,
+          'https://streamuser:streampass@stream.internal/rpc?api_key=streamKey1&email=stream@example.com',
+        ),
+        expectedStatus: 504,
+        leakedSubstrings: ['streamuser:streampass', 'streamKey1', 'stream@example.com'],
+        expectedRedacted: [
+          'https://[redacted]@stream.internal',
+          'api_key=[redacted]',
+          '[redacted-email]',
+        ],
+      },
+      {
+        error: new GrpcPayloadContractError(
+          'AskResponse',
+          'invalid visitor@example.com token v1.MTc5NTAwMDAwMDAw.0011223344556677',
+        ),
+        expectedStatus: 502,
+        leakedSubstrings: ['visitor@example.com', 'MTc5NTAwMDAwMDAw', '0011223344556677'],
+        expectedRedacted: ['[redacted-email]', '[redacted-token]'],
+      },
+      {
+        error: new ConnectError(
+          'portal.v1.ContactService rejected x-api-key=secret123 https://user:pass@host/api v1.iv1234567890.tag1234567890.ct12345678',
+          Code.Unavailable,
+        ),
+        expectedStatus: 502,
+        leakedSubstrings: ['secret123', 'user:pass', 'iv1234567890', 'ct12345678'],
+        expectedRedacted: [
+          'portal.v1.ContactService',
+          'x-api-key=[redacted]',
+          'https://[redacted]@host/api',
+          '[redacted-token]',
+        ],
+      },
+      {
+        error: Object.assign(
+          new Error('connect ECONNREFUSED https://pguser:pgpass@db.internal:5432/app'),
+          { code: 'ECONNREFUSED' },
+        ),
+        expectedStatus: 502,
+        leakedSubstrings: ['pguser:pgpass'],
+        expectedRedacted: ['https://[redacted]@db.internal:5432/app'],
+      },
+    ];
+
+    for (const [index, testCase] of rawCases.entries()) {
+      capturedLogs.length = 0;
+      const result = classifyGrpcError(testCase.error, {
+        correlationId: `corr-parity-${index}`,
+        source: `test.parity.${index}`,
+        logger,
+      });
+
+      expect(PublicAppErrorSchema.safeParse(result.publicError).success).toBe(true);
+      expect(result.publicError.status).toBe(testCase.expectedStatus);
+      for (const marker of testCase.expectedRedacted) {
+        expect(result.diagnostic.causeMessage).toContain(marker);
+      }
+      for (const secret of testCase.leakedSubstrings) {
+        expect(result.diagnostic.causeMessage).not.toContain(secret);
+        expect(JSON.stringify(result.publicError)).not.toContain(secret);
+      }
+
+      const diagLog = capturedLogs.find(entry => entry['causeMessage'] !== undefined);
+      expect(diagLog).toBeDefined();
+      for (const secret of testCase.leakedSubstrings) {
+        expect(String(diagLog?.['causeMessage'])).not.toContain(secret);
+      }
+
+      const boundaryFaultLog = capturedLogs.find(
+        entry =>
+          entry['seam_type'] === 'BOUNDARY_FAULT' &&
+          entry['event'] === 'bff.grpc.upstream_error_classified',
+      );
+      expect(boundaryFaultLog).toBeDefined();
+      for (const secret of testCase.leakedSubstrings) {
+        expect(JSON.stringify(boundaryFaultLog)).not.toContain(secret);
+      }
+    }
+
+    // classifyAdminGrpcError also scrubs diagnostic causeMessage and protects both fault seams
+    capturedLogs.length = 0;
+    const adminResult = classifyAdminGrpcError(
+      new ConnectError(
+        'admin RPC failed https://admin:secretpw@admin.internal/v1?email=admin@example.com',
+        Code.Unavailable,
+      ),
+      { correlationId: 'corr-parity-admin', source: 'test.parity.admin', logger },
+    );
+    expect(PublicAppErrorSchema.safeParse(adminResult.publicError).success).toBe(true);
+    expect(adminResult.publicError.status).toBe(502);
+    expect(adminResult.diagnostic.causeMessage).toContain('https://[redacted]@admin.internal/v1');
+    expect(adminResult.diagnostic.causeMessage).toContain('[redacted-email]');
+    expect(adminResult.diagnostic.causeMessage).not.toContain('admin:secretpw');
+    expect(adminResult.diagnostic.causeMessage).not.toContain('admin@example.com');
+    const adminFaultLog = capturedLogs.find(
+      entry =>
+        entry['seam_type'] === 'BOUNDARY_FAULT' &&
+        entry['event'] === 'bff.grpc.admin_error_classified',
+    );
+    expect(adminFaultLog).toBeDefined();
+    expect(JSON.stringify(adminFaultLog)).not.toContain('admin:secretpw');
+    expect(JSON.stringify(adminFaultLog)).not.toContain('admin@example.com');
+
+    // S-2.2: Multi-line whitespace collapse & 512-character truncation
+    const noisyInput = `  line one   with\n\ttabs   and x-api-key=topsecret ${'detail '.repeat(95)}  `;
+    const collapsed = scrubDiagnosticCause(noisyInput);
+    expect(collapsed.length).toBe(512);
+    expect(collapsed.startsWith('line one with tabs and x-api-key=[redacted] detail ')).toBe(true);
+    expect(collapsed).not.toContain('topsecret');
+    expect(collapsed).not.toMatch(/[\n\t]/);
+
+    // S-2.3: Quoted & JSON-serialized headers plus root URL query emails preserve host cleanly
+    const quotedGrpc = scrubDiagnosticCause(
+      '{"x-api-key":"sk_grpc_123","authorization":"Basic dXNlcjpwYXNz"} x-internal-auth="dev-tok" https://example.com?email=alice@other.org',
+    );
+    expect(quotedGrpc).toContain('x-api-key=[redacted]');
+    expect(quotedGrpc).toContain('authorization=[redacted]');
+    expect(quotedGrpc).toContain('x-internal-auth=[redacted]');
+    expect(quotedGrpc).toContain('https://example.com?email=[redacted-email]');
+    expect(quotedGrpc).not.toContain('sk_grpc_123');
+    expect(quotedGrpc).not.toContain('dXNlcjpwYXNz');
+    expect(quotedGrpc).not.toContain('dev-tok');
+    expect(quotedGrpc).not.toContain('alice@other.org');
   });
 });
