@@ -157,16 +157,25 @@ export function scrubSensitiveText(raw: string): string {
     .replace(/Failed query:[\s\S]*/i, '[redacted query]')
     .replace(/params:\s*\[[\s\S]*/i, '[redacted params]')
     .replace(/\bpostgres(?:ql)?:\/\/\S+/gi, 'postgresql://[redacted]')
-    .replace(/x-internal-auth\s*[:=]\s*[^\s&;,'"}\]]+/gi, 'x-internal-auth=[redacted]')
-    .replace(/x-internal-client-ip\s*[:=]\s*[^\s&;,'"}\]]+/gi, 'x-internal-client-ip=[redacted]')
-    .replace(/x-api-key\s*[:=]\s*[^\s&;,'"}\]]+/gi, 'x-api-key=[redacted]')
-    .replace(/\bapi_key\s*[:=]\s*[^\s&;,'"}\]]+/gi, 'api_key=[redacted]')
     .replace(
-      /authorization\s*[:=]\s*(?:(?:Bearer|Basic)\s+)?[^\s&;,'"}\]]+/gi,
+      /["']?x-internal-auth["']?\s*[:=]\s*["']?[^\s&;,'"}\]]+["']?/gi,
+      'x-internal-auth=[redacted]',
+    )
+    .replace(
+      /["']?x-internal-client-ip["']?\s*[:=]\s*["']?[^\s&;,'"}\]]+["']?/gi,
+      'x-internal-client-ip=[redacted]',
+    )
+    .replace(/["']?x-api-key["']?\s*[:=]\s*["']?[^\s&;,'"}\]]+["']?/gi, 'x-api-key=[redacted]')
+    .replace(
+      /(?<![A-Za-z0-9_])["']?api_key["']?\s*[:=]\s*["']?[^\s&;,'"}\]]+["']?/gi,
+      'api_key=[redacted]',
+    )
+    .replace(
+      /["']?authorization["']?\s*[:=]\s*["']?(?:(?:Bearer|Basic)\s+)?[^\s&;,'"}\]]+["']?/gi,
       'authorization=[redacted]',
     )
     .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+={0,2}/gi, 'Bearer [redacted]')
-    .replace(/(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi, '$1[redacted]@')
+    .replace(/(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*:\/\/)[^\s/?#@]+@/gi, '$1[redacted]@')
     .replace(
       /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
       '[redacted-email]',

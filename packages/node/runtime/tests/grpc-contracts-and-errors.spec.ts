@@ -886,5 +886,18 @@ describe('OIDC + HMAC auth interceptor & IAM 401/403 disambiguation', () => {
     expect(collapsed.startsWith('line one with tabs and x-api-key=[redacted] detail ')).toBe(true);
     expect(collapsed).not.toContain('topsecret');
     expect(collapsed).not.toMatch(/[\n\t]/);
+
+    // S-2.3: Quoted & JSON-serialized headers plus root URL query emails preserve host cleanly
+    const quotedGrpc = scrubDiagnosticCause(
+      '{"x-api-key":"sk_grpc_123","authorization":"Basic dXNlcjpwYXNz"} x-internal-auth="dev-tok" https://example.com?email=alice@other.org',
+    );
+    expect(quotedGrpc).toContain('x-api-key=[redacted]');
+    expect(quotedGrpc).toContain('authorization=[redacted]');
+    expect(quotedGrpc).toContain('x-internal-auth=[redacted]');
+    expect(quotedGrpc).toContain('https://example.com?email=[redacted-email]');
+    expect(quotedGrpc).not.toContain('sk_grpc_123');
+    expect(quotedGrpc).not.toContain('dXNlcjpwYXNz');
+    expect(quotedGrpc).not.toContain('dev-tok');
+    expect(quotedGrpc).not.toContain('alice@other.org');
   });
 });

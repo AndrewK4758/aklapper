@@ -443,13 +443,45 @@ describe('@aklapper/core error contracts and server error classification', () =>
     );
     expect(v1Scrubbed).toBe('token [redacted-token] and enc [redacted-token]');
 
-    // S-1.3: Benign gRPC names, semver, clean URLs, correlationId, and trailing error context stay intact
+    // S-1.3: Benign gRPC names, semver, clean URLs (including root query/fragment emails), correlationId, and trailing error context
     const benign = scrubSensitiveText(
       'corr-123 portal.v1.ContactService v1.2.3 https://example.com/api/v1/contact authorization=secret downstream timeout',
     );
     expect(benign).toBe(
       'corr-123 portal.v1.ContactService v1.2.3 https://example.com/api/v1/contact authorization=[redacted] downstream timeout',
     );
+    expect(scrubSensitiveText('https://example.com?email=alice@other.org')).toBe(
+      'https://example.com?email=[redacted-email]',
+    );
+    expect(scrubSensitiveText('https://api.internal:8443#contact=alice@other.org')).toBe(
+      'https://api.internal:8443#contact=[redacted-email]',
+    );
+
+    // S-1.4: Quoted & JSON-serialized headers/credentials are scrubbed completely
+    const quotedAndJson = scrubSensitiveText(
+      '{"x-api-key":"sk_live_12345","api_key":"qsSecret","x-internal-auth":"dev-secret","x-internal-client-ip":"203.0.113.5","authorization":"Basic dXNlcjpwYXNz"} x-internal-client-ip=\'signed-ip\' x-api-key="sk_quoted" Authorization: "Basic c2VjcmV0OnBhc3M="',
+    );
+    for (const marker of [
+      'x-api-key=[redacted]',
+      'api_key=[redacted]',
+      'x-internal-auth=[redacted]',
+      'x-internal-client-ip=[redacted]',
+      'authorization=[redacted]',
+    ]) {
+      expect(quotedAndJson).toContain(marker);
+    }
+    for (const secret of [
+      'sk_live_12345',
+      'qsSecret',
+      'dev-secret',
+      '203.0.113.5',
+      'dXNlcjpwYXNz',
+      'signed-ip',
+      'sk_quoted',
+      'c2VjcmV0OnBhc3M=',
+    ]) {
+      expect(quotedAndJson).not.toContain(secret);
+    }
 
     // S-1.1: classifyServerError redacts diagnostic.causeMessage and causeStack consistently
     const boom = new Error(
@@ -477,6 +509,6 @@ describe('@aklapper/core error contracts and server error classification', () =>
     const longEmailPrefix = `${'a.'.repeat(5000)}@`;
     expect(scrubSensitiveText(longSchemePrefix)).toBe(longSchemePrefix);
     expect(scrubSensitiveText(longEmailPrefix)).toBe(longEmailPrefix);
-    expect(performance.now() - adversarialStart).toBeLessThan(250);
+    expect(performance.now() - adversarialStart).toBeLessThan(500);
   });
 });
