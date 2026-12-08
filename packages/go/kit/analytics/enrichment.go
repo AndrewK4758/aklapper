@@ -294,6 +294,10 @@ func NormalizeReferrer(rawReferrer string, ownHosts []string) NormalizedReferrer
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return NormalizedReferrer{ReferrerCategory: "direct"}
 	}
+	// Go's net/url.Parse unescapes %80..%FF and %00 in hosts into raw bytes; reject non-UTF-8 or NUL hosts as direct.
+	if !utf8.ValidString(parsed.Host) || strings.IndexByte(parsed.Host, 0) >= 0 {
+		return NormalizedReferrer{ReferrerCategory: "direct"}
+	}
 	host := strings.TrimPrefix(strings.ToLower(parsed.Hostname()), "www.")
 	if host == "" || len(host) > MaxDNSHostnameLen {
 		return NormalizedReferrer{ReferrerCategory: "direct"}
