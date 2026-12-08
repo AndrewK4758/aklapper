@@ -25,8 +25,16 @@ func TestPostgresLiveQuotaTurnsAndLoadCorpusDocs(t *testing.T) {
 	}
 	t.Cleanup(store.Close)
 
-	// Seed active and dormant rows across site_content, agensi_skills, and roadmap_milestones
-	// to verify LoadCorpusDocs includes active rows while excluding dormant maintenance/roadmap rows.
+	var roadmapTableOID *string
+	if err := store.pool.QueryRow(ctx, `SELECT to_regclass('public.roadmap_milestones')::text`).Scan(&roadmapTableOID); err != nil {
+		t.Fatalf("query to_regclass(roadmap_milestones) failed: %v", err)
+	}
+	if roadmapTableOID != nil {
+		t.Fatalf("expected dropped roadmap_milestones to have NULL regclass, got %q", *roadmapTableOID)
+	}
+
+	// Seed active and dormant rows across site_content and agensi_skills
+	// to verify LoadCorpusDocs includes active rows while excluding dormant portal-maintenance rows.
 	if _, err := store.pool.Exec(ctx, `
 		INSERT INTO site_content (key, markdown_body, metadata_json)
 		VALUES
@@ -43,9 +51,6 @@ func TestPostgresLiveQuotaTurnsAndLoadCorpusDocs(t *testing.T) {
 			creator_handle = EXCLUDED.creator_handle,
 			is_published = EXCLUDED.is_published,
 			source = EXCLUDED.source;
-		INSERT INTO roadmap_milestones (slug, status, label, sort_order, enabled)
-		VALUES ('test-milestone-pg', 'done', 'Dormant Milestone Excluded From Corpus', 999, true)
-		ON CONFLICT (slug) DO UPDATE SET label = EXCLUDED.label;
 	`); err != nil {
 		t.Fatalf("seed corpus rows failed: %v", err)
 	}
@@ -53,7 +58,6 @@ func TestPostgresLiveQuotaTurnsAndLoadCorpusDocs(t *testing.T) {
 		_, _ = store.pool.Exec(context.Background(), `
 			DELETE FROM site_content WHERE key IN ('test-site-corpus', 'portal-maintenance');
 			DELETE FROM agensi_skills WHERE slug IN ('test-skill-rag', 'test-skill-foreign', 'test-skill-unpublished');
-			DELETE FROM roadmap_milestones WHERE slug = 'test-milestone-pg';
 		`)
 	})
 

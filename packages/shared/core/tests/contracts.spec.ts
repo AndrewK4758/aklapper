@@ -39,6 +39,7 @@ import {
   resolveAllowedMimeType,
   RuntimeServiceHealthSnapshotSchema,
   sanitizeFilename,
+  TerminalCommandKindSchema,
   TerminalDirectoryEntryUpsertSchema,
   TerminalProfileDataSchema,
   validateFormValues,
@@ -201,6 +202,12 @@ describe('@aklapper/core (contracts)', () => {
       maintenanceModeDefault: true,
     });
     expect('maintenanceModeDefault' in legacyChrome).toBe(false);
+
+    // Retired 'roadmap' terminal command kind is rejected while active 6 kinds parse
+    expect(TerminalCommandKindSchema.safeParse('roadmap').success).toBe(false);
+    for (const kind of ['static', 'navigate', 'cd', 'tui', 'uptime', 'clear'] as const) {
+      expect(TerminalCommandKindSchema.safeParse(kind).success).toBe(true);
+    }
   });
 
   it('parses recursive Zod contact form schema and enforces required vs optional fields', () => {

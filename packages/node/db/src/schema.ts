@@ -132,7 +132,7 @@ export const terminalCommands = pgTable(
     name: text('name').notNull(),
     description: text('description').notNull().default(''),
     kind: text('kind')
-      .$type<'static' | 'navigate' | 'cd' | 'tui' | 'roadmap' | 'uptime' | 'clear'>()
+      .$type<'static' | 'navigate' | 'cd' | 'tui' | 'uptime' | 'clear'>()
       .notNull()
       .default('static'),
     output: text('output').notNull().default(''),
@@ -160,18 +160,6 @@ export const terminalDirectoryEntries = pgTable(
     uniqueIndex('terminal_directory_entries_profile_name_idx').on(table.profileSlug, table.name),
   ],
 );
-
-/**
- * @deprecated Retired with maintenance-mode scaffolding; kept temporarily until the
- * follow-up contraction migration drops `roadmap_milestones` after all services deploy.
- */
-export const roadmapMilestones = pgTable('roadmap_milestones', {
-  slug: text('slug').primaryKey(),
-  status: text('status').$type<'done' | 'active' | 'queued'>().notNull(),
-  label: text('label').notNull(),
-  sortOrder: integer('sort_order').notNull().default(0),
-  enabled: boolean('enabled').notNull().default(true),
-});
 
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),

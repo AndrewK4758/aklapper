@@ -26,6 +26,10 @@ const mocks = vi.hoisted(() => ({
   resolveAdminSessionViaGrpc: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   syncAdminAgensiCatalogViaGrpc: vi.fn<AsyncUnknownFn>(),
   upsertAdminSiteContentViaGrpc: vi.fn<AsyncUnknownFn>(),
+  upsertAdminTerminalProfileViaGrpc: vi.fn<AsyncUnknownFn>(),
+  upsertAdminTerminalCommandViaGrpc: vi.fn<AsyncUnknownFn>(),
+  upsertAdminTerminalInitialEntryViaGrpc: vi.fn<AsyncUnknownFn>(),
+  upsertAdminTerminalDirectoryEntryViaGrpc: vi.fn<AsyncUnknownFn>(),
   upsertAdminCareerDossierViaGrpc: vi.fn<AsyncUnknownFn>(),
   deleteAdminMenuItemViaGrpc: vi.fn<AsyncUnknownFn>(),
   deleteAdminContactSubmissionViaGrpc: vi.fn<AsyncUnknownFn>(),
@@ -46,6 +50,14 @@ vi.mock('@aklapper/node-runtime/grpc', async importOriginal => {
       mocks.syncAdminAgensiCatalogViaGrpc(...args),
     upsertAdminSiteContentViaGrpc: (...args: unknown[]) =>
       mocks.upsertAdminSiteContentViaGrpc(...args),
+    upsertAdminTerminalProfileViaGrpc: (...args: unknown[]) =>
+      mocks.upsertAdminTerminalProfileViaGrpc(...args),
+    upsertAdminTerminalCommandViaGrpc: (...args: unknown[]) =>
+      mocks.upsertAdminTerminalCommandViaGrpc(...args),
+    upsertAdminTerminalInitialEntryViaGrpc: (...args: unknown[]) =>
+      mocks.upsertAdminTerminalInitialEntryViaGrpc(...args),
+    upsertAdminTerminalDirectoryEntryViaGrpc: (...args: unknown[]) =>
+      mocks.upsertAdminTerminalDirectoryEntryViaGrpc(...args),
     upsertAdminCareerDossierViaGrpc: (...args: unknown[]) =>
       mocks.upsertAdminCareerDossierViaGrpc(...args),
     deleteAdminMenuItemViaGrpc: (...args: unknown[]) => mocks.deleteAdminMenuItemViaGrpc(...args),
@@ -136,6 +148,7 @@ function makeConnectErrorWithEnvelope(
   status: number,
   message: string,
   retryAfterSeconds?: number,
+  action = 'Retry shortly.',
 ): ConnectError {
   const err = new ConnectError(message, code);
   const envelope = create(ErrorDetailEnvelopeSchema, {
@@ -143,7 +156,7 @@ function makeConnectErrorWithEnvelope(
       code: publicCode,
       status,
       message,
-      action: 'Retry shortly.',
+      action,
       correlationId: 'corr-proto',
     }),
     ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
@@ -239,7 +252,7 @@ describe('Admin mutation actions & classified HTTP status semantics', () => {
     expectUpstream503(reindexRes, reindexCall.logger, 'corr-cms-reindex-503');
   });
 
-  it('rejects retired maintenance and roadmap CMS intents with HTTP 410 and UNSOUND_CONDITION log without invoking admin-api', async () => {
+  it('rejects retired maintenance/roadmap intents and kind=roadmap with HTTP 400 and delegates portal-maintenance targets to Go admin-api 410 RETIRED_CMS_KEY', async () => {
     for (const intent of [
       'set-maintenance',
       'upsert-roadmap-milestone',
@@ -254,23 +267,72 @@ describe('Admin mutation actions & classified HTTP status semantics', () => {
         cid,
       );
       const res = (await cmsAction(call.args as never)) as unknown as DataWithStatus;
-      expect(res.init?.status).toBe(410);
+      expect(res.init?.status).toBe(400);
       expect(res.data).toMatchObject({
         ok: false,
         code: 'ERR_VALIDATION',
+        message: 'Unsupported CMS action.',
         correlationId: cid,
       });
       expect(mocks.upsertAdminSiteContentViaGrpc).not.toHaveBeenCalled();
-      expect(call.logger.warn).toHaveBeenCalledWith(
+    }
+
+    // Invalid, empty, or retired terminal command kinds fail closed with HTTP 400 before gRPC; omitted kind defaults cleanly to 'static'
+    for (const [kindIdx, badKind] of ['roadmap', ''].entries()) {
+      mocks.upsertAdminTerminalCommandViaGrpc.mockClear();
+      const cid = `corr-bad-kind-${kindIdx}`;
+      const badKindCall = makeActionArgs(
+        'http://localhost:4301/cms',
+        '/cms',
+        {
+          intent: 'upsert-terminal-command',
+          profileSlug: 'portal-home',
+          name: 'cmd',
+          kind: badKind,
+        },
+        cid,
+      );
+      const badKindRes = (await cmsAction(badKindCall.args as never)) as unknown as DataWithStatus;
+      expect(badKindRes.init?.status).toBe(400);
+      expect(badKindRes.data).toMatchObject({
+        ok: false,
+        code: 'ERR_VALIDATION',
+        message: 'Unsupported terminal command kind.',
+        correlationId: cid,
+      });
+      expect(mocks.upsertAdminTerminalCommandViaGrpc).not.toHaveBeenCalled();
+      expect(badKindCall.logger.warn).toHaveBeenCalledWith(
         expect.objectContaining({
-          seam_type: 'UNSOUND_CONDITION',
-          event: 'admin.cms.retired_maintenance_intent_blocked',
-          intent,
+          seam_type: 'BOUNDARY_FAULT',
+          event: 'admin.cms.invalid_terminal_command_kind',
+          kind: badKind,
           correlationId: cid,
         }),
         expect.any(String),
       );
     }
+
+    mocks.upsertAdminTerminalCommandViaGrpc.mockReset();
+    mocks.upsertAdminTerminalCommandViaGrpc.mockResolvedValueOnce({ name: 'status' });
+    const defaultKindCall = makeActionArgs(
+      'http://localhost:4301/cms',
+      '/cms',
+      {
+        intent: 'upsert-terminal-command',
+        profileSlug: 'portal-home',
+        name: 'status',
+      },
+      'corr-default-kind',
+    );
+    const defaultKindRes = (await cmsAction(
+      defaultKindCall.args as never,
+    )) as unknown as DataWithStatus;
+    expect(defaultKindRes.init?.status).toBe(200);
+    expect(mocks.upsertAdminTerminalCommandViaGrpc).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ kind: 'static' }),
+      expect.any(Object),
+    );
 
     // Unauthorized caller posting a retired intent fails closed before CMS dispatch
     mocks.resolveAdminSessionViaGrpc.mockResolvedValueOnce(UNAUTH_STATUS);
@@ -294,63 +356,89 @@ describe('Admin mutation actions & classified HTTP status semantics', () => {
     expect(unauthCall.logger.warn).not.toHaveBeenCalled();
     expect(mocks.upsertAdminSiteContentViaGrpc).not.toHaveBeenCalled();
 
-    // Active CMS intents targeting retired portal-maintenance key/profile also return HTTP 410 with zero RPC calls
-    const retiredTargetCases: ReadonlyArray<Record<string, string>> = [
+    // Active CMS intents targeting portal-maintenance pass through SSR to Go admin-api and surface 410 RETIRED_CMS_KEY
+    const makeGoRetiredErr = () =>
+      makeConnectErrorWithEnvelope(
+        Code.FailedPrecondition,
+        'RETIRED_CMS_KEY',
+        410,
+        'Maintenance mode and roadmap milestone controls have been permanently retired.',
+        undefined,
+        'Use active CMS site content keys and terminal profiles instead.',
+      );
+
+    const passthroughCases: ReadonlyArray<{
+      readonly fields: Record<string, string>;
+      readonly mockFn: ReturnType<typeof vi.fn<AsyncUnknownFn>>;
+    }> = [
       {
-        intent: 'upsert-site-content',
-        key: 'portal-maintenance',
-        markdownBody: '# Dormant',
-        metadataJson: '{"heading":"Legacy"}',
+        fields: {
+          intent: 'upsert-site-content',
+          key: 'portal-maintenance',
+          markdownBody: '# Dormant',
+          metadataJson: '{"heading":"Legacy"}',
+        },
+        mockFn: mocks.upsertAdminSiteContentViaGrpc,
       },
       {
-        intent: 'upsert-site-content',
-        key: ' PORTAL-MAINTENANCE ',
-        markdownBody: '# Dormant',
-        metadataJson: '{"heading":"Legacy"}',
+        fields: {
+          intent: 'upsert-site-content',
+          key: ' PORTAL-MAINTENANCE ',
+          markdownBody: '# Dormant',
+          metadataJson: '{"heading":"Legacy"}',
+        },
+        mockFn: mocks.upsertAdminSiteContentViaGrpc,
       },
       {
-        intent: 'upsert-terminal-profile',
-        slug: 'portal-maintenance',
-        bannerTitle: 'Legacy',
+        fields: {
+          intent: 'upsert-terminal-profile',
+          slug: 'portal-maintenance',
+          bannerTitle: 'Legacy',
+        },
+        mockFn: mocks.upsertAdminTerminalProfileViaGrpc,
       },
       {
-        intent: 'upsert-terminal-command',
-        profileSlug: 'portal-maintenance',
-        name: 'roadmap',
+        fields: {
+          intent: 'upsert-terminal-command',
+          profileSlug: 'portal-maintenance',
+          name: 'status',
+          kind: 'static',
+        },
+        mockFn: mocks.upsertAdminTerminalCommandViaGrpc,
       },
       {
-        intent: 'upsert-terminal-entry',
-        profileSlug: 'portal-maintenance',
-        command: 'status',
+        fields: {
+          intent: 'upsert-terminal-entry',
+          profileSlug: 'portal-maintenance',
+          command: 'status',
+        },
+        mockFn: mocks.upsertAdminTerminalInitialEntryViaGrpc,
       },
       {
-        intent: 'upsert-terminal-directory-entry',
-        profileSlug: 'portal-maintenance',
-        name: 'changes-in-progress',
+        fields: {
+          intent: 'upsert-terminal-directory-entry',
+          profileSlug: 'portal-maintenance',
+          name: 'changes-in-progress',
+        },
+        mockFn: mocks.upsertAdminTerminalDirectoryEntryViaGrpc,
       },
     ];
 
-    for (const [idx, fields] of retiredTargetCases.entries()) {
-      mocks.upsertAdminSiteContentViaGrpc.mockClear();
+    for (const [idx, tc] of passthroughCases.entries()) {
+      tc.mockFn.mockReset();
+      tc.mockFn.mockRejectedValueOnce(makeGoRetiredErr());
       const cid = `corr-retired-target-${idx}`;
-      const call = makeActionArgs('http://localhost:4301/cms', '/cms', fields, cid);
+      const call = makeActionArgs('http://localhost:4301/cms', '/cms', tc.fields, cid);
       const res = (await cmsAction(call.args as never)) as unknown as DataWithStatus;
+      expect(tc.mockFn).toHaveBeenCalledTimes(1);
       expect(res.init?.status).toBe(410);
       expect(res.data).toMatchObject({
         ok: false,
         code: 'ERR_VALIDATION',
+        message: 'Maintenance mode and roadmap milestone controls have been permanently retired.',
+        action: 'Use active CMS site content keys and terminal profiles instead.',
         correlationId: cid,
       });
-      expect(mocks.upsertAdminSiteContentViaGrpc).not.toHaveBeenCalled();
-      expect(call.logger.warn).toHaveBeenCalledWith(
-        expect.objectContaining({
-          seam_type: 'UNSOUND_CONDITION',
-          event: 'admin.cms.retired_maintenance_intent_blocked',
-          intent: fields['intent'],
-          correlationId: cid,
-        }),
-        expect.any(String),
-      );
     }
   });
 

@@ -5,6 +5,7 @@ import { SITE_CONTENT_KEYS } from '@aklapper/core';
 import { getPrerenderPortalAboutData, TERMINAL_PROFILE_SLUGS } from '@aklapper/core/prerender';
 import { vi } from 'vitest';
 
+import * as dbExports from '../src/index.ts';
 import {
   agensiSkills,
   agensiSyncState,
@@ -21,7 +22,6 @@ import {
   menuItems,
   PORTAL_ABOUT_SEED,
   PORTAL_ASK_SEED,
-  roadmapMilestones,
   sandboxRuns,
   seedDatabase,
   siteContent,
@@ -83,6 +83,11 @@ describe('@aklapper/db', () => {
         e => e.idx === 12 && e.tag === '0012_admin_app_grants_and_webauthn_flags',
       ),
     ).toBe(true);
+    expect(
+      journal.entries.some(
+        e => e.idx === 18 && e.tag === '0018_drop_roadmap_milestones_and_maintenance_rows',
+      ),
+    ).toBe(true);
     const drizzleFiles = readdirSync(resolve(import.meta.dirname, '../drizzle'));
     expect(drizzleFiles).toContain('0010_visitor_analytics_enrichment.sql');
     expect(drizzleFiles).toContain('0010_visitor_analytics_enrichment.down.sql');
@@ -90,6 +95,27 @@ describe('@aklapper/db', () => {
     expect(drizzleFiles).toContain('0011_portal_app_grants_and_rls.down.sql');
     expect(drizzleFiles).toContain('0012_admin_app_grants_and_webauthn_flags.sql');
     expect(drizzleFiles).toContain('0012_admin_app_grants_and_webauthn_flags.down.sql');
+    expect(drizzleFiles).toContain('0018_drop_roadmap_milestones_and_maintenance_rows.sql');
+    expect(drizzleFiles).toContain('0018_drop_roadmap_milestones_and_maintenance_rows.down.sql');
+    const up0018Sql = readFileSync(
+      resolve(
+        import.meta.dirname,
+        '../drizzle/0018_drop_roadmap_milestones_and_maintenance_rows.sql',
+      ),
+      'utf8',
+    );
+    const down0018Sql = readFileSync(
+      resolve(
+        import.meta.dirname,
+        '../drizzle/0018_drop_roadmap_milestones_and_maintenance_rows.down.sql',
+      ),
+      'utf8',
+    );
+    expect(up0018Sql).toContain('DROP TABLE IF EXISTS "roadmap_milestones"');
+    expect(up0018Sql).toContain(`"kind" = 'roadmap'`);
+    expect(up0018Sql).toContain(`jsonb_typeof("metadata_json") = 'object'`);
+    expect(down0018Sql).toContain('CREATE TABLE IF NOT EXISTS "roadmap_milestones"');
+    expect(down0018Sql).toContain('REVOKE ALL ON TABLE "public"."roadmap_milestones" FROM PUBLIC');
     const up0012Sql = readFileSync(
       resolve(import.meta.dirname, '../drizzle/0012_admin_app_grants_and_webauthn_flags.sql'),
       'utf8',
@@ -259,7 +285,7 @@ describe('@aklapper/db', () => {
       'changes-in-progress',
     );
     expect(TERMINAL_DIRECTORY_ENTRY_SEEDS.every(entry => !entry.name.endsWith('/'))).toBe(true);
-    expect(roadmapMilestones.status.name).toBe('status');
+    expect('roadmapMilestones' in dbExports).toBe(false);
     expect(webauthnChallenges.challenge.name).toBe('challenge');
     expect(webauthnChallenges.consumedAt.name).toBe('consumed_at');
     expect(webauthnChallenges.kind.name).toBe('kind');
@@ -375,7 +401,6 @@ describe('@aklapper/db', () => {
       ]);
       expect(onConflictUpdateCalls.length).toBeGreaterThan(0);
       expect(onConflictUpdateCalls).toContain(careerDossiers);
-      expect(onConflictUpdateCalls).not.toContain(roadmapMilestones);
 
       deleteCalls.length = 0;
       onConflictUpdateCalls.length = 0;
@@ -383,7 +408,6 @@ describe('@aklapper/db', () => {
       expect(deleteCalls).toHaveLength(0);
       expect(onConflictUpdateCalls).toHaveLength(0);
       expect(onConflictNothingCalls.length).toBeGreaterThan(0);
-      expect(onConflictNothingCalls).not.toContain(roadmapMilestones);
 
       expect(DEFAULT_MENU_ITEMS.some(item => item.slug === 'chat')).toBe(true);
       expect(DEFAULT_MENU_ITEMS.some(item => item.slug === 'ask')).toBe(false);

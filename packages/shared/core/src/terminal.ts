@@ -21,7 +21,6 @@ export const TerminalCommandKindSchema = z.enum([
   'navigate',
   'cd',
   'tui',
-  'roadmap',
   'uptime',
   'clear',
 ]);

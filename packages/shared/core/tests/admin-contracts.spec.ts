@@ -184,6 +184,8 @@ describe('@aklapper/core admin console contracts', () => {
     expect('roadmapMilestones' in cms).toBe(false);
     expect('MaintenanceModeUpdateSchema' in coreExports).toBe(false);
     expect('RoadmapMilestoneUpsertSchema' in coreExports).toBe(false);
+    expect('RoadmapMilestoneSchema' in coreExports).toBe(false);
+    expect('RoadmapMilestoneStatusSchema' in coreExports).toBe(false);
     expect('PortalMaintenanceContentSchema' in coreExports).toBe(false);
 
     expect(

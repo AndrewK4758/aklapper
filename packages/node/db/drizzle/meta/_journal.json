@@ -127,6 +127,13 @@
       "when": 1795690000000,
       "tag": "0017_ip_blocklist_and_analytics_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795700000000,
+      "tag": "0018_drop_roadmap_milestones_and_maintenance_rows",
+      "breakpoints": true
     }
   ]
 }

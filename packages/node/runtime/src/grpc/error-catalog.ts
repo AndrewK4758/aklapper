@@ -159,7 +159,7 @@ export function resolveConnectCatalogEntry(
             code: 'ERR_VALIDATION',
             status: 410,
             message: detailErr.message || 'This CMS key has been retired.',
-            action: detailErr.action || 'Configure via environment variable instead.',
+            action: detailErr.action || 'Use active CMS controls instead.',
             severity: 'WARN',
           },
           isTransportFallback: false,
