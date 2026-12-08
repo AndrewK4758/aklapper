@@ -38,6 +38,8 @@ export interface PortalAskPageProps {
   quota: QuotaStatus;
   askStatus?: AskServiceStatus;
   askStatusSlot?: ReactNode;
+  formToken?: string;
+  onRefreshFormToken?: () => Promise<string | undefined>;
   streamEndpoint?: string;
   actionResult?: PortalAskActionResult;
   isSubmitting: boolean;
@@ -56,6 +58,8 @@ export function PortalAskPage({
   quota,
   askStatus,
   askStatusSlot,
+  formToken,
+  onRefreshFormToken,
   streamEndpoint,
   actionResult,
   isSubmitting,
@@ -85,6 +89,21 @@ export function PortalAskPage({
   const [lastRecordedResult, setLastRecordedResult] = useState<PortalAskActionResult | undefined>(
     undefined,
   );
+  const [prevLoaderFormToken, setPrevLoaderFormToken] = useState(formToken);
+  const [refreshedFormToken, setRefreshedFormToken] = useState<string | undefined>(undefined);
+  if (formToken !== prevLoaderFormToken) {
+    setPrevLoaderFormToken(formToken);
+    setRefreshedFormToken(undefined);
+  }
+  const activeFormToken = refreshedFormToken ?? formToken;
+  const handleRefreshFormToken = onRefreshFormToken
+    ? async () => {
+        const nextToken = await onRefreshFormToken();
+        if (nextToken) {
+          setRefreshedFormToken(nextToken);
+        }
+      }
+    : undefined;
 
   const {
     conversationId,
@@ -364,6 +383,8 @@ export function PortalAskPage({
               visiblePendingTurnState={pendingMode === 'qa' ? visiblePendingTurnState : null}
               pendingSubmittedText={pendingSubmittedText}
               qaTranscript={qaTranscript}
+              formToken={activeFormToken}
+              onRefreshFormToken={handleRefreshFormToken}
               onSelectLens={setSelectedLensId}
               onSelectStarter={setQuestionText}
               onChangeQuestion={setQuestionText}

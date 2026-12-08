@@ -95,23 +95,21 @@
     cursor: not-allowed;
   }
 
-  .honeypot {
+  .auxiliaryField {
     position: absolute;
-    left: -9999rem;
-    width: var(--sf-space-hairline);
-    height: var(--sf-space-hairline);
+    width: 0.0625rem;
+    height: 0.0625rem;
+    padding: var(--sf-space-0);
+    margin: var(--sf-space-0);
     overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
   }
 
   .feedbackSuccess {
     margin: var(--sf-space-0);
     color: var(--sf-success);
-    font-size: var(--sf-text-sm);
-  }
-
-  .feedbackError {
-    margin: var(--sf-space-0);
-    color: var(--sf-danger);
     font-size: var(--sf-text-sm);
   }
 }
